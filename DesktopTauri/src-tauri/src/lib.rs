@@ -240,8 +240,13 @@ const BRIDGE_JS: &str = r#"
       call("notify", { title: String(p.title || "Vinili"), body: String(p.body || ""), path: String(p.path || ""), kind: String(p.kind || ""), id: String(p.id || "") });
     },
     openMiniPlayer: function () { call("apri_lettore"); },
-    /** PiP film (Discord Go Live → Applicazioni) */
-    openFilmPip: function (url) { call("apri_film_pip", { url: String(url || "") }); },
+    /** PiP film (Discord Go Live → Applicazioni). Promise<boolean>: false se la finestra non nasce. */
+    openFilmPip: function (url) {
+      var c = core();
+      return c
+        ? c.invoke("apri_film_pip", { url: String(url || "") }).catch(function () { return false; })
+        : Promise.resolve(false);
+    },
     closeFilmPip: function () { call("film_pip_chiudi"); },
     openDiscord: function () { call("apri_discord"); },
     saveMedia: function (url, name) {
@@ -1026,8 +1031,8 @@ fn lettore_chiudi(app: AppHandle) {
 
 /// PiP film: overlay condividibile su Discord (non il PiP grigio di Windows).
 #[tauri::command]
-fn apri_film_pip(app: AppHandle, url: String) {
-    film_pip::apri(&app, url);
+fn apri_film_pip(app: AppHandle, url: String) -> bool {
+    film_pip::apri(&app, url)
 }
 
 #[tauri::command]

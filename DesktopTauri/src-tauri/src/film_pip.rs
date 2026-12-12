@@ -1,13 +1,16 @@
-//! PiP film: finestrella overlay piccola (come il mini lettore).
-//! HWND a parte → Discord Go Live può scegliere solo il film.
+//! PiP film: sembra un PiP (niente barra titolo, sempre sopra, angolo), ma è un HWND vero
+//! così Discord → Applicazioni lo prende con qualità decente (854×480).
+
+use std::sync::mpsc;
+use std::time::Duration;
 
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, Size, WebviewUrl, WebviewWindowBuilder};
 
 pub const ETICHETTA: &str = "film-pip";
 
-/** Lato corto ~PiP Windows; 16:9. */
-const LARGHEZZA: f64 = 400.0;
-const ALTEZZA: f64 = 225.0;
+/** Abbastanza pixel per Discord; abbastanza piccolo da sembrare PiP. */
+const LARGHEZZA: f64 = 854.0;
+const ALTEZZA: f64 = 480.0;
 
 fn url_ok(url: &str) -> Option<url::Url> {
     let u = url::Url::parse(url).ok()?;
@@ -34,12 +37,7 @@ pub fn aperta(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
-fn forza_pip(w: &tauri::WebviewWindow) {
-    let _ = w.set_size(Size::Logical(LogicalSize::new(LARGHEZZA, ALTEZZA)));
-    let _ = w.set_min_size(Some(Size::Logical(LogicalSize::new(280.0, 158.0))));
-    let _ = w.set_max_size(Some(Size::Logical(LogicalSize::new(720.0, 405.0))));
-    let _ = w.set_decorations(false);
-    let _ = w.set_always_on_top(true);
+fn metti_angolo(w: &tauri::WebviewWindow) {
     if let Ok(Some(m)) = w.current_monitor() {
         let wa = m.work_area();
         if let Ok(sz) = w.outer_size() {
@@ -50,10 +48,61 @@ fn forza_pip(w: &tauri::WebviewWindow) {
     }
 }
 
-/// Apre / aggiorna il PiP (URL del sito con ?filmPip=1).
-pub fn apri(app: &AppHandle, url: String) {
-    let Some(parsed) = url_ok(&url) else {
+fn forza_pip(w: &tauri::WebviewWindow) {
+    let _ = w.set_size(Size::Logical(LogicalSize::new(LARGHEZZA, ALTEZZA)));
+    let _ = w.set_min_size(Some(Size::Logical(LogicalSize::new(480.0, 270.0))));
+    let _ = w.set_max_size(Some(Size::Logical(LogicalSize::new(1280.0, 720.0))));
+    let _ = w.set_decorations(false);
+    let _ = w.set_shadow(true);
+    let _ = w.set_always_on_top(true);
+    metti_angolo(w);
+    #[cfg(windows)]
+    stilizza_come_pip_windows(w);
+}
+
+/// Bordo ridimensionabile senza caption: Discord la vede come app, l’utente come PiP.
+#[cfg(windows)]
+fn stilizza_come_pip_windows(w: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE, SWP_FRAMECHANGED,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_CAPTION, WS_POPUP, WS_SYSMENU,
+        WS_THICKFRAME, WS_VISIBLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    };
+
+    let Ok(hwnd_raw) = w.hwnd() else {
         return;
+    };
+    let hwnd = HWND(hwnd_raw.0 as *mut _);
+
+    unsafe {
+        let mut style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
+        style &= !(WS_CAPTION.0 | WS_SYSMENU.0);
+        style |= WS_POPUP.0 | WS_THICKFRAME.0 | WS_VISIBLE.0;
+        SetWindowLongPtrW(hwnd, GWL_STYLE, style as isize);
+
+        let mut ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        /* APPWINDOW: elenco Applicazioni Discord; niente TOOLWINDOW (scompare dalla cattura). */
+        ex |= WS_EX_APPWINDOW.0 | WS_EX_TOPMOST.0;
+        ex &= !WS_EX_TOOLWINDOW.0;
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
+
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        );
+    }
+}
+
+/// Apre / aggiorna il PiP. `false` se URL non valido o la finestra non si crea.
+pub fn apri(app: &AppHandle, url: String) -> bool {
+    let Some(parsed) = url_ok(&url) else {
+        return false;
     };
     if let Some(w) = app.get_webview_window(ETICHETTA) {
         let href = parsed.to_string();
@@ -64,22 +113,28 @@ pub fn apri(app: &AppHandle, url: String) {
         forza_pip(&w);
         let _ = w.show();
         let _ = w.set_focus();
-        return;
+        return true;
     }
+    /* Come lettore/menu: su Windows crea fuori dal thread del click, altrimenti si pianta.
+       Stessi ARGOMENTI_WEBVIEW: se diversi WebView2 NON apre la seconda finestra. */
     let app = app.clone();
-    let parsed = parsed.clone();
-    std::thread::spawn(move || crea(&app, parsed));
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let ok = crea(&app, parsed);
+        let _ = tx.send(ok);
+    });
+    rx.recv_timeout(Duration::from_secs(12)).unwrap_or(false)
 }
 
-fn crea(app: &AppHandle, parsed: url::Url) {
+fn crea(app: &AppHandle, parsed: url::Url) -> bool {
     let b = WebviewWindowBuilder::new(app, ETICHETTA, WebviewUrl::External(parsed));
     #[cfg(windows)]
     let b = b.additional_browser_args(crate::ARGOMENTI_WEBVIEW);
     let Ok(w) = b
         .title("Immagine nell'immagine")
         .inner_size(LARGHEZZA, ALTEZZA)
-        .min_inner_size(280.0, 158.0)
-        .max_inner_size(720.0, 405.0)
+        .min_inner_size(480.0, 270.0)
+        .max_inner_size(1280.0, 720.0)
         .resizable(true)
         .decorations(false)
         .shadow(true)
@@ -89,18 +144,18 @@ fn crea(app: &AppHandle, parsed: url::Url) {
         .visible(false)
         .build()
     else {
-        return;
+        eprintln!("[film-pip] WebviewWindowBuilder fallito");
+        return false;
     };
-    /* window-state potrebbe aver ripristinato la vecchia 1280×720: forziamo il PiP */
     forza_pip(&w);
     let _ = w.show();
     let _ = w.set_focus();
-    /* secondo passaggio dopo show (DPI / monitor) */
     let w2 = w.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(80));
+        std::thread::sleep(Duration::from_millis(120));
         forza_pip(&w2);
     });
+    true
 }
 
 pub fn chiudi(app: &AppHandle) {

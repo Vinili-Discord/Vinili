@@ -9,8 +9,8 @@ type VcDesktop = {
   notify?: (payload: { title?: string; body?: string; path?: string; kind?: string; id?: string }) => void;
   /** dalla 0.3.2: apre il mini lettore dell'app (finestrella sempre in primo piano) */
   openMiniPlayer?: () => void;
-  /** apre la finestra OS «Vinili Film» (Go Live Discord) */
-  openFilmPip?: (url: string) => void;
+  /** apre la finestra OS «Vinili Film» (Go Live Discord); può restituire Promise<boolean> */
+  openFilmPip?: (url: string) => void | boolean | Promise<boolean>;
   closeFilmPip?: () => void;
   /** dalla 0.5.7: apre l'invito Discord */
   openDiscord?: () => void;
@@ -124,12 +124,13 @@ export function desktopHasFilmPip(): boolean {
   return typeof bridge()?.openFilmPip === "function";
 }
 
-export function desktopOpenFilmPip(url: string): boolean {
+/** `true` solo se l’app conferma che il PiP OS è aperto. */
+export async function desktopOpenFilmPip(url: string): Promise<boolean> {
   const d = bridge();
   if (typeof d?.openFilmPip !== "function") return false;
   try {
-    d.openFilmPip(url);
-    return true;
+    const r = await Promise.resolve(d.openFilmPip(url));
+    return r !== false && r !== null && r !== undefined;
   } catch {
     return false;
   }

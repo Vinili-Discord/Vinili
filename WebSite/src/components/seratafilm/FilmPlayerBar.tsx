@@ -205,7 +205,7 @@ type Props = {
   /** Esci dal FS HTML al pointerdown (senza chiudere il film). */
   onPipArm?: () => void;
   /** App PC: apre finestra OS «Vinili Film» (Discord Applicazioni). */
-  onDesktopFilmPip?: () => boolean;
+  onDesktopFilmPip?: () => boolean | Promise<boolean>;
   /** Document PiP / popup: parent attacca lo stage. */
   onDocPipOpened?: (win: Window) => void;
   /** Fallback: mini player floating nella stessa pagina. */
@@ -349,9 +349,16 @@ export function FilmPlayerBar({
     }
 
     /* App Vinili: finestra OS dedicata (unica cosa che Discord elenca a parte). */
-    if (onDesktopFilmPip?.()) {
-      setPipHint("");
-      return;
+    if (onDesktopFilmPip) {
+      try {
+        const ok = await Promise.resolve(onDesktopFilmPip());
+        if (ok) {
+          setPipHint("");
+          return;
+        }
+      } catch {
+        /* fallback sotto */
+      }
     }
 
     const openPopup = () => {

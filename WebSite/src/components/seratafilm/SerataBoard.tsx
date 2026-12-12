@@ -264,6 +264,8 @@ export function SerataBoard() {
   const [docPipOk, setDocPipOk] = useState(false);
   /** Mini player floating in-page (fallback se popup/Doc PiP bloccati). */
   const [dockPip, setDockPip] = useState(false);
+  /** Finestra OS «Vinili Film» (app): niente dock sulla pagina → altrimenti si vedono due player. */
+  const [desktopPip, setDesktopPip] = useState(false);
   /** PiP nativo del browser (schermata grigia): la copriamo con la nostra UI. */
   const [nativePipOn, setNativePipOn] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -1049,6 +1051,7 @@ export function SerataBoard() {
     desktopCloseFilmPip();
     setDocPipWin(null);
     setDockPip(false);
+    setDesktopPip(false);
   }, [docPipWin]);
 
   /** pointerdown sul tasto PiP: esci FS HTML senza exitCinema. */
@@ -1065,12 +1068,17 @@ export function SerataBoard() {
       });
   }, []);
 
-  /** App PC: PiP overlay (HWND a parte → Discord Applicazioni). */
-  const onDesktopFilmPip = useCallback(() => {
+  /** App PC: una sola finestra OS «Vinili Film» (niente secondo dock sulla pagina). */
+  const onDesktopFilmPip = useCallback(async () => {
     if (!desktopHasFilmPip()) return false;
     const v = videoRef.current;
+    const u = new URL(window.location.href);
+    u.searchParams.set("filmPip", "1");
+    /* sync playhead prima; pausa solo se la finestra OS nasce davvero */
+    if (v) writeFilmPipSync(v);
+    const ok = await desktopOpenFilmPip(u.toString());
+    if (!ok) return false;
     if (v) {
-      writeFilmPipSync(v);
       try {
         v.pause();
         v.muted = true;
@@ -1078,9 +1086,6 @@ export function SerataBoard() {
         /* ignore */
       }
     }
-    const u = new URL(window.location.href);
-    u.searchParams.set("filmPip", "1");
-    if (!desktopOpenFilmPip(u.toString())) return false;
     ignoreFsExitRef.current = true;
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     cinemaActiveRef.current = false;
@@ -1088,7 +1093,8 @@ export function SerataBoard() {
     applyCinemaChrome(false);
     setCinemaDismissed(true);
     cinemaDismissedRef.current = true;
-    setDockPip(true);
+    setDockPip(false);
+    setDesktopPip(true);
     setShowControls(true);
     window.setTimeout(() => {
       ignoreFsExitRef.current = false;
@@ -1098,7 +1104,6 @@ export function SerataBoard() {
 
   /** Fallback browser: film in un riquadro fisso in basso a destra (stessa tab). */
   const onDockPip = useCallback(() => {
-    if (onDesktopFilmPip()) return;
     const cur = videoRef.current;
     if (cur && Number.isFinite(cur.currentTime)) {
       playheadRef.current = cur.currentTime;
@@ -1113,12 +1118,13 @@ export function SerataBoard() {
     applyCinemaChrome(false);
     setCinemaDismissed(true);
     cinemaDismissedRef.current = true;
+    setDesktopPip(false);
     setDockPip(true);
     setShowControls(true);
     window.setTimeout(() => {
       ignoreFsExitRef.current = false;
     }, 600);
-  }, [onDesktopFilmPip]);
+  }, []);
 
   const ensureStageHost = useCallback(() => {
     if (typeof document === "undefined") return null;
@@ -1294,10 +1300,10 @@ export function SerataBoard() {
 
   const stageCinema =
     filmPipMode ||
-    (!cinemaDismissed && (cinemaFs || inFinal10 || (isLive && filmPlaying)) && !dockPip);
+    (!cinemaDismissed && (cinemaFs || inFinal10 || (isLive && filmPlaying)) && !dockPip && !desktopPip);
   const inDocPip = Boolean(docPipWin && !docPipWin.closed);
-  const pipOut = inDocPip || dockPip;
-  /* Cinema / Doc PiP / dock: video a tutto il riquadro, angoli dritti. */
+  const pipOut = inDocPip || dockPip || desktopPip;
+  /* Cinema / Doc PiP / dock: video a tutto il riquadro. Desktop OS: stage resta nello slot (coperta). */
   const stageFull = stageCinema || inDocPip || dockPip || filmPipMode;
 
   /* PiP desktop: un solo seek iniziale dal main, poi il PiP è padrone (niente loop da sync). */
@@ -1370,13 +1376,13 @@ export function SerataBoard() {
                 "overflow-hidden rounded-none bg-black",
                 inDocPip
                   ? "fixed inset-0 z-[1] size-full ring-0"
-                  : dockPip
+                  : dockPip && !desktopPip
                     ? "fixed bottom-4 right-4 z-[300] aspect-video w-[min(36rem,calc(100vw-1.5rem))] shadow-[0_24px_80px_-20px_rgba(0,0,0,0.85)] ring-1 ring-sand/25 sm:bottom-5 sm:right-5"
                     : stageCinema
                       ? "fixed inset-0 z-[200] h-[100dvh] w-[100vw] ring-0"
                       : "absolute inset-0 ring-1 ring-sand/20",
               )}
-              style={stageFull ? { borderRadius: 0 } : undefined}
+              style={stageFull || filmPipMode ? { borderRadius: 0 } : undefined}
             >
               <video
                 ref={(el) => {
@@ -1386,9 +1392,13 @@ export function SerataBoard() {
                 }}
                 className={cn(
                   "vc-film-video bg-black",
-                  stageFull ? "absolute inset-0 size-full object-cover" : "size-full object-contain",
+                  filmPipMode
+                    ? "absolute inset-0 size-full object-contain"
+                    : stageFull
+                      ? "absolute inset-0 size-full object-cover"
+                      : "size-full object-contain",
                 )}
-                style={stageFull ? { borderRadius: 0, transform: "none" } : undefined}
+                style={stageFull || filmPipMode ? { borderRadius: 0, transform: "none" } : undefined}
                 playsInline
                 /* Blocca il PiP Windows nativo: Discord lo cattura male (“Immagine nell'immagine”). */
                 disablePictureInPicture
@@ -1550,10 +1560,10 @@ export function SerataBoard() {
     ? ({ transform: "none", borderRadius: 0, overflow: "visible" } as const)
     : undefined;
 
-  /* PiP overlay dell’app: solo il film (Discord prende questa finestrella come sorgente). */
+  /* Finestra OS «Vinili Film»: solo il player a tutto lo spazio della finestra. */
   if (filmPipMode) {
     return (
-      <div className="fixed inset-0 z-[9999] overflow-hidden rounded-xl bg-black ring-1 ring-white/15">
+      <div className="fixed inset-0 z-[9999] bg-black">
         {!ready || loading ? (
           <div className="grid size-full place-items-center text-sm text-sand/70">Caricamento film…</div>
         ) : !token ? (
@@ -1677,11 +1687,11 @@ export function SerataBoard() {
                     </span>
                     <p className="relative font-display text-2xl font-semibold text-sand sm:text-3xl">{title}</p>
                     <p className="relative max-w-sm text-sm text-crema/70">
-                      {desktopHasFilmPip() && dockPip
-                        ? "Su Discord → Applicazioni scegli «Immagine nell'immagine» (il PiP in basso a destra)."
+                      {desktopPip
+                        ? "Su Discord → Applicazioni scegli «Immagine nell'immagine» (il PiP)."
                         : dockPip
                           ? "Il film è in basso a destra. Per condividerlo da solo su Discord serve l’app Vinili aggiornata."
-                          : "Su Discord condividi il PiP («Immagine nell'immagine»)." }
+                          : "Su Discord condividi il PiP."}
                     </p>
                     <button
                       type="button"
