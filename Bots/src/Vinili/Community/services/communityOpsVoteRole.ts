@@ -84,9 +84,6 @@ async function cleanupExpiredVoteRoles(client?) {
     cleared += 1;
   }
 
-  if (cleared > 0) {
-    global.logger?.info?.(`[VOTE ROLE] cleanup scaduti: ${cleared}`);
-  }
   return cleared;
 }
 
