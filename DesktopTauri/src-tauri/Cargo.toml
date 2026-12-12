@@ -1,6 +1,6 @@
 [package]
 name = "vinili"
-version = "0.6.5"
+version = "0.6.6"
 description = "Vinili per computer"
 authors = ["Vinili"]
 edition = "2021"
@@ -63,9 +63,9 @@ windows = { version = "0.62", features = [
 ] }
 
 [profile.release]
-# installabile il più leggero possibile
-codegen-units = 1
-lto = true
+# thin LTO: molto più veloce del LTO pieno, peso simile
+codegen-units = 8
+lto = "thin"
 opt-level = "s"
 panic = "abort"
 strip = true
