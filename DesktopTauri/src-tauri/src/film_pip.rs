@@ -1,5 +1,5 @@
 //! PiP film: angolo, sempre sopra, senza barra — HWND vero per Discord → Applicazioni.
-//! 1280×720: Discord scala male le sorgenti piccole.
+//! Angoli SQUADRATI (Win11 altrimenti arrotonda e Discord li cattura). 1280×720 pieni di video.
 
 use std::time::Duration;
 
@@ -51,7 +51,8 @@ fn forza_pip(w: &tauri::WebviewWindow) {
     let _ = w.set_min_size(Some(Size::Logical(LogicalSize::new(960.0, 540.0))));
     let _ = w.set_max_size(Some(Size::Logical(LogicalSize::new(1920.0, 1080.0))));
     let _ = w.set_decorations(false);
-    let _ = w.set_shadow(true);
+    /* ombra Win11 = angoli tondi nella cattura Discord */
+    let _ = w.set_shadow(false);
     let _ = w.set_always_on_top(true);
     metti_angolo(w);
     #[cfg(windows)]
@@ -61,6 +62,10 @@ fn forza_pip(w: &tauri::WebviewWindow) {
 #[cfg(windows)]
 fn stilizza_per_discord(w: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_WINDOW_CORNER_PREFERENCE,
+        DWMWCP_DONOTROUND,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE, SWP_FRAMECHANGED,
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_CAPTION, WS_POPUP, WS_SYSMENU,
@@ -75,13 +80,31 @@ fn stilizza_per_discord(w: &tauri::WebviewWindow) {
     unsafe {
         let mut style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
         style &= !(WS_CAPTION.0 | WS_SYSMENU.0);
-        style |= WS_POPUP.0 | WS_THICKFRAME.0 | WS_VISIBLE.0;
+        /* niente THICKFRAME: bordo ridimensionabile spesso si vede come cornice in Go Live */
+        style |= WS_POPUP.0 | WS_VISIBLE.0;
+        style &= !WS_THICKFRAME.0;
         SetWindowLongPtrW(hwnd, GWL_STYLE, style as isize);
 
         let mut ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         ex |= WS_EX_APPWINDOW.0 | WS_EX_TOPMOST.0;
         ex &= !(WS_EX_TOOLWINDOW.0 | WS_EX_LAYERED.0);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
+
+        /* Win11: angoli a 90° (senza, Discord mostra le curve nere) */
+        let corner = DWMWCP_DONOTROUND;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &corner as *const _ as *const _,
+            std::mem::size_of_val(&corner) as u32,
+        );
+        let no_border = DWMWA_COLOR_NONE;
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            &no_border as *const _ as *const _,
+            std::mem::size_of_val(&no_border) as u32,
+        );
 
         let _ = SetWindowPos(
             hwnd,
@@ -95,12 +118,7 @@ fn stilizza_per_discord(w: &tauri::WebviewWindow) {
     }
 }
 
-/// Apre / aggiorna il PiP.
-///
-/// Importante: i command sync Tauri girano sul thread UI. Se qui aspettiamo
-/// `WebviewWindowBuilder::build()` (anche da un altro thread) si crea un deadlock:
-/// UI bloccata → build non completa → timeout → JS «fallito» → poi la finestra
-/// compare lo stesso e il film resta anche sul main. Come il lettore: spawn e via.
+/// Apre / aggiorna il PiP (spawn, niente wait sul thread UI → no deadlock).
 pub fn apri(app: &AppHandle, url: String) -> bool {
     let Some(parsed) = url_ok(&url) else {
         return false;
@@ -134,7 +152,7 @@ fn crea(app: &AppHandle, parsed: url::Url) -> bool {
         .max_inner_size(1920.0, 1080.0)
         .resizable(true)
         .decorations(false)
-        .shadow(true)
+        .shadow(false)
         .always_on_top(true)
         .skip_taskbar(false)
         .background_color(tauri::window::Color(0x00, 0x00, 0x00, 0xff))
@@ -149,9 +167,9 @@ fn crea(app: &AppHandle, parsed: url::Url) -> bool {
     let _ = w.set_focus();
     let w2 = w.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(150));
+        std::thread::sleep(Duration::from_millis(120));
         forza_pip(&w2);
-        std::thread::sleep(Duration::from_millis(400));
+        std::thread::sleep(Duration::from_millis(350));
         forza_pip(&w2);
     });
     true

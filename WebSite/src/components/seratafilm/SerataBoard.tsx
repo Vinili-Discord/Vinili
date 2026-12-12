@@ -1409,11 +1409,9 @@ export function SerataBoard() {
                 }}
                 className={cn(
                   "vc-film-video bg-black",
-                  filmPipMode
-                    ? "absolute inset-0 size-full object-contain"
-                    : stageFull
-                      ? "absolute inset-0 size-full object-cover"
-                      : "size-full object-contain",
+                  filmPipMode || stageFull
+                    ? "absolute inset-0 size-full object-cover"
+                    : "size-full object-contain",
                 )}
                 style={stageFull || filmPipMode ? { borderRadius: 0, transform: "none" } : undefined}
                 playsInline
