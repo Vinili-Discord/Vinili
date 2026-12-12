@@ -362,8 +362,10 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
     if (!token) return login();
     if (!proofs.length) return setErr("Aggiungi lo screen del pagamento.");
     if (pushOk === false) {
+      /* permesso subito (gesto del submit); setBusy dopo aver avviato enablePush */
+      const pending = enablePush(token);
       setBusy(true);
-      const pr = await enablePush(token);
+      const pr = await pending;
       setBusy(false);
       if (!pr.ok) return setErr(pr.message || "Attiva le notifiche così ti avvisiamo quando lo staff risponde.");
       setPushOk(true);

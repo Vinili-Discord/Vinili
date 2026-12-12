@@ -73,13 +73,16 @@ export function NewTicket({ token, categories, isStaff, onCreated, onCancel }: {
     }
   }, [categories]);
 
-  const turnOnPush = async () => {
+  const turnOnPush = () => {
+    /* enablePush PRIMA di setState: altrimenti Edge/Chrome non aprono il popup permesso. */
+    const pending = enablePush(token);
     setPushBusy(true);
     setErr("");
-    const r = await enablePush(token);
-    setPushBusy(false);
-    if (r.ok) setPush(true);
-    else setErr(r.message || "Non sono riuscito ad attivare le notifiche.");
+    void pending.then((r) => {
+      setPushBusy(false);
+      if (r.ok) setPush(true);
+      else setErr(r.message || "Non sono riuscito ad attivare le notifiche.");
+    });
   };
 
   const addFiles = async (files: FileList | File[] | null) => {

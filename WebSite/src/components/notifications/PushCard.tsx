@@ -122,14 +122,17 @@ function BrowserPushCard({ token, compact = false, className }: Props) {
       .catch(() => setAndroid(null));
   }, []);
 
-  const toggle = async () => {
+  const toggle = () => {
+    /* Con «Attiva»: enablePush subito (gesto utente → popup permesso). */
+    const pending = on ? disablePush(token) : enablePush(token);
     setBusy(true);
     setMsg("");
-    const r = on ? await disablePush(token) : await enablePush(token);
-    setBusy(false);
-    if (!r.ok) return setMsg(r.message || "Operazione non riuscita.");
-    setOn(!on);
-    setTest(null);
+    void pending.then((r) => {
+      setBusy(false);
+      if (!r.ok) return setMsg(r.message || "Operazione non riuscita.");
+      setOn(!on);
+      setTest(null);
+    });
   };
 
   const sendTest = async () => {
