@@ -341,9 +341,13 @@ const VOICE_STT_NEEDLES = [
   },
   {
     term: "frocio",
-    /* niente "fag" in compact: "rifa gol" → rifagol include "fag" (FP 17:25). */
-    needles: ["frocio", "froci", "froccia", "frocie", "froccio", "frochi", "froco", "faggot", "faggots"],
+    /* niente "fag" in compact: "rifa gol" → rifagol include "fag" (FP 17:25).
+       niente "froco": fuoco ↔ froco (Levenshtein 1) → mute falsi in chill («…di fuoco»). */
+    needles: ["frocio", "froci", "froccia", "frocie", "froccio", "frochi", "faggot", "faggots"],
     exactTokens: ["fag", "fags"],
+    /* Exact-only IT come "negro": il fuzzy 1-edit su froco/froci colpiva «fuoco». */
+    noFuzzy: true,
+    fuzzyNeedles: ["faggot", "faggots"],
   },
   {
     term: "ricchione",
@@ -377,6 +381,15 @@ const VOICE_FUZZY_SAFE_TOKENS = new Set([
   "negativo",
   "negativi",
   "negative",
+  /* fuoco ↔ froco / frocio (automod vocale chill) */
+  "fuoco",
+  "fuochi",
+  "fuoca",
+  "fuocar",
+  "bruciato",
+  "bruciata",
+  "bruciati",
+  "bruciate",
 ]);
 
 function levenshteinAtMost1(a?, b?) {
