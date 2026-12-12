@@ -43,7 +43,7 @@ const TRAY_ID: &str = "vc-tray";
 
 static UNREAD: AtomicU32 = AtomicU32::new(0);
 static HIDE_HINT_SHOWN: AtomicBool = AtomicBool::new(false);
-/// Dopo «Esci» con «Vinili Film» aperto: il secondo Esci spegne tutto.
+/// Dopo «Esci» con il PiP film aperto: il secondo Esci spegne tutto.
 static FILM_ESCI_ARMATO: AtomicBool = AtomicBool::new(false);
 /// L'icona vicino all'orologio sta già lampeggiando.
 static LAMPEGGIA: AtomicBool = AtomicBool::new(false);
@@ -240,7 +240,7 @@ const BRIDGE_JS: &str = r#"
       call("notify", { title: String(p.title || "Vinili"), body: String(p.body || ""), path: String(p.path || ""), kind: String(p.kind || ""), id: String(p.id || "") });
     },
     openMiniPlayer: function () { call("apri_lettore"); },
-    /** Finestra «Vinili Film» a parte (Discord Go Live) */
+    /** PiP film (Discord Go Live → Applicazioni) */
     openFilmPip: function (url) { call("apri_film_pip", { url: String(url || "") }); },
     closeFilmPip: function () { call("film_pip_chiudi"); },
     openDiscord: function () { call("apri_discord"); },
@@ -1024,7 +1024,7 @@ fn lettore_chiudi(app: AppHandle) {
     lettore::chiudi(&app);
 }
 
-/// Mini player film: finestra OS «Vinili Film» (condivisibile su Discord, non PiP Windows).
+/// PiP film: overlay condividibile su Discord (non il PiP grigio di Windows).
 #[tauri::command]
 fn apri_film_pip(app: AppHandle, url: String) {
     film_pip::apri(&app, url);
@@ -1291,7 +1291,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                     notifiche::mostra(
                         app,
                         "Film ancora aperto",
-                        "Hai chiuso Vinili, ma «Vinili Film» resta per Discord. Chiudi quella finestra oppure Esci di nuovo per spegnere tutto.",
+                        "Hai chiuso Vinili, ma il PiP del film resta per Discord. Chiudilo oppure Esci di nuovo per spegnere tutto.",
                         "/",
                         "sistema",
                         "",
@@ -1676,7 +1676,7 @@ pub fn run() {
                 /* con «Vinili Film» aperto non chiudiamo il film: serve a Discord */
                 if !HIDE_HINT_SHOWN.swap(true, Ordering::Relaxed) {
                     let msg = if film_pip::aperta(app) {
-                        "La finestra principale è nascosta; «Vinili Film» resta aperta per Discord. Icona vicino all'orologio → Esci per spegnere tutto."
+                        "La finestra principale è nascosta; il PiP del film resta per Discord. Icona vicino all'orologio → Esci per spegnere tutto."
                     } else {
                         "La trovi vicino all'orologio: così ricevi le notifiche. Per chiuderla del tutto: tasto destro sull'icona → Esci."
                     };

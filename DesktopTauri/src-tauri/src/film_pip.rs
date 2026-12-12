@@ -1,7 +1,7 @@
-//! Finestra «Vinili Film»: mini player a parte (sempre in primo piano) da condividere su Discord Go Live.
-//! Stesso processo dell’app (stesso login), ma resta aperta se nascondi / esci dalla finestra principale.
+//! PiP film: finestrella overlay (come il mini lettore), non una seconda app a tutto schermo.
+//! Serve un HWND a parte così Discord Go Live può scegliere solo il film («Applicazioni»).
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
 pub const ETICHETTA: &str = "film-pip";
 
@@ -30,7 +30,18 @@ pub fn aperta(app: &AppHandle) -> bool {
         .unwrap_or(false)
 }
 
-/// Apre / aggiorna la finestra film (URL del sito con ?filmPip=1).
+fn metti_in_basso_a_destra(w: &tauri::WebviewWindow) {
+    if let Ok(Some(m)) = w.current_monitor() {
+        let wa = m.work_area();
+        if let Ok(sz) = w.outer_size() {
+            let x = wa.position.x + wa.size.width as i32 - sz.width as i32 - 16;
+            let y = wa.position.y + wa.size.height as i32 - sz.height as i32 - 16;
+            let _ = w.set_position(PhysicalPosition::new(x, y));
+        }
+    }
+}
+
+/// Apre / aggiorna il PiP (URL del sito con ?filmPip=1).
 pub fn apri(app: &AppHandle, url: String) {
     let Some(parsed) = url_ok(&url) else {
         return;
@@ -41,6 +52,7 @@ pub fn apri(app: &AppHandle, url: String) {
             "try{{window.location.replace({})}}catch(e){{}}",
             serde_json::to_string(&href).unwrap_or_else(|_| "\"\"".into())
         ));
+        metti_in_basso_a_destra(&w);
         let _ = w.show();
         let _ = w.set_focus();
         return;
@@ -55,13 +67,15 @@ fn crea(app: &AppHandle, parsed: url::Url) {
     #[cfg(windows)]
     let b = b.additional_browser_args(crate::ARGOMENTI_WEBVIEW);
     let Ok(w) = b
-        .title("Vinili Film")
-        .inner_size(1280.0, 720.0)
-        .min_inner_size(640.0, 360.0)
+        /* Nome che Discord mostra in «Applicazioni» (come il PiP nativo). */
+        .title("Immagine nell'immagine")
+        .inner_size(560.0, 315.0)
+        .min_inner_size(320.0, 180.0)
         .resizable(true)
-        .decorations(true)
+        .decorations(false)
+        .shadow(true)
         .always_on_top(true)
-        /* in taskbar: Discord «Applicazioni» la elenca come finestra a parte */
+        /* in taskbar/Discord: deve restare elencabile come sorgente */
         .skip_taskbar(false)
         .background_color(tauri::window::Color(0x00, 0x00, 0x00, 0xff))
         .visible(false)
@@ -69,6 +83,7 @@ fn crea(app: &AppHandle, parsed: url::Url) {
     else {
         return;
     };
+    metti_in_basso_a_destra(&w);
     let _ = w.show();
     let _ = w.set_focus();
 }

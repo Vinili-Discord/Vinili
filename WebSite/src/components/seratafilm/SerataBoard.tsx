@@ -1065,7 +1065,7 @@ export function SerataBoard() {
       });
   }, []);
 
-  /** App PC: finestra OS «Vinili Film» (compare in Discord → Applicazioni). */
+  /** App PC: PiP overlay (HWND a parte → Discord Applicazioni). */
   const onDesktopFilmPip = useCallback(() => {
     if (!desktopHasFilmPip()) return false;
     const v = videoRef.current;
@@ -1556,10 +1556,10 @@ export function SerataBoard() {
     ? ({ transform: "none", borderRadius: 0, overflow: "visible" } as const)
     : undefined;
 
-  /* Finestra app «Vinili Film»: solo player a tutto schermo (per Discord Go Live). */
+  /* PiP overlay dell’app: solo il film (Discord prende questa finestrella come sorgente). */
   if (filmPipMode) {
     return (
-      <div className="fixed inset-0 z-[9999] bg-black">
+      <div className="fixed inset-0 z-[9999] overflow-hidden rounded-xl bg-black ring-1 ring-white/15">
         {!ready || loading ? (
           <div className="grid size-full place-items-center text-sm text-sand/70">Caricamento film…</div>
         ) : !token ? (
@@ -1684,10 +1684,10 @@ export function SerataBoard() {
                     <p className="relative font-display text-2xl font-semibold text-sand sm:text-3xl">{title}</p>
                     <p className="relative max-w-sm text-sm text-crema/70">
                       {desktopHasFilmPip() && dockPip
-                        ? "Su Discord → Applicazioni scegli «Vinili Film». Resta aperta anche se chiudi l’app principale."
+                        ? "Su Discord → Applicazioni scegli «Immagine nell'immagine» (il PiP in basso a destra)."
                         : dockPip
-                          ? "Il film è in basso a destra. Per condividere solo il film (e tenerlo aperto a parte) serve l’app Vinili aggiornata."
-                          : "Su Discord condividi «Vinili Film», non «Immagine nell'immagine»."}
+                          ? "Il film è in basso a destra. Per condividerlo da solo su Discord serve l’app Vinili aggiornata."
+                          : "Su Discord condividi il PiP («Immagine nell'immagine»)." }
                     </p>
                     <button
                       type="button"

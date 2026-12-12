@@ -1,11 +1,11 @@
 {
-  "version": "0.6.3",
-  "notes": "Finestra Vinili Film a parte per Discord Go Live: resta aperta se chiudi l'app (Esci di nuovo per spegnere tutto).",
-  "pub_date": "2026-12-12T18:20:49.998Z",
+  "version": "0.6.4",
+  "notes": "PiP film: finestrella overlay (non una seconda finestra app). Su Discord scegli «Immagine nell'immagine».",
+  "pub_date": "2026-12-12T18:47:32.928Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYnoyRS9ZY3VNUVVCVWR1anZwa05leno0TWc5eGgvL1hveGY0dlgyQzRhbUg4dmowQ1hjTmsyaXcxTmlCOWUvb3p5U1pKcWdEcHQwajF6VFhneU1rTmZ5eWdZckRrTWdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDk5NjQ0CWZpbGU6VmluaWxpXzAuNi4zX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjYuMwpkY1lLZklMMWlYbkJIN2RSdmI2N0tDWmRzakp0UFQxcURsaTM0WkZMV3JkaVkxRVFCUStXbGdnUDVnSExoOXdOVmV0dTJWSExCaGZkRTFCMit2U3NEUT09Cg==",
-      "url": "https://www.vinili.xyz/download/Vinili_0.6.3_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYnoyRS9ZY3VNUWJzclNCc2wwcnhZRHNOMkhnaDFvMTMwS1hnMmNzeXllUzVha253RDR1ZUhUZ0pROWwrUys1TXNzNVhlK2FBaVZFWmJPZVJnbml5OUFRZDB3Sk1nUlFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTAxMjMyCWZpbGU6VmluaWxpXzAuNi40X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjYuNApkRmtkN0U5RmFlckd3SmNhZjRFRllQVU9reWw2MTVHa2lTU3JkdTNMVmo0azdrcG54UGV4MU8zbkttdE0wYWtlajBOd2lJZm9VZHJqRW5oVldIMndDdz09Cg==",
+      "url": "https://www.vinili.xyz/download/Vinili_0.6.4_x64-setup.exe"
     }
   }
 }
