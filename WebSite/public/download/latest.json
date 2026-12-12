@@ -1,11 +1,11 @@
 {
-  "version": "0.6.4",
-  "notes": "PiP film: finestrella overlay (non una seconda finestra app). Su Discord scegli «Immagine nell'immagine».",
-  "pub_date": "2026-12-12T18:47:32.928Z",
+  "version": "0.6.5",
+  "notes": "PiP vero (400px, niente size salvata) + fix loop playhead.",
+  "pub_date": "2026-12-12T19:02:38.470Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYnoyRS9ZY3VNUWJzclNCc2wwcnhZRHNOMkhnaDFvMTMwS1hnMmNzeXllUzVha253RDR1ZUhUZ0pROWwrUys1TXNzNVhlK2FBaVZFWmJPZVJnbml5OUFRZDB3Sk1nUlFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTAxMjMyCWZpbGU6VmluaWxpXzAuNi40X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjYuNApkRmtkN0U5RmFlckd3SmNhZjRFRllQVU9reWw2MTVHa2lTU3JkdTNMVmo0azdrcG54UGV4MU8zbkttdE0wYWtlajBOd2lJZm9VZHJqRW5oVldIMndDdz09Cg==",
-      "url": "https://www.vinili.xyz/download/Vinili_0.6.4_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYnoyRS9ZY3VNUVJDRm9KdGJHTjhkRUlpanZjY1UxaXl4QWV4WjJ1UDBpMElsaU5lSlZudGF5UWdSMHNMdUN3R0trL3M2L08vVkdNNWg3dE50ZFR2bmw3TnhOcjc2ZlFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTAyMTUyCWZpbGU6VmluaWxpXzAuNi41X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjYuNQpHRmNkMjNhKytRT0tiNUNmWU1BOVlIUm1kdWMrWk9GTzlSME5yWlcvcXhuMDlMU2pXZExuWW5ZRGo4NExRaHl6MWI4OEdWZHRkaGpSSCtVT1VUWWFDUT09Cg==",
+      "url": "https://www.vinili.xyz/download/Vinili_0.6.5_x64-setup.exe"
     }
   }
 }

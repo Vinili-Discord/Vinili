@@ -1525,6 +1525,8 @@ pub fn run() {
                         & !tauri_plugin_window_state::StateFlags::DECORATIONS
                         & !tauri_plugin_window_state::StateFlags::FULLSCREEN,
                 )
+                /* PiP / lettore / menu: mai ripristinare size (il PiP restava 1280×720). */
+                .with_denylist(&[film_pip::ETICHETTA, lettore::ETICHETTA, menu::ETICHETTA])
                 .build(),
         )
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--nascosta"])))

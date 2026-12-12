@@ -1069,7 +1069,15 @@ export function SerataBoard() {
   const onDesktopFilmPip = useCallback(() => {
     if (!desktopHasFilmPip()) return false;
     const v = videoRef.current;
-    if (v) writeFilmPipSync(v);
+    if (v) {
+      writeFilmPipSync(v);
+      try {
+        v.pause();
+        v.muted = true;
+      } catch {
+        /* ignore */
+      }
+    }
     const u = new URL(window.location.href);
     u.searchParams.set("filmPip", "1");
     if (!desktopOpenFilmPip(u.toString())) return false;
@@ -1082,11 +1090,6 @@ export function SerataBoard() {
     cinemaDismissedRef.current = true;
     setDockPip(true);
     setShowControls(true);
-    try {
-      if (v) v.muted = true;
-    } catch {
-      /* ignore */
-    }
     window.setTimeout(() => {
       ignoreFsExitRef.current = false;
     }, 600);
@@ -1297,49 +1300,40 @@ export function SerataBoard() {
   /* Cinema / Doc PiP / dock: video a tutto il riquadro, angoli dritti. */
   const stageFull = stageCinema || inDocPip || dockPip || filmPipMode;
 
-  /* Finestra filmPip: sync playhead dal main + audio acceso. */
+  /* PiP desktop: un solo seek iniziale dal main, poi il PiP è padrone (niente loop da sync). */
   useEffect(() => {
     if (!filmPipMode || !videoEl) return;
-    const sync = readFilmPipSync();
-    if (sync && sync.t > 0.5) {
-      try {
-        videoEl.currentTime = sync.t;
-      } catch {
-        /* ignore */
-      }
-    }
-    try {
-      videoEl.muted = false;
-      void videoEl.play().catch(() => {});
-    } catch {
-      /* ignore */
-    }
-    const id = window.setInterval(() => {
-      const s = readFilmPipSync();
-      if (!s || !videoEl) return;
-      if (Math.abs(videoEl.currentTime - s.t) > 1.25) {
+    let done = false;
+    const boot = () => {
+      if (done) return;
+      done = true;
+      const sync = readFilmPipSync();
+      if (sync && Number.isFinite(sync.t) && sync.t > 0.25) {
         try {
-          videoEl.currentTime = s.t;
+          videoEl.currentTime = sync.t;
         } catch {
           /* ignore */
         }
       }
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [filmPipMode, videoEl]);
-
-  /* Main: pubblica playhead mentre il mini player desktop/dock è aperto. */
-  useEffect(() => {
-    if (filmPipMode || !dockPip || !videoEl) return;
-    const tick = () => writeFilmPipSync(videoEl);
-    tick();
-    const id = window.setInterval(tick, 500);
-    videoEl.addEventListener("timeupdate", tick);
-    return () => {
-      window.clearInterval(id);
-      videoEl.removeEventListener("timeupdate", tick);
+      try {
+        videoEl.muted = false;
+        void videoEl.play().catch(() => {});
+      } catch {
+        /* ignore */
+      }
     };
-  }, [dockPip, filmPipMode, videoEl]);
+    if (videoEl.readyState >= 1) boot();
+    else {
+      videoEl.addEventListener("loadedmetadata", boot, { once: true });
+      videoEl.addEventListener("canplay", boot, { once: true });
+    }
+    const t = window.setTimeout(boot, 800);
+    return () => {
+      window.clearTimeout(t);
+      videoEl.removeEventListener("loadedmetadata", boot);
+      videoEl.removeEventListener("canplay", boot);
+    };
+  }, [filmPipMode, videoEl]);
 
   /* Host sempre agganciato allo slot (visibile); in Doc PiP lo spostiamo nella finestrella. */
   useLayoutEffect(() => {
