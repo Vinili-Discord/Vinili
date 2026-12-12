@@ -266,6 +266,10 @@ export function SerataBoard() {
   const [dockPip, setDockPip] = useState(false);
   /** Finestra OS «Vinili Film» (app): niente dock sulla pagina → altrimenti si vedono due player. */
   const [desktopPip, setDesktopPip] = useState(false);
+  const desktopPipRef = useRef(false);
+  desktopPipRef.current = desktopPip;
+  const filmPipModeRef = useRef(false);
+  filmPipModeRef.current = filmPipMode;
   /** PiP nativo del browser (schermata grigia): la copriamo con la nostra UI. */
   const [nativePipOn, setNativePipOn] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -1074,10 +1078,16 @@ export function SerataBoard() {
     const v = videoRef.current;
     const u = new URL(window.location.href);
     u.searchParams.set("filmPip", "1");
-    /* sync playhead prima; pausa solo se la finestra OS nasce davvero */
+    /* subito: blocca dock/cinema mentre aspetta l’OS window */
+    setDockPip(false);
+    setDesktopPip(true);
     if (v) writeFilmPipSync(v);
     const ok = await desktopOpenFilmPip(u.toString());
-    if (!ok) return false;
+    if (!ok) {
+      setDesktopPip(false);
+      return false;
+    }
+    wantPlayingRef.current = false;
     if (v) {
       try {
         v.pause();
@@ -1277,7 +1287,10 @@ export function SerataBoard() {
       } catch {
         /* ignore */
       }
-      if (wantPlayingRef.current && v.paused) void v.play().catch(() => {});
+      /* Con PiP OS il main resta in pausa: non far ripartire il secondo player. */
+      if (wantPlayingRef.current && v.paused && !desktopPipRef.current && !filmPipModeRef.current) {
+        void v.play().catch(() => {});
+      }
     };
     if (v.readyState >= 2) apply();
     else {

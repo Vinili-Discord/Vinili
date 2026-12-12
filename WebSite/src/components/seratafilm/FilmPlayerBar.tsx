@@ -11,6 +11,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { desktopHasFilmPip } from "@/lib/desktop-app";
 
 function fmtTime(sec: number) {
   if (!Number.isFinite(sec) || sec < 0) return "0:00";
@@ -336,6 +337,7 @@ export function FilmPlayerBar({
   /**
    * Mai video.requestPictureInPicture() (PiP Windows → Discord male).
    * pointerdown: esci FS HTML · pointerup: apri Document PiP / popup / dock in-page.
+   * Nell’app Vinili: SOLO finestra OS (mai dock/popup in parallelo → doppio PiP).
    */
   const openPipFloat = async () => {
     if (pipActive) {
@@ -348,17 +350,19 @@ export function FilmPlayerBar({
       void document.exitPictureInPicture().catch(() => {});
     }
 
-    /* App Vinili: finestra OS dedicata (unica cosa che Discord elenca a parte). */
-    if (onDesktopFilmPip) {
+    /* App Vinili: una sola finestra OS. Niente fallback dock (creava il doppio PiP). */
+    if (desktopHasFilmPip() && onDesktopFilmPip) {
       try {
         const ok = await Promise.resolve(onDesktopFilmPip());
         if (ok) {
           setPipHint("");
           return;
         }
+        setPipHint("Non sono riuscito ad aprire il mini player. Riprova.");
       } catch {
-        /* fallback sotto */
+        setPipHint("Non sono riuscito ad aprire il mini player. Riprova.");
       }
+      return;
     }
 
     const openPopup = () => {

@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { Clapperboard } from "lucide-react";
 import { DiscordComponentEmbed } from "@/components/DiscordComponentEmbed";
 import { PageHero } from "@/components/PageHero";
@@ -10,6 +12,7 @@ import { isEventoImmersionActive } from "@/lib/evento-starwars";
 /**
  * Shell `/seratafilm/*`: in immersione SW (1 dic → chiusura evento)
  * → chrome/hero/token galassia; fuori stagione resta il look sito.
+ * Con `?filmPip=1` (finestra OS Discord): solo il player, niente nav/hero/musica.
  */
 export function SerataFilmShell({
   path,
@@ -33,6 +36,25 @@ export function SerataFilmShell({
   heroKicker?: string;
   children: ReactNode;
 }) {
+  const [filmPip, setFilmPip] = useState(false);
+  useLayoutEffect(() => {
+    const on = new URLSearchParams(window.location.search).get("filmPip") === "1";
+    setFilmPip(on);
+    if (on) {
+      document.documentElement.dataset.vcFilmpip = "1";
+      document.title = "Immagine nell'immagine";
+    } else {
+      delete document.documentElement.dataset.vcFilmpip;
+    }
+    return () => {
+      delete document.documentElement.dataset.vcFilmpip;
+    };
+  }, []);
+
+  if (filmPip) {
+    return <SiteShell chrome="app">{children}</SiteShell>;
+  }
+
   const sw = isEventoImmersionActive();
   const icon = heroIcon ?? <Clapperboard />;
 

@@ -74,6 +74,7 @@ function ShellMotion({ children }: { children: ReactNode }) {
 export function ShellRoot({ children }: { children: ReactNode }) {
   const [registered, setRegistered] = useState<SiteShellChrome | null>(null);
   const [activityHost, setActivityHost] = useState(false);
+  const [filmPip, setFilmPip] = useState(false);
   useEffect(() => {
     setActivityHost(isDiscordActivity());
     /* app per computer: errore grave dell'ultima volta → log del sito */
@@ -86,6 +87,7 @@ export function ShellRoot({ children }: { children: ReactNode }) {
   const pathname = useSitePathname();
   useLayoutEffect(() => {
     markNavigation();
+    setFilmPip(new URLSearchParams(window.location.search).get("filmPip") === "1");
   }, [pathname]);
 
   const mode: SiteShellChrome | null = registered ? (activityHost ? "activity" : registered) : null;
@@ -93,7 +95,7 @@ export function ShellRoot({ children }: { children: ReactNode }) {
   const evento = mode === "evento" && EVENTO_CHROME_BYPASS;
   const app = mode === "app";
   const activity = mode === "activity";
-  const bare = app || activity;
+  const bare = app || activity || filmPip;
 
   return (
     <SetChromeCtx.Provider value={setRegistered}>
@@ -108,9 +110,9 @@ export function ShellRoot({ children }: { children: ReactNode }) {
                     <UiTextTranslator />
                     {!activity ? <VitalsReporter /> : null}
                     <DeepLinkFocus />
-                    <BootGate />
-                    <RealtimeBoot />
-                    {!activity ? <OfflineQueueBoot /> : null}
+                    {!filmPip ? <BootGate /> : null}
+                    {!filmPip ? <RealtimeBoot /> : null}
+                    {!activity && !filmPip ? <OfflineQueueBoot /> : null}
                     <StorageGc />
                     <SourceGuard />
                     <ViewState />
@@ -133,23 +135,23 @@ export function ShellRoot({ children }: { children: ReactNode }) {
                 {on ? (
                   /* il segno «evento» sulla pagina lo mette SiteShell; qui serve solo a musica ed effetti */
                   <EventoChromeProvider active={evento} syncAttr={false}>
-                    {!activity ? (
+                    {!activity && !filmPip ? (
                       <>
                         <CookieConsent />
                         <AgeGate />
                         <NotifLiveToasts />
                       </>
                     ) : null}
-                    {evento ? <EventoMusic /> : bare ? null : <VinylMusicRoot />}
+                    {filmPip ? null : evento ? <EventoMusic /> : bare ? null : <VinylMusicRoot />}
                     {/* easter egg: "It's time" 1×/giorno alla prima pagina, poi stop */}
-                    {!evento && !bare ? <ItsTimeIntro /> : null}
-                    {!activity ? <SiteEffects /> : null}
+                    {!evento && !bare && !filmPip ? <ItsTimeIntro /> : null}
+                    {!activity && !filmPip ? <SiteEffects /> : null}
                     {/* ricerca veloce Ctrl+K */}
-                    {!activity ? <CommandPalette /> : null}
+                    {!activity && !filmPip ? <CommandPalette /> : null}
                     {/* app del Microsoft Store non aggiornata: avviso fisso finché non aggiorni */}
-                    {!activity ? <DesktopUpdateBar /> : null}
+                    {!activity && !filmPip ? <DesktopUpdateBar /> : null}
                     {/* tasto destro su misura per tutti (niente «Salva con nome»); nell'app anche Ctrl+S bloccato */}
-                    {!activity ? <DesktopContextMenu /> : null}
+                    {!activity && !filmPip ? <DesktopContextMenu /> : null}
                   </EventoChromeProvider>
                 ) : null}
               </ViewAsProvider>

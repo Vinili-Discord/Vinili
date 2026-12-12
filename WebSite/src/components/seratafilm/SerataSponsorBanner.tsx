@@ -10,8 +10,14 @@ type TonightSponsor = { name: string; inviteUrl?: string };
 /** «La serata film di questa sera è sponsorizzata da …»: compare solo nelle sere scelte dallo staff. */
 export function SerataSponsorBanner() {
   const [sponsor, setSponsor] = useState<TonightSponsor | null>(null);
+  const [filmPip, setFilmPip] = useState(false);
 
   useEffect(() => {
+    setFilmPip(new URLSearchParams(window.location.search).get("filmPip") === "1");
+  }, []);
+
+  useEffect(() => {
+    if (filmPip) return;
     let alive = true;
     fetch(apiUrl("/webhooks/site-seratafilm-sponsor"), { headers: { Accept: "application/json" } })
       .then((r) => (r.ok ? r.json() : null))
@@ -22,9 +28,9 @@ export function SerataSponsorBanner() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [filmPip]);
 
-  if (!sponsor) return null;
+  if (filmPip || !sponsor) return null;
 
   return (
     <motion.div
