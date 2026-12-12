@@ -18,6 +18,11 @@ logging:
     # spsearchFix1: LavaSrc Spotify search timeout → stack enorme in PM2
     com.github.topi314.lavasrc: ERROR
     com.github.topi314.lavasrc.spotify: ERROR
+    # disconnect client / idle: stack XNIO/Undertow inutili in PM2
+    io.undertow: ERROR
+    io.undertow.websockets: ERROR
+    org.xnio: ERROR
+    org.xnio.nio: ERROR
   request:
     enabled: false
 

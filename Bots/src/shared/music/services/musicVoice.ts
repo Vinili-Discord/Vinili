@@ -338,9 +338,10 @@ function getShardIdForGuild(guild?) {
 
 function getShoukakuVoiceConnectionTimeoutSeconds() {
   const n = Number(process.env.SHOUKAKU_VOICE_CONNECTION_TIMEOUT);
-  /* 40s default: leave + retry restano sotto i 120s del prefix +play */
+  /* 75s default: con Lavalink lento / reconnect 40s sparava troppi timeout;
+     leave + 2 retry restano sotto i 180s del prefix +play */
   if (Number.isFinite(n) && n >= 15 && n <= 300) return Math.floor(n);
-  return 40;
+  return 75;
 }
 
 function musicJoinVoiceChannelErrorMessage(err?) {

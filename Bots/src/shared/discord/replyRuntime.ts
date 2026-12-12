@@ -32,6 +32,28 @@ function isUnknownMessageReferenceError(err?) {
   return err?.code === 50035 && Boolean(err?.rawError?.errors?.message_reference);
 }
 
+function isChannelNotCachedError(err?) {
+  return (
+    err?.code === "ChannelNotCached" ||
+    /ChannelNotCached/i.test(String(err?.code || err?.name || err?.message || ""))
+  );
+}
+
+/** Canale inviabile: proprietà (es. prefix dispatcher) oppure fetch se fuori cache. */
+async function resolveSendableChannel(message?) {
+  if (typeof message?.channel?.send === "function") return message.channel;
+  const id = String(message?.channelId || message?.channel?.id || "").trim();
+  const client = message?.client;
+  if (!id || typeof client?.channels?.fetch !== "function") return null;
+  try {
+    const ch = await client.channels.fetch(id);
+    if (ch && typeof ch.send === "function") return ch;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 const AUTO_CLEANUP_ERROR_TTL_MS = 3000;
 const ERROR_HINTS = [
   "errore",
@@ -108,6 +130,11 @@ function maybeAutoCleanupErrorReply(sourceMessage?, replyMessage?, payload?) {
 
 function logReplyError(scope?, err?) {
   if (isUnknownInteractionError(err) || isAlreadyAcknowledgedError(err)) return;
+  /* ChannelNotCached: di solito recuperabile con fetch/send — non spammare come errore fatale. */
+  if (isChannelNotCachedError(err)) {
+    if (global?.logger?.warn) global.logger.warn(`[REPLY:${scope}] ChannelNotCached (fallback send)`);
+    return;
+  }
   if (global?.logger?.error) global.logger.error(`[REPLY:${scope}]`, err);
 }
 
@@ -578,21 +605,39 @@ async function safePrefixPanelReply(message?, payload?) {
 async function safeMessageReply(message?, payload?) {
   if (!message) return null;
   const resolvedPayload = finalizeOutgoingPayload(payload, message);
-  if (typeof message.reply !== "function") {
-    if (message.channel?.send) {
-      try {
-        const sent = await message.channel.send(
-          payloadWithReplyReference(prepareFreshCreatePayload(resolvedPayload), message),
-        );
-        maybeAutoCleanupErrorReply(message, sent, resolvedPayload);
-        return sent;
-      } catch (err) {
-        if (err?.code === 10008) return null;
-        logReplyError("message.channel.send(fallback)", err);
-        return null;
+  const sendViaChannel = async (channel?, { asReply = true } = {}) => {
+    if (!channel || typeof channel.send !== "function") return null;
+    const body = asReply
+      ? payloadWithReplyReference(prepareFreshCreatePayload(resolvedPayload), message)
+      : prepareFreshCreatePayload(resolvedPayload);
+    try {
+      const sent = await channel.send(body);
+      maybeAutoCleanupErrorReply(message, sent, resolvedPayload);
+      return sent;
+    } catch (err) {
+      if (err?.code === 10008) return null;
+      if (asReply && (isUnknownMessageReferenceError(err) || isChannelNotCachedError(err))) {
+        try {
+          const sent = await channel.send(prepareFreshCreatePayload(resolvedPayload));
+          maybeAutoCleanupErrorReply(message, sent, resolvedPayload);
+          return sent;
+        } catch (fallbackErr) {
+          if (fallbackErr?.code === 10008) return null;
+          throw fallbackErr;
+        }
       }
+      throw err;
     }
-    return null;
+  };
+
+  if (typeof message.reply !== "function") {
+    try {
+      const channel = await resolveSendableChannel(message);
+      return await sendViaChannel(channel, { asReply: true });
+    } catch (err) {
+      logReplyError("message.channel.send(fallback)", err);
+      return null;
+    }
   }
   try {
     const sent = await message.reply(prepareFreshCreatePayload(resolvedPayload));
@@ -601,18 +646,21 @@ async function safeMessageReply(message?, payload?) {
   } catch (err) {
     if (err?.code === 10008) return null;
     const canFallbackSend =
+      isChannelNotCachedError(err) ||
       isUnknownMessageReferenceError(err) ||
       err?.code === 50013 ||
       Number(err?.rawError?.code) === 50013;
-    if (canFallbackSend && message.channel?.send) {
+    if (canFallbackSend) {
       try {
-        const sent = await message.channel.send(prepareFreshCreatePayload(resolvedPayload));
-        maybeAutoCleanupErrorReply(message, sent, resolvedPayload);
-        return sent;
+        const channel = await resolveSendableChannel(message);
+        const sent = await sendViaChannel(channel, {
+          asReply: !isUnknownMessageReferenceError(err),
+        });
+        if (sent) return sent;
       } catch (fallbackErr) {
         if (fallbackErr?.code === 10008) return null;
         logReplyError("message.reply(send-fallback)", fallbackErr);
-                if (
+        if (
           (fallbackErr?.code === 50013 || Number(fallbackErr?.rawError?.code) === 50013) &&
           message.author &&
           typeof message.author.send === "function"

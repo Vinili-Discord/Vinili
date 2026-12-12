@@ -464,24 +464,37 @@ async function resolveArticleUrl(url?) {
   return "";
 }
 
+/** Host che bloccano UA bot (CF / anti-scrape): meglio browser UA. */
+function needsBrowserUa(url?) {
+  const target = String(url || "");
+  return (
+    /(?:^|\.)news\.google\.com\b/i.test(target) ||
+    /news\.google\.com\//i.test(target) ||
+    /(?:^|\.)(?:everyeye\.it|spaziogames\.it|feedburner\.com|feeds2?\.feedburner\.com|googleusercontent\.com)\b/i.test(
+      target,
+    )
+  );
+}
+
 async function httpGet(url?, opts: Record<string, any> = {}) {
   const target = String(url || "");
   const isGoogleNews = /(?:^|\.)news\.google\.com\b/i.test(target) || /news\.google\.com\//i.test(target);
+  const browserUa = isGoogleNews || needsBrowserUa(target);
   let lastErr = null;
   for (let attempt = 0; attempt <= HTTP_RETRIES; attempt += 1) {
     try {
       const res = await axios.get(url, {
         timeout: HTTP_TIMEOUT_MS,
         headers: {
-          /* Google News RSS: UA custom → 503; browser UA ok dalla stessa VPS. */
-          "User-Agent": isGoogleNews ? BROWSER_UA : "ViniliGameNews/1.0 (+https://vinili.xyz)",
-          Accept: isGoogleNews
+          /* Google News / everyeye / CF: UA custom → 403/503; browser UA ok. */
+          "User-Agent": browserUa ? BROWSER_UA : "ViniliGameNews/1.0 (+https://vinili.xyz)",
+          Accept: isGoogleNews || /\.xml(?:$|\?)|\/feed\/?$/i.test(target) || /feedburner/i.test(target)
             ? "application/rss+xml, application/xml, text/xml, */*;q=0.8"
             : "application/json, application/rss+xml, application/xml, text/xml, text/html;q=0.9, */*;q=0.8",
-          ...(isGoogleNews
+          ...(browserUa
             ? {
                 "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
-                Referer: "https://news.google.com/",
+                ...(isGoogleNews ? { Referer: "https://news.google.com/" } : {}),
               }
             : {}),
           ...(opts.headers || {}),

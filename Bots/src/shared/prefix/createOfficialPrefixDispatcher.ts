@@ -418,15 +418,79 @@ function createOfficialPrefixDispatcher(options: Record<string, any> = {}) {
     commandMessage.reply = (replyPayload?) => {
       const withFooter = finalizeOutgoingPayload(replyPayload, execMessage.guild);
       if (!hasSendablePayload(withFooter)) return Promise.resolve(null);
-      return originalReply(withFooter)
-        .then((result?) => {
-          if (enableTypingPulse) stopTyping();
-          return result;
-        })
-        .catch((err?) => {
-          if (enableTypingPulse) stopTyping();
-          throw err;
-        });
+      const after = (p?) =>
+        p
+          .then((result?) => {
+            if (enableTypingPulse) stopTyping();
+            return result;
+          })
+          .catch((err?) => {
+            if (enableTypingPulse) stopTyping();
+            throw err;
+          });
+      /* Se il canale è fuori cache, Message.reply esplode con ChannelNotCached:
+         usa il channel del dispatcher (o fetch) e invia come reply. */
+      if (!execMessage.channel) {
+        const sendFallback = async () => {
+          let ch = commandChannel;
+          if (!ch || typeof ch.send !== "function") {
+            const id = String(execMessage.channelId || "").trim();
+            if (id && execMessage.client?.channels?.fetch) {
+              ch = await execMessage.client.channels.fetch(id).catch(() => null);
+            }
+          }
+          if (!ch || typeof ch.send !== "function") {
+            const err = new Error("ChannelNotCached");
+            (err as { code?: string }).code = "ChannelNotCached";
+            throw err;
+          }
+          if (typeof withFooter === "string") {
+            return ch.send({
+              content: withFooter,
+              reply: { messageReference: execMessage.id, failIfNotExists: false },
+              allowedMentions: { repliedUser: false },
+            });
+          }
+          return ch.send({
+            ...withFooter,
+            reply: withFooter.reply || {
+              messageReference: execMessage.id,
+              failIfNotExists: false,
+            },
+            allowedMentions: {
+              ...(withFooter.allowedMentions || {}),
+              repliedUser: withFooter.allowedMentions?.repliedUser ?? false,
+            },
+          });
+        };
+        return after(sendFallback());
+      }
+      return after(
+        originalReply(withFooter).catch(async (err?) => {
+          const missing =
+            err?.code === "ChannelNotCached" ||
+            /ChannelNotCached/i.test(String(err?.code || err?.message || ""));
+          if (!missing || typeof commandChannel?.send !== "function") throw err;
+          if (typeof withFooter === "string") {
+            return commandChannel.send({
+              content: withFooter,
+              reply: { messageReference: execMessage.id, failIfNotExists: false },
+              allowedMentions: { repliedUser: false },
+            });
+          }
+          return commandChannel.send({
+            ...withFooter,
+            reply: withFooter.reply || {
+              messageReference: execMessage.id,
+              failIfNotExists: false,
+            },
+            allowedMentions: {
+              ...(withFooter.allowedMentions || {}),
+              repliedUser: withFooter.allowedMentions?.repliedUser ?? false,
+            },
+          });
+        }),
+      );
     };
 
     const originalChannelSend = execMessage.channel?.send?.bind(execMessage.channel);

@@ -201,7 +201,8 @@ function defaultNoPingFeeds() {
       color: 0x5865f2,
       sources: [
         /* Niente Tom's Hardware: mixa tech/casa (aspirapolveri, PC ufficio…) col gaming. */
-        { type: "rss", url: "https://www.everyeye.it/feed/" },
+        /* feedburner: everyeye.it/feed spesso 403/timeout dalla VPS (CF) */
+        { type: "rss", url: "https://feeds.feedburner.com/everyeye" },
         { type: "rss", url: "https://www.eurogamer.net/feed" },
         { type: "rss", url: "https://www.gamespot.com/feeds/news/" },
         {

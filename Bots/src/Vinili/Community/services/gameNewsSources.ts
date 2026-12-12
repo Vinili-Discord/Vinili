@@ -241,7 +241,12 @@ async function fetchFromSource(source?) {
     } else if (source.type === "epic_free_games") {
       items = await fetchEpicFreeGames();
     } else if (source.type === "rss") {
-      const xml = await httpGet(source.url, { responseType: "text", transformResponse: [(d?) => d] });
+      let rssUrl = String(source.url || "");
+      /* everyeye.it/feed spesso 403/ECONNABORTED dalla VPS → mirror FeedBurner */
+      if (/^https?:\/\/(?:www\.)?everyeye\.it\/feed\/?$/i.test(rssUrl)) {
+        rssUrl = "https://feeds.feedburner.com/everyeye";
+      }
+      const xml = await httpGet(rssUrl, { responseType: "text", transformResponse: [(d?) => d] });
       items = parseRssItems(typeof xml === "string" ? xml : String(xml || ""), 8);
     }
     return (items || []).map((item?) => ({ ...item, sourceType: source.type }));
