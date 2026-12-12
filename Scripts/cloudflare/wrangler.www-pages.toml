@@ -1,13 +1,7 @@
-name = "viniliecaffe-www-pages"
-main = "www-pages-worker.mjs"
-compatibility_date = "2024-11-01"
-account_id = "63a96b84a8d757e3ce9dcb092b658a7b"
-workers_dev = false
-
-[[routes]]
-pattern = "www.vinili.xyz/*"
-zone_name = "vinili.xyz"
-
-[[routes]]
-pattern = "vinili.xyz/*"
-zone_name = "vinili.xyz"
+# DISMESSO (2026-12-12): questo Worker su www.vinili.xyz/* contava OGNI asset
+# (html/js/css/img) nel tetto Free 100k req/giorno e saturava il piano in serata.
+# DNS www/apex → Pages (viniliecaffe-sito.pages.dev); API via Pages Functions (_routes.json).
+# Non ridistribuire. Script lasciato solo come riferimento storico.
+#
+# name = "viniliecaffe-www-pages"
+# main = "www-pages-worker.mjs"
