@@ -426,6 +426,20 @@ async function handleTenantBoostMessage(message?) {
 
 /* ───────────── ruoli d'anzianità (dopo tot giorni nel server) ───────────── */
 
+function memberBlockedFromTenure(member?) {
+  if (!member) return true;
+  try {
+    const IDs = require("../../Vinili/Config/ids") as any;
+    const mutedRoleId = String(IDs?.roles?.Muted || "").trim();
+    if (mutedRoleId && member.roles?.cache?.has?.(mutedRoleId)) return true;
+  } catch (_) {}
+  const timeoutUntil =
+    Number(member?.communicationDisabledUntilTimestamp || 0) ||
+    (member?.communicationDisabledUntil ? new Date(member.communicationDisabledUntil).getTime() : 0);
+  if (Number.isFinite(timeoutUntil) && timeoutUntil > Date.now()) return true;
+  return false;
+}
+
 let tenureRunning = false;
 async function runTenureRoles(client?) {
   if (tenureRunning || !client?.guilds?.cache) return;
@@ -456,6 +470,8 @@ async function runTenureRoles(client?) {
       const eligible = [];
       for (const member of guild.members.cache.values()) {
         if (member.user?.bot || !member.joinedTimestamp) continue;
+        /* Mute/timeout: non toccare i ruoli (altrimenti strip/restore toglie Muted). */
+        if (memberBlockedFromTenure(member)) continue;
         if (mainMemberRole && !member.roles.cache.has(mainMemberRole)) continue;
         eligible.push(member);
       }
@@ -478,6 +494,7 @@ async function runTenureRoles(client?) {
         } catch (_) {}
       }
       for (const member of eligible) {
+        if (memberBlockedFromTenure(member)) continue;
         const sinceMs = verifiedSinceByUser.get(String(member.id)) || Number(member.joinedTimestamp || 0);
         if (!sinceMs) continue;
         const daysIn = Math.floor((now - sinceMs) / 86_400_000);
@@ -526,6 +543,7 @@ async function reapplyTenureForMember(member?, joinedMs?: number) {
   const guild = member?.guild;
   const gid = String(guild?.id || "");
   if (!gid || member?.user?.bot || !annOn(gid)) return false;
+  if (memberBlockedFromTenure(member)) return true;
   const cfg = await getConfig(gid);
   const rules = cfg.tenure.rules
     .filter((r) => r.enabled && r.roleId)

@@ -109,6 +109,18 @@ async function resyncProfileDerivedRolesForMember(member?, client?, options: Rec
   const userId = String(member.id);
   const reason = String(options.reason || "Recupero ruoli post-mute");
   const out = { levelRoles: [], tenure: false, zodiac: false, ageBracket: false, clanTag: false, customRole: [], secondaryCustomRole: [], personality: [], minigame: [] };
+
+  /* Ancora mutato/timeout: non rimettere tenure/level (poi lo strip toglieva Muted). */
+  const mutedId = String(IDs.roles?.Muted || "").trim();
+  const stillMuted = Boolean(mutedId && member.roles?.cache?.has?.(mutedId));
+  const timeoutUntil =
+    Number(member?.communicationDisabledUntilTimestamp || 0) ||
+    (member?.communicationDisabledUntil ? new Date(member.communicationDisabledUntil).getTime() : 0);
+  const stillTimedOut = Number.isFinite(timeoutUntil) && timeoutUntil > Date.now();
+  if (stillMuted || stillTimedOut) {
+    return { ok: false, reason: stillMuted ? "still_muted" : "still_timeout", ...out };
+  }
+
   registerMuteMirrorRestoreRoleSuppress(guildId, userId, [], { suppressAll: true, ttlMs: 5 * 60 * 1000 });
 
   const stats = await getUserExpStats(guildId, userId).catch(() => null);
@@ -150,8 +162,8 @@ async function resyncProfileDerivedRolesForMember(member?, client?, options: Rec
   const secondary = await restoreSecondaryCustomRoleIfEligible(member).catch(() => ({ added: [] }));
   out.secondaryCustomRole = Array.isArray(secondary?.added) ? secondary.added : [];
 
-  if (!options.skipMutedRemove) {
-    const mutedId = String(IDs.roles?.Muted || "").trim();
+  /* Mai togliere Muted da qui: lo fa solo il flusso unmute esplicito. */
+  if (options.forceRemoveMuted) {
     if (mutedId && member.roles.cache.has(mutedId)) {
       await member.roles.remove(mutedId, reason).catch(() => null);
     }

@@ -52,6 +52,11 @@ async function applyTenureForMember(member?, record?) {
     Number(member?.communicationDisabledUntilTimestamp || 0) ||
     (member?.communicationDisabledUntil ? new Date(member.communicationDisabledUntil).getTime() : 0);
   if (Number.isFinite(timeoutUntil) && timeoutUntil > Date.now()) return;
+  /* Snapshot mute ancora aperto: non rimettere Stammgast/ecc. sopra al mute. */
+  try {
+    const { shouldDeferRoleRestoreForMuteMirror } = require("../../Moderation/services/muteSnapshot") as typeof import("../../Moderation/services/muteSnapshot");
+    if (await shouldDeferRoleRestoreForMuteMirror(member)) return;
+  } catch (_) {}
   const A = require("../../../MultiGuild/services/announcementsRuntime") as typeof import("../../../MultiGuild/services/announcementsRuntime");
   /* Preferisci verificationTenure.verifiedAt: dopo leave/rejoin Discord joinedAt è "oggi"
      e altrimenti torneresti Nuovo anche con mesi di carriera salvati. */
