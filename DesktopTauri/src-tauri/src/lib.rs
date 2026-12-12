@@ -10,6 +10,7 @@ mod aggiornamenti;
 mod attivita;
 mod barra;
 mod download;
+mod film_pip;
 mod lettore;
 mod media;
 mod menu;
@@ -42,6 +43,8 @@ const TRAY_ID: &str = "vc-tray";
 
 static UNREAD: AtomicU32 = AtomicU32::new(0);
 static HIDE_HINT_SHOWN: AtomicBool = AtomicBool::new(false);
+/// Dopo «Esci» con «Vinili Film» aperto: il secondo Esci spegne tutto.
+static FILM_ESCI_ARMATO: AtomicBool = AtomicBool::new(false);
 /// L'icona vicino all'orologio sta già lampeggiando.
 static LAMPEGGIA: AtomicBool = AtomicBool::new(false);
 /// Ultima pagina del sito aperta (per riaprire l'app da lì).
@@ -237,6 +240,9 @@ const BRIDGE_JS: &str = r#"
       call("notify", { title: String(p.title || "Vinili"), body: String(p.body || ""), path: String(p.path || ""), kind: String(p.kind || ""), id: String(p.id || "") });
     },
     openMiniPlayer: function () { call("apri_lettore"); },
+    /** Finestra «Vinili Film» a parte (Discord Go Live) */
+    openFilmPip: function (url) { call("apri_film_pip", { url: String(url || "") }); },
+    closeFilmPip: function () { call("film_pip_chiudi"); },
     openDiscord: function () { call("apri_discord"); },
     saveMedia: function (url, name) {
       var c = core();
@@ -1018,6 +1024,17 @@ fn lettore_chiudi(app: AppHandle) {
     lettore::chiudi(&app);
 }
 
+/// Mini player film: finestra OS «Vinili Film» (condivisibile su Discord, non PiP Windows).
+#[tauri::command]
+fn apri_film_pip(app: AppHandle, url: String) {
+    film_pip::apri(&app, url);
+}
+
+#[tauri::command]
+fn film_pip_chiudi(app: AppHandle) {
+    film_pip::chiudi(&app);
+}
+
 #[tauri::command]
 fn open_external(app: AppHandle, url: String) {
     if let Ok(u) = url::Url::parse(&url) {
@@ -1262,7 +1279,26 @@ fn on_menu(app: &AppHandle, id: &str) {
                     let _ = w.set_fullscreen(true);
                     let _ = w.set_focus();
                 }
+            } else if film_pip::aperta(app) {
+                if FILM_ESCI_ARMATO.swap(true, Ordering::Relaxed) {
+                    /* secondo Esci: spegne anche il film */
+                    film_pip::chiudi(app);
+                    app.exit(0);
+                } else {
+                    /* il film resta per Discord Go Live */
+                    hide_main(app);
+                    menu::chiudi(app);
+                    notifiche::mostra(
+                        app,
+                        "Film ancora aperto",
+                        "Hai chiuso Vinili, ma «Vinili Film» resta per Discord. Chiudi quella finestra oppure Esci di nuovo per spegnere tutto.",
+                        "/",
+                        "sistema",
+                        "",
+                    );
+                }
             } else {
+                FILM_ESCI_ARMATO.store(false, Ordering::Relaxed);
                 app.exit(0);
             }
         }
@@ -1520,6 +1556,8 @@ pub fn run() {
             apri_app,
             apri_lettore,
             lettore_chiudi,
+            apri_film_pip,
+            film_pip_chiudi,
             media_volume,
             media_mute,
             media_seek,
@@ -1635,16 +1673,25 @@ pub fn run() {
                     return;
                 }
                 hide_main(app);
+                /* con «Vinili Film» aperto non chiudiamo il film: serve a Discord */
                 if !HIDE_HINT_SHOWN.swap(true, Ordering::Relaxed) {
+                    let msg = if film_pip::aperta(app) {
+                        "La finestra principale è nascosta; «Vinili Film» resta aperta per Discord. Icona vicino all'orologio → Esci per spegnere tutto."
+                    } else {
+                        "La trovi vicino all'orologio: così ricevi le notifiche. Per chiuderla del tutto: tasto destro sull'icona → Esci."
+                    };
                     notifiche::mostra(
                         app,
                         "Vinili è ancora aperta",
-                        "La trovi vicino all'orologio: così ricevi le notifiche. Per chiuderla del tutto: tasto destro sull'icona → Esci.",
+                        msg,
                         "/",
                         "sistema",
                         "",
                     );
                 }
+            }
+            WindowEvent::Destroyed if window.label() == film_pip::ETICHETTA => {
+                FILM_ESCI_ARMATO.store(false, Ordering::Relaxed);
             }
             WindowEvent::Focused(true) if window.label() == "main" => riposo(window.app_handle(), false),
             /* il menu vicino all'orologio si chiude appena clicchi altrove */

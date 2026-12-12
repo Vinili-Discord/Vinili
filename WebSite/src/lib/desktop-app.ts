@@ -9,6 +9,9 @@ type VcDesktop = {
   notify?: (payload: { title?: string; body?: string; path?: string; kind?: string; id?: string }) => void;
   /** dalla 0.3.2: apre il mini lettore dell'app (finestrella sempre in primo piano) */
   openMiniPlayer?: () => void;
+  /** apre la finestra OS «Vinili Film» (Go Live Discord) */
+  openFilmPip?: (url: string) => void;
+  closeFilmPip?: () => void;
   /** dalla 0.5.7: apre l'invito Discord */
   openDiscord?: () => void;
   /** dalla 0.5.7: salva un URL https in Downloads/Vinili */
@@ -31,6 +34,34 @@ function bridge(): VcDesktop | null {
 
 export function isDesktopApp(): boolean {
   return Boolean(bridge());
+}
+
+/**
+ * Schermo intero finestra app (comando Tauri `schermo_intero`).
+ * `true`/`false` forza; `null` alterna (come F11).
+ * Con cinema CSS senza Fullscreen API HTML la titlebar resta: usa anche `desktopSetCinemaKiosk`.
+ */
+export function desktopSetFullscreen(on: boolean | null) {
+  if (typeof window === "undefined") return;
+  try {
+    const core = (window as unknown as { __TAURI__?: { core?: { invoke?: (c: string, a?: object) => unknown } } }).__TAURI__?.core;
+    if (typeof core?.invoke === "function") void core.invoke("schermo_intero", { on });
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Nasconde la titlebar custom dell’app (come kiosk / fullscreen HTML). */
+export function desktopSetCinemaKiosk(on: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    const w = window as Window & { __vcDesktopKiosk?: boolean; __vcTitlebarRemount?: () => void };
+    w.__vcDesktopKiosk = on ? true : false;
+    w.__vcTitlebarRemount?.();
+    window.dispatchEvent(new Event("resize"));
+  } catch {
+    /* ignore */
+  }
 }
 
 /** Se l'app si era chiusa per un errore, lo manda nel log del sito (una volta). */
@@ -82,6 +113,33 @@ export function desktopOpenMiniPlayer(): boolean {
   if (typeof d?.openMiniPlayer !== "function") return false;
   try {
     d.openMiniPlayer();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Finestra «Vinili Film» a parte (taskbar / Discord Applicazioni). */
+export function desktopHasFilmPip(): boolean {
+  return typeof bridge()?.openFilmPip === "function";
+}
+
+export function desktopOpenFilmPip(url: string): boolean {
+  const d = bridge();
+  if (typeof d?.openFilmPip !== "function") return false;
+  try {
+    d.openFilmPip(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function desktopCloseFilmPip(): boolean {
+  const d = bridge();
+  if (typeof d?.closeFilmPip !== "function") return false;
+  try {
+    d.closeFilmPip();
     return true;
   } catch {
     return false;

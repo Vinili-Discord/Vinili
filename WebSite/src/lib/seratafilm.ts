@@ -1,7 +1,30 @@
 /** Serata film: accesso high-staff + stream firmato. API /webhooks/site-seratafilm-access|film */
 
-import { cdnUrl } from "@/lib/site";
+import { API_ORIGIN, cdnUrl } from "@/lib/site";
 import { isEventoPublicWindowOpen } from "@/lib/evento-starwars";
+
+/**
+ * URL di playback del film: sempre diretto su api.vinili.xyz.
+ * Passare ~900MB dal proxy Pages/Functions spezza Range/buffer e il player resta sulla locandina.
+ */
+export function filmStreamPlaybackUrl(url: string): string {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  try {
+    if (/^https?:\/\//i.test(raw)) {
+      const u = new URL(raw);
+      if (/site-seratafilm-film/i.test(u.pathname)) {
+        return `${API_ORIGIN}${u.pathname}${u.search}${u.hash}`;
+      }
+      return raw;
+    }
+  } catch {
+    /* fall through */
+  }
+  if (raw.startsWith("/")) return `${API_ORIGIN}${raw}`;
+  if (/site-seratafilm-film/i.test(raw)) return `${API_ORIGIN}/${raw.replace(/^\//, "")}`;
+  return raw;
+}
 
 export type SerataEvent = {
   timezone: string;
@@ -211,7 +234,8 @@ export function isSerataSwScheduleLive(now = Date.now()): boolean {
  */
 export const CREDITS_SKIP = {
   enabled: true,
-  fromEndSeconds: 120,
+  /** Fallback temporale se il detector frame non può leggere (CORS) o non conferma. */
+  fromEndSeconds: 5 * 60,
   label: "Salta titoli di coda",
 } as const;
 
@@ -404,8 +428,92 @@ function asNightResolved(night: SerataNight, startMs: number): ResolvedSerata {
   };
 }
 
+const SERATA_DRY_KEY = "vc-serata-dry-start-ms";
+const SERATA_DRY_Q_ARMED = "vc-serata-dry-q-armed";
+
+/** Dry-run HS: avvio finto tra N secondi (sessionStorage + `?dryStart=20` una sola volta). */
+export function readSerataDryStartMs(now = Date.now()): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const q = new URLSearchParams(window.location.search).get("dryStart");
+    if (q != null && q !== "" && !sessionStorage.getItem(SERATA_DRY_Q_ARMED)) {
+      const sec = Math.max(5, Math.min(120, Number(q) || 20));
+      const ms = now + sec * 1000;
+      sessionStorage.setItem(SERATA_DRY_KEY, String(ms));
+      sessionStorage.setItem(SERATA_DRY_Q_ARMED, "1");
+      return ms;
+    }
+    const raw = sessionStorage.getItem(SERATA_DRY_KEY);
+    if (!raw) return null;
+    const t = Number(raw);
+    if (!Number.isFinite(t)) return null;
+    if (now - t > LIVE_WINDOW_MS) {
+      sessionStorage.removeItem(SERATA_DRY_KEY);
+      sessionStorage.removeItem(SERATA_DRY_Q_ARMED);
+      return null;
+    }
+    return t;
+  } catch {
+    return null;
+  }
+}
+
+export function armSerataDryStart(seconds = 20, now = Date.now()): number {
+  const ms = now + Math.max(5, Math.min(120, seconds)) * 1000;
+  try {
+    sessionStorage.setItem(SERATA_DRY_KEY, String(ms));
+    sessionStorage.setItem(SERATA_DRY_Q_ARMED, "1");
+  } catch {
+    /* ignore */
+  }
+  return ms;
+}
+
+export function clearSerataDryStart() {
+  try {
+    sessionStorage.removeItem(SERATA_DRY_KEY);
+    sessionStorage.removeItem(SERATA_DRY_Q_ARMED);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function isSerataDryArmed(now = Date.now()): boolean {
+  return readSerataDryStartMs(now) != null;
+}
+
+/** Contenuto «stasera» (SW/Natale/default) senza orario — per dry-run. */
+function resolveSerataContent(event: SerataEvent, now: number): Omit<ResolvedSerata, "startMs"> {
+  const scheduleNights = isSerataXmasScheduleLive(now, event)
+    ? SERATA_XMAS_NIGHTS
+    : isSerataSwScheduleLive(now)
+      ? SERATA_SW_NIGHTS
+      : [];
+  const scheduled = scheduleNights
+    .map((night) => ({ night, startMs: nightStartMs(night, event) }))
+    .filter((x) => Number.isFinite(x.startMs));
+  const liveNight = scheduled.find((x) => now >= x.startMs && now - x.startMs < LIVE_WINDOW_MS);
+  if (liveNight) {
+    const r = asNightResolved(liveNight.night, liveNight.startMs);
+    return { night: r.night, title: r.title, synopsis: r.synopsis, poster: r.poster };
+  }
+  const upcoming = scheduled.filter((x) => x.startMs > now).sort((a, b) => a.startMs - b.startMs)[0];
+  if (upcoming) {
+    const r = asNightResolved(upcoming.night, upcoming.startMs);
+    return { night: r.night, title: r.title, synopsis: r.synopsis, poster: r.poster };
+  }
+  const d = asDefaultResolved(now, event);
+  return { night: d.night, title: d.title, synopsis: d.synopsis, poster: d.poster };
+}
+
 /** Serata attiva (live window) o prossima: Natale > Star Wars > sabato ricorrente. */
 export function resolveSerata(event: SerataEvent = SERATA_EVENT, now = Date.now()): ResolvedSerata {
+  const dry = readSerataDryStartMs(now);
+  if (dry != null) {
+    const content = resolveSerataContent(event, now);
+    return { startMs: dry, ...content };
+  }
+
   const iso = String(event.overrideIso || "").trim();
   if (iso) {
     const t = Date.parse(iso);

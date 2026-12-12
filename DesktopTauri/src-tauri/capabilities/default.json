@@ -24,6 +24,8 @@
     "allow-set-activity",
     "allow-media-state",
     "allow-apri-lettore",
+    "allow-apri-film-pip",
+    "allow-film-pip-chiudi",
     "allow-apri-discord",
     "allow-salva-media",
     "allow-salva-bytes",

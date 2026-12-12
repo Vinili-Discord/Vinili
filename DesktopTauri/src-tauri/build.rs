@@ -13,6 +13,8 @@ fn main() {
             "apri_app",
             "apri_lettore",
             "lettore_chiudi",
+            "apri_film_pip",
+            "film_pip_chiudi",
             "media_volume",
             "media_mute",
             "media_seek",

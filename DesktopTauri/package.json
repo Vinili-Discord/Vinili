@@ -1,7 +1,7 @@
 {
   "name": "vinili-tauri",
   "private": true,
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "App per computer di Vinili (Tauri): il sito in una finestra sua, icona vicino all'orologio e notifiche di Windows.",
   "scripts": {
     "tauri": "tauri",

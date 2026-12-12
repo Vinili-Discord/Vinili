@@ -1,10 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
-import { Clapperboard, Scissors, Timer } from "lucide-react";
+import { Clapperboard, Scissors, Timer, Volume2 } from "lucide-react";
+import { FilmPlayerBar } from "@/components/seratafilm/FilmPlayerBar";
+import {
+  desktopCloseFilmPip,
+  desktopHasFilmPip,
+  desktopOpenFilmPip,
+  desktopSetCinemaKiosk,
+  desktopSetFullscreen,
+  isDesktopApp,
+} from "@/lib/desktop-app";
+import { copyStylesToDocPip, getDocPipApi, injectFilmDocPipCss } from "@/lib/doc-pip";
 import { AuthGateCard } from "@/components/AuthGateCard";
 import { useAuth } from "@/lib/auth";
 import {
@@ -16,10 +26,14 @@ import {
   SERATA_EVENT,
   SERATA_SW_NIGHTS,
   SERATA_XMAS_NIGHTS,
+  armSerataDryStart,
+  clearSerataDryStart,
   countdownParts,
   filmPoster,
+  filmStreamPlaybackUrl,
   filmSynopsis,
   filmTitle,
+  isSerataDryArmed,
   isSerataSwScheduleLive,
   isSerataXmasScheduleLive,
   loadSerataAccess,
@@ -30,9 +44,11 @@ import {
   DEFAULT_CREDITS_DETECT,
   createCreditsProbe,
   probeCreditsOnVideo,
+  resetCreditsProbe,
   type CreditsProbe,
 } from "@/lib/serataCreditsDetect";
 import { page } from "@/lib/site";
+import { useSitePresence } from "@/lib/presenceState";
 import { loadSerataFilmAttendance } from "@/lib/staffCard";
 import { setSerataMuteBgm } from "@/lib/serata-mute-bgm";
 import { cn } from "@/lib/cn";
@@ -96,12 +112,30 @@ function requestFs(el: HTMLElement | null) {
     webkitRequestFullscreen?: () => void;
   };
   try {
-    if (document.fullscreenElement) return;
+    if (document.fullscreenElement === el) return;
+    if (document.fullscreenElement && document.fullscreenElement !== el) {
+      void document.exitFullscreen?.().catch(() => {});
+    }
     if (anyEl.requestFullscreen) void anyEl.requestFullscreen().catch(() => {});
     else anyEl.webkitRequestFullscreen?.();
   } catch {
     /* ignore — browser può richiedere gesto */
   }
+}
+
+function applyCinemaChrome(on: boolean) {
+  try {
+    document.documentElement.dataset.vcCinema = on ? "1" : "";
+    if (!on) delete document.documentElement.dataset.vcCinema;
+  } catch {
+    /* ignore */
+  }
+  /* Solo PiP nativo Windows (pillola): Document PiP resta, è quello buono per Discord. */
+  if (on && typeof document !== "undefined" && document.pictureInPictureElement) {
+    void document.exitPictureInPicture().catch(() => {});
+  }
+  desktopSetCinemaKiosk(on);
+  desktopSetFullscreen(on);
 }
 
 function requestVideoFs(video: HTMLVideoElement | null) {
@@ -167,7 +201,40 @@ function romeDateKey(ms: number) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
 }
 
+const FILM_PIP_STORAGE = "vcFilmPip";
+
+function readFilmPipSync(): { t: number; playing: boolean } | null {
+  try {
+    const raw = localStorage.getItem(FILM_PIP_STORAGE);
+    if (!raw) return null;
+    const j = JSON.parse(raw) as { t?: number; playing?: boolean; at?: number };
+    if (j.at && Date.now() - j.at > 120_000) return null;
+    return { t: Number(j.t) || 0, playing: Boolean(j.playing) };
+  } catch {
+    return null;
+  }
+}
+
+function writeFilmPipSync(v: HTMLVideoElement) {
+  try {
+    localStorage.setItem(
+      FILM_PIP_STORAGE,
+      JSON.stringify({ t: v.currentTime, playing: !v.paused, at: Date.now() }),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
 export function SerataBoard() {
+  const [filmPipMode, setFilmPipMode] = useState(false);
+  useEffect(() => {
+    try {
+      setFilmPipMode(new URLSearchParams(window.location.search).get("filmPip") === "1");
+    } catch {
+      setFilmPipMode(false);
+    }
+  }, []);
   const { ready, token } = useAuth();
   const router = useRouter();
   const [stream, setStream] = useState("");
@@ -177,22 +244,142 @@ export function SerataBoard() {
   /* sabato a cui si riferisce la matrice letta dal bot (dopo mezzanotte e fino alle 4 è ancora quello di ieri) */
   const [stubSaturday, setStubSaturday] = useState("");
   const [canTear, setCanTear] = useState(false);
+  const [canManage, setCanManage] = useState(false);
+  const [dryArmed, setDryArmed] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   const [filmPlaying, setFilmPlaying] = useState(false);
   const [showCredits, setShowCredits] = useState(false);
+  const [streamErr, setStreamErr] = useState("");
   /** Cinema a tutto schermo (CSS): non dipende dal Fullscreen API / gesto. */
   const [cinemaFs, setCinemaFs] = useState(false);
+  /** Utente ha chiuso il cinema: resta il player inline sulla pagina. */
+  const [cinemaDismissed, setCinemaDismissed] = useState(false);
+  /** Autoplay partito muto: chiedi di attivare l’audio. */
+  const [needsUnmute, setNeedsUnmute] = useState(false);
+  const [autoStarting, setAutoStarting] = useState(false);
+  /** Controlli video: visibili al movimento, poi si nascondono. */
+  const [showControls, setShowControls] = useState(true);
+  /** Document Picture-in-Picture / popup (finestra custom, non PiP Windows). */
+  const [docPipWin, setDocPipWin] = useState<Window | null>(null);
+  const [docPipOk, setDocPipOk] = useState(false);
+  /** Mini player floating in-page (fallback se popup/Doc PiP bloccati). */
+  const [dockPip, setDockPip] = useState(false);
+  /** PiP nativo del browser (schermata grigia): la copriamo con la nostra UI. */
+  const [nativePipOn, setNativePipOn] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  /** Slot layout sulla pagina (aspect-video). */
+  const slotRef = useRef<HTMLDivElement>(null);
+  /**
+   * Host stabile per lo stage: lo spostiamo tra slot e Doc PiP con appendChild.
+   * Così React NON rimonta il <video> (prima la finestra PiP restava nera).
+   */
+  const stageHostRef = useRef<HTMLDivElement | null>(null);
+  const playheadRef = useRef(0);
+  const wantPlayingRef = useRef(false);
   const startedRef = useRef(false);
-  const autoRetryUntilRef = useRef(0);
   const redirectedRef = useRef(false);
   const fsAskedRef = useRef(false);
   const primedRef = useRef(false);
+  const controlsTimerRef = useRef(0);
+  const cinemaDismissedRef = useRef(false);
   const cdAudioRef = useRef<HTMLAudioElement | null>(null);
   const cdTriggeredRef = useRef(false);
+  const cdStartingRef = useRef(false);
   const cdWarmRef = useRef(false);
   const creditsProbeRef = useRef<CreditsProbe | null>(null);
+  /** Scroll Y prima del cinema: in uscita si torna al film, non in cima. */
+  const cinemaScrollRef = useRef(0);
+  /** Cinema attivo (CSS e/o FS): il tasto FS nativo deve ridurre, non ri-espandere. */
+  const cinemaActiveRef = useRef(false);
+  /** Ignora fullscreenchange→exitCinema mentre apriamo Document PiP. */
+  const ignoreFsExitRef = useRef(false);
+
+  const ensureCountdownAudio = useCallback(() => {
+    if (cdAudioRef.current) return cdAudioRef.current;
+    try {
+      const a = new Audio(COUNTDOWN_MP3);
+      a.preload = "auto";
+      a.volume = 1;
+      a.muted = false;
+      a.load();
+      cdAudioRef.current = a;
+      return a;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  /** Sblocca l’autoplay nel gesto utente (click dry-run / tap countdown). */
+  const unlockCountdownAudio = useCallback(() => {
+    const a = ensureCountdownAudio();
+    if (!a) return;
+    cdWarmRef.current = true;
+    try {
+      a.volume = 1;
+      const resume = !a.paused && !a.muted;
+      if (resume) return;
+      a.muted = true;
+      const p = a.play();
+      if (p && typeof p.then === "function") {
+        void p
+          .then(() => {
+            a.pause();
+            try {
+              a.currentTime = 0;
+            } catch {
+              /* ignore */
+            }
+            a.muted = false;
+          })
+          .catch(() => {
+            a.muted = false;
+          });
+      } else {
+        a.muted = false;
+      }
+    } catch {
+      try {
+        a.muted = false;
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [ensureCountdownAudio]);
+
+  const playCountdownAudio = useCallback(
+    (remainingMs: number) => {
+      if (cdTriggeredRef.current || cdStartingRef.current) return;
+      const a = ensureCountdownAudio();
+      if (!a) return;
+      cdStartingRef.current = true;
+      cdWarmRef.current = true;
+      try {
+        a.muted = false;
+        a.volume = 1;
+        if (remainingMs < COUNTDOWN_LEAD_MS - 250) syncCountdownAudioOffset(a, remainingMs);
+        else a.currentTime = 0;
+      } catch {
+        /* ignore */
+      }
+      const markOk = () => {
+        cdTriggeredRef.current = true;
+        cdStartingRef.current = false;
+      };
+      const markFail = () => {
+        cdStartingRef.current = false;
+      };
+      a.addEventListener("playing", markOk, { once: true });
+      const p = a.play();
+      if (p && typeof p.then === "function") {
+        void p.then(markOk).catch(markFail);
+      } else {
+        markFail();
+      }
+    },
+    [ensureCountdownAudio],
+  );
   const clock = now ?? Date.now();
   const title = filmTitle(SERATA_EVENT, clock);
   const poster = filmPoster(SERATA_EVENT, clock);
@@ -208,6 +395,29 @@ export function SerataBoard() {
   useWakeLock(isLive || filmPlaying || (Number.isFinite(leftMs) && leftMs > 0 && leftMs <= 15 * 60 * 1000));
   const finalSec = Math.max(0, Math.ceil(leftMs / 1000));
 
+  /* PreMiD / Attività Discord */
+  const serataPresenceStartedRef = useRef<number | null>(null);
+  if ((filmPlaying || isLive) && serataPresenceStartedRef.current == null) {
+    serataPresenceStartedRef.current = Date.now();
+  }
+  if (!filmPlaying && !isLive) serataPresenceStartedRef.current = null;
+  useSitePresence(
+    {
+      details: title ? `Serata film · ${title}` : "Serata film",
+      state: filmPlaying
+        ? "Guarda il film"
+        : isLive
+          ? "Serata in corso"
+          : inFinal10 || inCountdownLead
+            ? "Tra poco il film"
+            : "Countdown alla serata",
+      image: /^https:\/\//i.test(poster) ? poster : undefined,
+      imageText: title || "Serata film",
+      startedAt: serataPresenceStartedRef.current ?? undefined,
+    },
+    filmPlaying || isLive ? 2 : 1,
+  );
+
   useEffect(() => {
     let alive = true;
     let timer = 0;
@@ -215,6 +425,7 @@ export function SerataBoard() {
       if (!alive) return;
       const n = Date.now();
       setNow(n);
+      setDryArmed(isSerataDryArmed(n));
       const live = liveFilmStartMs(SERATA_EVENT, n);
       const at = live ?? nextFilmAtMs(SERATA_EVENT, n);
       const left = Math.max(0, at - n);
@@ -229,25 +440,11 @@ export function SerataBoard() {
     };
   }, []);
 
-  // Audio countdown.mp3 sincronizzato col “10…1” (parity sfCountdownSync3)
+  // Audio countdown.mp3 sync col “10…1” (sfCountdownSync3). Play dopo gesto (autoplay policy).
   useEffect(() => {
-    if (!ready) return;
-    const ensure = () => {
-      if (cdAudioRef.current) return cdAudioRef.current;
-      try {
-        const a = new Audio(COUNTDOWN_MP3);
-        a.preload = "auto";
-        a.load();
-        cdAudioRef.current = a;
-        return a;
-      } catch {
-        return null;
-      }
-    };
-
     const warm = () => {
       if (cdWarmRef.current) return;
-      const a = ensure();
+      const a = ensureCountdownAudio();
       if (!a) return;
       cdWarmRef.current = true;
       try {
@@ -255,32 +452,7 @@ export function SerataBoard() {
       } catch {
         /* ignore */
       }
-      void fetch(COUNTDOWN_MP3, { cache: "force-cache", credentials: "same-origin" }).catch(() => {});
-    };
-
-    const tryPlay = (remaining: number) => {
-      if (cdTriggeredRef.current) return;
-      const a = ensure();
-      if (!a) return;
-      warm();
-      if (remaining < COUNTDOWN_LEAD_MS - 250) syncCountdownAudioOffset(a, remaining);
-      else {
-        try {
-          a.currentTime = 0;
-        } catch {
-          /* ignore */
-        }
-      }
-      const mark = () => {
-        cdTriggeredRef.current = true;
-      };
-      a.addEventListener("playing", mark, { once: true });
-      const p = a.play();
-      if (p && typeof p.then === "function") {
-        p.then(mark).catch(() => {
-          /* retry via tick / fast guard */
-        });
-      }
+      void fetch(COUNTDOWN_MP3, { mode: "cors", cache: "force-cache", credentials: "omit" }).catch(() => {});
     };
 
     const tick = () => {
@@ -295,41 +467,33 @@ export function SerataBoard() {
         return;
       }
       if (remaining <= 180_000) warm();
-      else ensure();
-      if (remaining <= COUNTDOWN_LEAD_MS) tryPlay(remaining);
+      else ensureCountdownAudio();
+      if (remaining <= COUNTDOWN_LEAD_MS) playCountdownAudio(remaining);
     };
 
     tick();
     const id = window.setInterval(tick, 1_000);
-    // Guard vicino allo zero: retry play se autoplay ha fallito (250ms basta)
     const fast = window.setInterval(() => {
-      if (cdTriggeredRef.current) return;
+      if (cdTriggeredRef.current || cdStartingRef.current) return;
       const remaining = nextFilmAtMs(SERATA_EVENT, Date.now()) - Date.now();
       if (remaining <= 0) return;
-      if (remaining <= 28_000 && remaining <= COUNTDOWN_LEAD_MS) {
-        tick();
-        tryPlay(remaining);
-      }
+      if (remaining <= 28_000 && remaining <= COUNTDOWN_LEAD_MS) playCountdownAudio(remaining);
     }, 250);
 
     return () => {
       window.clearInterval(id);
       window.clearInterval(fast);
-      try {
-        cdAudioRef.current?.pause();
-      } catch {
-        /* ignore */
-      }
     };
-  }, [ready]);
+  }, [ensureCountdownAudio, playCountdownAudio]);
 
-  // Reset audio se si ricarica / riparte un countdown futuro
+  // Reset flag quando si è di nuovo lontani dal countdown (non killare unlock muted).
   useEffect(() => {
     if (leftMs > COUNTDOWN_LEAD_MS + 2_000) {
       cdTriggeredRef.current = false;
+      cdStartingRef.current = false;
       try {
         const a = cdAudioRef.current;
-        if (a && !a.paused) a.pause();
+        if (a && !a.paused && !a.muted) a.pause();
       } catch {
         /* ignore */
       }
@@ -354,12 +518,13 @@ export function SerataBoard() {
         return;
       }
       setErr("");
+      setCanManage(Boolean(r.canManage || r.isHighStaff));
       if (att.ok) {
         setStubTorn(Boolean(att.data.stubTorn || att.data.willAttend));
         setCanTear(Boolean(att.data.editable));
         setStubSaturday(String((att.data as { saturdayKey?: string | null }).saturdayKey || ""));
       }
-      const next = String(r.filmStreamUrl || "").trim();
+      const next = filmStreamPlaybackUrl(String(r.filmStreamUrl || "").trim());
       if (!next) return;
       setStream((prev) => {
         // Ogni access firma un token nuovo: rimontare <video> (key/src) esce dal fullscreen e blocca.
@@ -368,6 +533,55 @@ export function SerataBoard() {
       });
     });
   }, [token]);
+
+  const startDryRun = useCallback(
+    (seconds = 20) => {
+      startedRef.current = false;
+      primedRef.current = false;
+      fsAskedRef.current = false;
+      cdTriggeredRef.current = false;
+      cdStartingRef.current = false;
+      redirectedRef.current = false;
+      cinemaDismissedRef.current = false;
+      setFilmPlaying(false);
+      setCinemaFs(false);
+      setCinemaDismissed(false);
+      setNeedsUnmute(false);
+      setAutoStarting(false);
+      setShowCredits(false);
+      applyCinemaChrome(false);
+      /* Stesso gesto del click: sblocca l’mp3 (senza, Chrome blocca i beep a T−10). */
+      unlockCountdownAudio();
+      armSerataDryStart(seconds);
+      setDryArmed(true);
+      setNow(Date.now());
+    },
+    [unlockCountdownAudio],
+  );
+
+  const stopDryRun = useCallback(() => {
+    clearSerataDryStart();
+    setDryArmed(false);
+    startedRef.current = false;
+    primedRef.current = false;
+    fsAskedRef.current = false;
+    cdTriggeredRef.current = false;
+    cdStartingRef.current = false;
+    cinemaDismissedRef.current = false;
+    setFilmPlaying(false);
+    setCinemaFs(false);
+    setCinemaDismissed(false);
+    setNeedsUnmute(false);
+    setAutoStarting(false);
+    applyCinemaChrome(false);
+    exitFs();
+    try {
+      cdAudioRef.current?.pause();
+    } catch {
+      /* ignore */
+    }
+    setNow(Date.now());
+  }, []);
 
   useEffect(() => {
     if (!ready || !token) {
@@ -396,55 +610,195 @@ export function SerataBoard() {
   const goThanks = useCallback(() => {
     if (redirectedRef.current) return;
     redirectedRef.current = true;
+    /* fine dry-run: non restare “live” per 4 ore in sessionStorage */
+    if (isSerataDryArmed()) {
+      clearSerataDryStart();
+      setDryArmed(false);
+    }
+    cinemaDismissedRef.current = false;
     setCinemaFs(false);
+    setCinemaDismissed(false);
+    applyCinemaChrome(false);
     exitFs();
     router.push(page("/seratafilm/grazie/"));
   }, [router]);
 
-  const enterCinema = useCallback(() => {
+  const enterCinema = useCallback((opts?: { browserFs?: boolean; force?: boolean }) => {
+    /* Dopo Esc non riaprire a ogni click / retry autoplay. */
+    if (cinemaDismissedRef.current && !opts?.force) return;
+    try {
+      cinemaScrollRef.current = window.scrollY;
+    } catch {
+      cinemaScrollRef.current = 0;
+    }
+    cinemaDismissedRef.current = false;
+    cinemaActiveRef.current = true;
+    setCinemaDismissed(false);
     setCinemaFs(true);
-    requestFs(stageRef.current);
-    requestVideoFs(videoRef.current);
+    applyCinemaChrome(true);
+    if (opts?.browserFs !== false) {
+      requestFs(stageRef.current);
+      requestVideoFs(videoRef.current);
+    }
   }, []);
 
-  const startFilm = useCallback(async () => {
+  /**
+   * Esc / esci FS nativo: togli cinema, stream resta in play.
+   * Riporta lo scroll all’altezza del player (prima restava in cima pagina).
+   */
+  const exitCinema = useCallback(() => {
+    cinemaDismissedRef.current = true;
+    cinemaActiveRef.current = false;
+    setCinemaDismissed(true);
+    setCinemaFs(false);
+    applyCinemaChrome(false);
+    exitFs();
+    try {
+      const anyV = videoRef.current as (HTMLVideoElement & { webkitExitFullscreen?: () => void }) | null;
+      anyV?.webkitExitFullscreen?.();
+    } catch {
+      /* ignore */
+    }
+    const y = cinemaScrollRef.current;
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const el = stageRef.current;
+        if (el) {
+          try {
+            el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" as ScrollBehavior });
+            return;
+          } catch {
+            /* fall through */
+          }
+        }
+        try {
+          window.scrollTo(0, y);
+        } catch {
+          /* ignore */
+        }
+      });
+    });
+  }, []);
+
+  const unmuteFilm = useCallback(() => {
     const v = videoRef.current;
-    if (!v || !stream || startedRef.current) return false;
-    enterCinema();
-    await waitVideoReady(v);
-    startedRef.current = true;
-    setFilmPlaying(true);
-    v.controls = true;
-    /* Già in play muted dal prime countdown → basta unmute. */
-    if (!v.paused) {
+    if (!v) return;
+    try {
+      v.muted = false;
+      const p = v.play();
+      if (p && typeof p.then === "function") void p.catch(() => {});
+    } catch {
+      /* ignore */
+    }
+    setNeedsUnmute(false);
+  }, []);
+
+  const startFilm = useCallback(async (fromUser = false) => {
+    const v = videoRef.current;
+    if (!v || !stream) return false;
+    /* già in play */
+    if (!v.paused && v.readyState >= 2) {
+      startedRef.current = true;
+      setFilmPlaying(true);
+      setStreamErr("");
+      setAutoStarting(false);
+      if (fromUser) enterCinema({ browserFs: true, force: true });
+      else enterCinema({ browserFs: false });
+      return true;
+    }
+    /* stato bloccato: started senza frame → sblocca i retry */
+    if (startedRef.current && (v.paused || v.readyState < 2)) {
+      startedRef.current = false;
+    }
+    if (startedRef.current) return false;
+
+    /* Autoplay: cinema CSS sì; tap utente forza FS anche dopo Esc. */
+    enterCinema({ browserFs: fromUser, force: fromUser });
+    setStreamErr("");
+    if (!fromUser) setAutoStarting(true);
+
+    const markPlaying = (stillMuted: boolean) => {
+      startedRef.current = true;
+      setFilmPlaying(true);
+      setStreamErr("");
+      setAutoStarting(false);
+      setNeedsUnmute(stillMuted);
+      setShowControls(true);
+      enterCinema({ browserFs: fromUser, force: fromUser });
+    };
+
+    const tryPlay = async (muted: boolean) => {
+      v.defaultMuted = muted;
+      v.muted = muted;
+      await v.play();
+      let stillMuted = muted;
+      if (muted) {
+        try {
+          v.muted = false;
+          stillMuted = Boolean(v.muted);
+        } catch {
+          stillMuted = true;
+        }
+      }
+      markPlaying(stillMuted);
+      return true;
+    };
+
+    /* Gesto utente: attesa breve; auto: muted subito, senza bloccare sullo ready lungo. */
+    const waitMs = fromUser ? 1_200 : 1_800;
+    let ready = await waitVideoReady(v, waitMs);
+    if (startedRef.current) {
+      setAutoStarting(false);
+      return true;
+    }
+    if (!ready && v.readyState < 2) {
       try {
-        v.muted = false;
+        v.load();
       } catch {
         /* ignore */
       }
-      enterCinema();
+      ready = await waitVideoReady(v, waitMs);
+      if (startedRef.current) {
+        setAutoStarting(false);
+        return true;
+      }
+    }
+
+    /* Già in play muted dal prime countdown → basta unmute. */
+    if (!v.paused && v.readyState >= 2) {
+      let stillMuted = false;
+      try {
+        v.muted = false;
+        stillMuted = Boolean(v.muted);
+      } catch {
+        stillMuted = true;
+      }
+      markPlaying(stillMuted);
       return true;
     }
-    try {
-      v.muted = false;
-      await v.play();
-      enterCinema();
-      return true;
-    } catch {
-      /* Autoplay con audio bloccato: muted → play → unmute (policy browser). */
+
+    if (fromUser) {
       try {
-        v.muted = true;
-        await v.play();
-        try {
-          v.muted = false;
-        } catch {
-          /* resta muted se il browser lo impone */
-        }
-        enterCinema();
-        return true;
+        return await tryPlay(false);
       } catch {
-        startedRef.current = false;
-        setFilmPlaying(false);
+        try {
+          return await tryPlay(true);
+        } catch {
+          setAutoStarting(false);
+          setStreamErr("Il film non parte: riprova o ricarica la pagina.");
+          return false;
+        }
+      }
+    }
+
+    /* Auto: muted prima (policy browser), poi audio. Se resta muto → chip Attiva audio. */
+    try {
+      return await tryPlay(true);
+    } catch {
+      try {
+        return await tryPlay(false);
+      } catch {
+        setAutoStarting(false);
         return false;
       }
     }
@@ -459,7 +813,7 @@ export function SerataBoard() {
       return;
     }
     if (inFinal10) {
-      enterCinema();
+      enterCinema({ browserFs: true, force: true });
       if (!fsAskedRef.current) {
         fsAskedRef.current = true;
         requestFs(stageRef.current);
@@ -469,9 +823,10 @@ export function SerataBoard() {
         primedRef.current = true;
         void (async () => {
           try {
+            v.defaultMuted = true;
+            v.muted = true;
             await waitVideoReady(v, 6_000);
             if (startedRef.current) return;
-            v.muted = true;
             await v.play();
             v.pause();
             try {
@@ -488,53 +843,344 @@ export function SerataBoard() {
     }
   }, [inFinal10, leftMs, stream, token, enterCinema]);
 
-  /* A serata live: avvio subito + retry brevi se play fallisce / stream non pronto. */
+  /* A serata live: avvio subito e riprova finché non parte (autoplay / stream lento). */
   useEffect(() => {
-    if (!stream || !token || !isLive || startedRef.current) return;
-    if (!autoRetryUntilRef.current) {
-      autoRetryUntilRef.current = Date.now() + 12_000;
-    }
+    if (!stream || !token || !isLive || filmPlaying || startedRef.current || cinemaDismissed) return;
     let alive = true;
+    let n = 0;
+    setAutoStarting(true);
     const attempt = async () => {
       if (!alive || startedRef.current) return;
-      const ok = await startFilm();
+      const ok = await startFilm(false);
       if (ok || !alive || startedRef.current) return;
-      if (Date.now() < autoRetryUntilRef.current) {
-        timer = window.setTimeout(() => {
-          void attempt();
-        }, 400);
+      n += 1;
+      if (n >= 12) {
+        setAutoStarting(false);
+        return;
       }
+      timer = window.setTimeout(() => {
+        void attempt();
+      }, Math.min(2_000, 280 + n * 220));
     };
     let timer = window.setTimeout(() => {
       void attempt();
-    }, 50);
+    }, 40);
     return () => {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [isLive, stream, token, startFilm]);
+  }, [isLive, stream, token, startFilm, filmPlaying, cinemaDismissed]);
 
-  /* Qualsiasi tap in lead/finale armi il Fullscreen API (gesto utente). */
+  /* Tap in countdown: Fullscreen + sblocca/riprova audio beep (gesto obbligatorio). */
   useEffect(() => {
+    if (cinemaDismissed) return;
     if (!inCountdownLead && !inFinal10 && !(isLive && !filmPlaying)) return;
     const arm = () => {
-      enterCinema();
+      if (cinemaDismissedRef.current) return;
+      unlockCountdownAudio();
+      const remaining = nextFilmAtMs(SERATA_EVENT, Date.now()) - Date.now();
+      if (remaining > 0 && remaining <= COUNTDOWN_LEAD_MS) playCountdownAudio(remaining);
+      enterCinema({ browserFs: true });
       requestFs(stageRef.current);
     };
     window.addEventListener("pointerdown", arm, { capture: true });
     return () => window.removeEventListener("pointerdown", arm, { capture: true });
-  }, [inCountdownLead, inFinal10, isLive, filmPlaying, enterCinema]);
+  }, [
+    inCountdownLead,
+    inFinal10,
+    isLive,
+    filmPlaying,
+    enterCinema,
+    cinemaDismissed,
+    unlockCountdownAudio,
+    playCountdownAudio,
+  ]);
 
   useEffect(() => {
+    if (cinemaDismissed) return;
     if (!cinemaFs && !inFinal10 && !(isLive && filmPlaying)) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [cinemaFs, inFinal10, isLive, filmPlaying]);
+  }, [cinemaFs, inFinal10, isLive, filmPlaying, cinemaDismissed]);
 
-  /* Detector titoli di coda: campiona frame mentre il film è in play. */
+  /* Esc = unica uscita. F11 = schermo intero app + HTML FS sul stage. */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (cinemaFs || (isLive && filmPlaying && !cinemaDismissed) || inFinal10) {
+          e.preventDefault();
+          e.stopPropagation();
+          exitCinema();
+        }
+        return;
+      }
+      if (e.key === "F11") {
+        e.preventDefault();
+        const el = stageRef.current;
+        if (!document.fullscreenElement && el) requestFs(el);
+        desktopSetFullscreen(null);
+        if (cinemaFs || filmPlaying || inFinal10) applyCinemaChrome(true);
+      }
+    };
+    const onFs = () => {
+      const fsEl = document.fullscreenElement;
+      const video = videoRef.current;
+      const stage = stageRef.current;
+
+      /* Tasto FS nativo sul video mentre siamo già in cinema (CSS o stage FS):
+         dopo il countdown il player è già “pieno schermo” senza document FS,
+         quindi il controllo prova a ENTRARE in FS — va trattato come riduci. */
+      if (fsEl && video && fsEl === video) {
+        if (cinemaActiveRef.current && !cinemaDismissedRef.current) {
+          void document.exitFullscreen?.().catch(() => {});
+          exitCinema();
+          return;
+        }
+        /* Player inline (dopo aver ridotto): FS nativo = rientra in cinema. */
+        try {
+          cinemaScrollRef.current = window.scrollY;
+        } catch {
+          /* ignore */
+        }
+        cinemaDismissedRef.current = false;
+        cinemaActiveRef.current = true;
+        setCinemaDismissed(false);
+        setCinemaFs(true);
+        applyCinemaChrome(true);
+        return;
+      }
+
+      if (fsEl && stage && fsEl === stage) {
+        cinemaDismissedRef.current = false;
+        cinemaActiveRef.current = true;
+        setCinemaDismissed(false);
+        setCinemaFs(true);
+        applyCinemaChrome(true);
+        return;
+      }
+
+      /* Uscita da document FS (stage o video): riduci.
+         NON se stiamo aprendo Document PiP (altrimenti il film “rimpicciolisce” e il PiP muore). */
+      if (!fsEl && cinemaActiveRef.current && !cinemaDismissedRef.current) {
+        if (ignoreFsExitRef.current || getDocPipApi()?.window) return;
+        exitCinema();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("fullscreenchange", onFs);
+    };
+  }, [cinemaFs, isLive, filmPlaying, cinemaDismissed, inFinal10, exitCinema]);
+
+  /* Controlli custom: mostra al movimento, nascondi dopo 2.5s. */
+  useEffect(() => {
+    if (!filmPlaying || inFinal10) {
+      setShowControls(true);
+      return;
+    }
+    const bump = () => {
+      setShowControls(true);
+      window.clearTimeout(controlsTimerRef.current);
+      controlsTimerRef.current = window.setTimeout(() => setShowControls(false), 2_500);
+    };
+    bump();
+    const el = stageRef.current;
+    el?.addEventListener("pointermove", bump);
+    el?.addEventListener("pointerdown", bump);
+    return () => {
+      window.clearTimeout(controlsTimerRef.current);
+      el?.removeEventListener("pointermove", bump);
+      el?.removeEventListener("pointerdown", bump);
+    };
+  }, [filmPlaying, inFinal10]);
+
+  const toggleCinema = useCallback(() => {
+    if (cinemaActiveRef.current && !cinemaDismissedRef.current) exitCinema();
+    else enterCinema({ browserFs: true, force: true });
+  }, [enterCinema, exitCinema]);
+
+  useEffect(() => {
+    setDocPipOk(
+      Boolean(getDocPipApi()) ||
+        (typeof document !== "undefined" && Boolean(document.pictureInPictureEnabled)) ||
+        isDesktopApp(),
+    );
+  }, []);
+
+  useEffect(() => {
+    const v = videoEl;
+    if (!v) return;
+    const sync = () => setNativePipOn(document.pictureInPictureElement === v);
+    sync();
+    v.addEventListener("enterpictureinpicture", sync);
+    v.addEventListener("leavepictureinpicture", sync);
+    return () => {
+      v.removeEventListener("enterpictureinpicture", sync);
+      v.removeEventListener("leavepictureinpicture", sync);
+    };
+  }, [videoEl]);
+
+  const closeDocPip = useCallback(() => {
+    const cur = videoRef.current;
+    if (cur && Number.isFinite(cur.currentTime)) {
+      playheadRef.current = cur.currentTime;
+      wantPlayingRef.current = !cur.paused;
+      try {
+        cur.muted = false;
+      } catch {
+        /* ignore */
+      }
+    }
+    try {
+      docPipWin?.close();
+    } catch {
+      /* ignore */
+    }
+    try {
+      getDocPipApi()?.window?.close();
+    } catch {
+      /* ignore */
+    }
+    desktopCloseFilmPip();
+    setDocPipWin(null);
+    setDockPip(false);
+  }, [docPipWin]);
+
+  /** pointerdown sul tasto PiP: esci FS HTML senza exitCinema. */
+  const onPipArm = useCallback(() => {
+    if (!document.fullscreenElement) return;
+    ignoreFsExitRef.current = true;
+    void document
+      .exitFullscreen()
+      .catch(() => {})
+      .finally(() => {
+        window.setTimeout(() => {
+          ignoreFsExitRef.current = false;
+        }, 600);
+      });
+  }, []);
+
+  /** App PC: finestra OS «Vinili Film» (compare in Discord → Applicazioni). */
+  const onDesktopFilmPip = useCallback(() => {
+    if (!desktopHasFilmPip()) return false;
+    const v = videoRef.current;
+    if (v) writeFilmPipSync(v);
+    const u = new URL(window.location.href);
+    u.searchParams.set("filmPip", "1");
+    if (!desktopOpenFilmPip(u.toString())) return false;
+    ignoreFsExitRef.current = true;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    cinemaActiveRef.current = false;
+    setCinemaFs(false);
+    applyCinemaChrome(false);
+    setCinemaDismissed(true);
+    cinemaDismissedRef.current = true;
+    setDockPip(true);
+    setShowControls(true);
+    try {
+      if (v) v.muted = true;
+    } catch {
+      /* ignore */
+    }
+    window.setTimeout(() => {
+      ignoreFsExitRef.current = false;
+    }, 600);
+    return true;
+  }, []);
+
+  /** Fallback browser: film in un riquadro fisso in basso a destra (stessa tab). */
+  const onDockPip = useCallback(() => {
+    if (onDesktopFilmPip()) return;
+    const cur = videoRef.current;
+    if (cur && Number.isFinite(cur.currentTime)) {
+      playheadRef.current = cur.currentTime;
+      wantPlayingRef.current = !cur.paused;
+    }
+    ignoreFsExitRef.current = true;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    }
+    cinemaActiveRef.current = false;
+    setCinemaFs(false);
+    applyCinemaChrome(false);
+    setCinemaDismissed(true);
+    cinemaDismissedRef.current = true;
+    setDockPip(true);
+    setShowControls(true);
+    window.setTimeout(() => {
+      ignoreFsExitRef.current = false;
+    }, 600);
+  }, [onDesktopFilmPip]);
+
+  const ensureStageHost = useCallback(() => {
+    if (typeof document === "undefined") return null;
+    if (!stageHostRef.current) {
+      const host = document.createElement("div");
+      host.setAttribute("data-vc-film-host", "");
+      /* NON display:contents: altrimenti absolute/fixed del stage spariscono dalla pagina. */
+      host.style.cssText = "position:absolute;inset:0;width:100%;height:100%;";
+      stageHostRef.current = host;
+    }
+    return stageHostRef.current;
+  }, []);
+
+  /** Doc PiP oppure popup 1280×720 — stesso host, niente PiP Windows. */
+  const onDocPipOpened = useCallback(
+    (w: Window) => {
+      const cur = videoRef.current;
+      if (cur && Number.isFinite(cur.currentTime)) {
+        playheadRef.current = cur.currentTime;
+        wantPlayingRef.current = !cur.paused;
+      }
+      try {
+        copyStylesToDocPip(w);
+        injectFilmDocPipCss(w);
+        w.document.title = title ? `Vinili Film · ${title}` : "Vinili Film";
+        w.document.documentElement.dataset.vcFilmDocPip = "1";
+      } catch (err) {
+        console.warn("[serata] float styles:", err);
+      }
+      const clear = () => setDocPipWin(null);
+      w.addEventListener("pagehide", clear, { once: true });
+      w.addEventListener("unload", clear, { once: true });
+      setDocPipWin(w);
+      setDocPipOk(true);
+      setShowControls(true);
+
+      /* Esci dal FS HTML senza chiudere il cinema CSS (altrimenti “no window” / exitCinema). */
+      if (document.fullscreenElement) {
+        ignoreFsExitRef.current = true;
+        void document
+          .exitFullscreen()
+          .catch(() => {})
+          .finally(() => {
+            window.setTimeout(() => {
+              ignoreFsExitRef.current = false;
+            }, 500);
+          });
+      }
+    },
+    [title],
+  );
+
+  useEffect(() => {
+    return () => {
+      applyCinemaChrome(false);
+      window.clearTimeout(controlsTimerRef.current);
+      try {
+        getDocPipApi()?.window?.close();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, []);
+
+  /* Detector titoli di coda: campiona frame; seek indietro spegne il bottone. */
   useEffect(() => {
     if (!CREDITS_SKIP.enabled || !filmPlaying) {
       if (!filmPlaying) {
@@ -550,13 +1196,10 @@ export function SerataBoard() {
     if (!probe) return;
 
     let alive = true;
-    const tick = () => {
+    const sample = () => {
       if (!alive) return;
       const v = videoRef.current;
-      if (!v || v.paused || v.ended) {
-        timer = window.setTimeout(tick, DEFAULT_CREDITS_DETECT.sampleEveryMs);
-        return;
-      }
+      if (!v || v.ended) return;
       const dur = Number(v.duration);
       const t = Number(v.currentTime);
       const fallback =
@@ -568,26 +1211,73 @@ export function SerataBoard() {
       setShowCredits(Boolean(hit));
       if (Number.isFinite(dur) && dur > 0 && t >= dur - 0.4) {
         goThanks();
-        return;
       }
+    };
+    const tick = () => {
+      if (!alive) return;
+      sample();
       timer = window.setTimeout(tick, DEFAULT_CREDITS_DETECT.sampleEveryMs);
     };
     let timer = window.setTimeout(tick, 400);
+    const onSeeked = () => {
+      /* Seek indietro: reset immediato, niente bottone fantasma fino a ri-conferma. */
+      const v = videoRef.current;
+      if (!v) return;
+      const dur = Number(v.duration);
+      const t = Number(v.currentTime);
+      const stillFallback =
+        Number.isFinite(dur) &&
+        Number.isFinite(t) &&
+        dur > 30 &&
+        t + 0.2 >= Math.max(0, dur - CREDITS_SKIP.fromEndSeconds);
+      if (!stillFallback) {
+        resetCreditsProbe(probe);
+        setShowCredits(false);
+      }
+      sample();
+    };
+    const vEl = videoRef.current;
+    vEl?.addEventListener("seeked", onSeeked);
     return () => {
       alive = false;
       window.clearTimeout(timer);
+      vEl?.removeEventListener("seeked", onSeeked);
     };
-  }, [filmPlaying, goThanks]);
+  }, [filmPlaying, goThanks, videoEl]);
 
   const onTimeUpdate = () => {
     const v = videoRef.current;
     if (!v) return;
     const t = Number(v.currentTime);
+    if (Number.isFinite(t) && t > 0) playheadRef.current = t;
+    wantPlayingRef.current = !v.paused;
     const dur = Number(v.duration);
     if (Number.isFinite(dur) && dur > 0 && t >= dur - 0.4) {
       goThanks();
     }
   };
+
+  const restorePlayhead = useCallback((v: HTMLVideoElement | null) => {
+    if (!v) return;
+    const t = playheadRef.current;
+    const apply = () => {
+      try {
+        if (t > 0.4 && Math.abs((Number(v.currentTime) || 0) - t) > 0.35) {
+          v.currentTime = t;
+        }
+      } catch {
+        /* ignore */
+      }
+      if (wantPlayingRef.current && v.paused) void v.play().catch(() => {});
+    };
+    if (v.readyState >= 2) apply();
+    else {
+      v.addEventListener("loadeddata", apply, { once: true });
+      v.addEventListener("canplay", apply, { once: true });
+      window.setTimeout(apply, 80);
+      window.setTimeout(apply, 250);
+    }
+  }, []);
 
   const showPlayer = Boolean(stream && token && !err);
   const coverVisible = showPlayer && !filmPlaying;
@@ -599,15 +1289,306 @@ export function SerataBoard() {
     return () => setSerataMuteBgm(false);
   }, [muteSiteBgm]);
 
-  const stageCinema = cinemaFs || inFinal10 || (isLive && filmPlaying);
+  const stageCinema =
+    filmPipMode ||
+    (!cinemaDismissed && (cinemaFs || inFinal10 || (isLive && filmPlaying)) && !dockPip);
+  const inDocPip = Boolean(docPipWin && !docPipWin.closed);
+  const pipOut = inDocPip || dockPip;
+  /* Cinema / Doc PiP / dock: video a tutto il riquadro, angoli dritti. */
+  const stageFull = stageCinema || inDocPip || dockPip || filmPipMode;
+
+  /* Finestra filmPip: sync playhead dal main + audio acceso. */
+  useEffect(() => {
+    if (!filmPipMode || !videoEl) return;
+    const sync = readFilmPipSync();
+    if (sync && sync.t > 0.5) {
+      try {
+        videoEl.currentTime = sync.t;
+      } catch {
+        /* ignore */
+      }
+    }
+    try {
+      videoEl.muted = false;
+      void videoEl.play().catch(() => {});
+    } catch {
+      /* ignore */
+    }
+    const id = window.setInterval(() => {
+      const s = readFilmPipSync();
+      if (!s || !videoEl) return;
+      if (Math.abs(videoEl.currentTime - s.t) > 1.25) {
+        try {
+          videoEl.currentTime = s.t;
+        } catch {
+          /* ignore */
+        }
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [filmPipMode, videoEl]);
+
+  /* Main: pubblica playhead mentre il mini player desktop/dock è aperto. */
+  useEffect(() => {
+    if (filmPipMode || !dockPip || !videoEl) return;
+    const tick = () => writeFilmPipSync(videoEl);
+    tick();
+    const id = window.setInterval(tick, 500);
+    videoEl.addEventListener("timeupdate", tick);
+    return () => {
+      window.clearInterval(id);
+      videoEl.removeEventListener("timeupdate", tick);
+    };
+  }, [dockPip, filmPipMode, videoEl]);
+
+  /* Host sempre agganciato allo slot (visibile); in Doc PiP lo spostiamo nella finestrella. */
+  useLayoutEffect(() => {
+    const host = ensureStageHost();
+    if (!host) return;
+    if (inDocPip && docPipWin && !docPipWin.closed && docPipWin.document?.body) {
+      host.style.cssText = "position:absolute;inset:0;width:100%;height:100%;";
+      try {
+        docPipWin.document.body.appendChild(host);
+      } catch (err) {
+        console.warn("[serata] append host→PiP:", err);
+      }
+      return;
+    }
+    host.style.cssText = "position:absolute;inset:0;width:100%;height:100%;";
+    if (slotRef.current && host.parentElement !== slotRef.current) {
+      try {
+        slotRef.current.appendChild(host);
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [docPipWin, ensureStageHost, inDocPip, showPlayer]);
+
+  /*
+   * Stage sempre portaled nello stesso host DOM (slot ↔ Doc PiP).
+   * Niente remount al reduce/FS; Doc PiP sposta solo l’host.
+   */
+  const stageNode = showPlayer ? (
+            <div
+              ref={stageRef}
+              data-vc-film-stage=""
+              className={cn(
+                "overflow-hidden rounded-none bg-black",
+                inDocPip
+                  ? "fixed inset-0 z-[1] size-full ring-0"
+                  : dockPip
+                    ? "fixed bottom-4 right-4 z-[300] aspect-video w-[min(36rem,calc(100vw-1.5rem))] shadow-[0_24px_80px_-20px_rgba(0,0,0,0.85)] ring-1 ring-sand/25 sm:bottom-5 sm:right-5"
+                    : stageCinema
+                      ? "fixed inset-0 z-[200] h-[100dvh] w-[100vw] ring-0"
+                      : "absolute inset-0 ring-1 ring-sand/20",
+              )}
+              style={stageFull ? { borderRadius: 0 } : undefined}
+            >
+              <video
+                ref={(el) => {
+                  videoRef.current = el;
+                  setVideoEl(el);
+                  if (el && playheadRef.current > 0.4) restorePlayhead(el);
+                }}
+                className={cn(
+                  "vc-film-video bg-black",
+                  stageFull ? "absolute inset-0 size-full object-cover" : "size-full object-contain",
+                )}
+                style={stageFull ? { borderRadius: 0, transform: "none" } : undefined}
+                playsInline
+                /* Blocca il PiP Windows nativo: Discord lo cattura male (“Immagine nell'immagine”). */
+                disablePictureInPicture
+                crossOrigin="anonymous"
+                muted={isLive && !filmPlaying}
+                autoPlay={isLive && !filmPlaying && !cinemaDismissed}
+                preload="auto"
+                poster={poster}
+                src={stream || undefined}
+                controls={false}
+                onClick={() => {
+                  if (!filmPlaying || inFinal10) return;
+                  const v = videoRef.current;
+                  if (!v) return;
+                  if (v.paused) void v.play().catch(() => {});
+                  else v.pause();
+                  setShowControls(true);
+                  if (!document.fullscreenElement && !cinemaDismissedRef.current) {
+                    requestFs(stageRef.current);
+                  }
+                }}
+                onPlay={() => {
+                  if (inFinal10 && !startedRef.current) return;
+                  startedRef.current = true;
+                  setFilmPlaying(true);
+                  setStreamErr("");
+                  setAutoStarting(false);
+                  const v = videoRef.current;
+                  if (v?.muted) setNeedsUnmute(true);
+                }}
+                onVolumeChange={() => {
+                  const v = videoRef.current;
+                  if (v && !v.muted && v.volume > 0) setNeedsUnmute(false);
+                }}
+                onError={() => {
+                  if (startedRef.current && filmPlaying) return;
+                  startedRef.current = false;
+                  setFilmPlaying(false);
+                  setAutoStarting(false);
+                  setStreamErr("Stream non raggiungibile. Tocca per riprovare.");
+                  try {
+                    videoRef.current?.load();
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                onEnded={goThanks}
+                onTimeUpdate={onTimeUpdate}
+              />
+
+              {filmPlaying && !inFinal10 && !coverVisible ? (
+                <FilmPlayerBar
+                  video={videoEl}
+                  visible={showControls}
+                  cinema={stageCinema && !pipOut && !filmPipMode}
+                  lightsaber={Boolean(now != null && isSerataSwScheduleLive(now) && !isSerataXmasScheduleLive(now))}
+                  title={title}
+                  onToggleCinema={filmPipMode ? () => {} : toggleCinema}
+                  onPipArm={filmPipMode ? undefined : onPipArm}
+                  onDesktopFilmPip={filmPipMode ? undefined : onDesktopFilmPip}
+                  onDocPipOpened={filmPipMode ? undefined : onDocPipOpened}
+                  onDockPip={filmPipMode ? undefined : onDockPip}
+                  onDocPipClose={filmPipMode ? undefined : closeDocPip}
+                  pipActive={filmPipMode ? false : pipOut}
+                />
+              ) : null}
+
+              {inFinal10 ? (
+                <div
+                  className="absolute inset-0 z-30 flex items-center justify-center bg-ink/95"
+                  aria-live="assertive"
+                  onClick={() => enterCinema({ browserFs: true, force: true })}
+                >
+                  <p className="font-display text-[min(40vw,12rem)] font-semibold leading-none text-sand tabular-nums drop-shadow-[0_0_40px_rgba(226, 85, 255,0.45)]">
+                    {finalSec}
+                  </p>
+                </div>
+              ) : null}
+
+              {coverVisible && !inFinal10 ? (
+                <div
+                  className={cn(
+                    "absolute inset-0 z-10 flex flex-col items-center justify-center overflow-hidden",
+                    isLive ? "cursor-pointer" : "cursor-default",
+                  )}
+                  role={isLive ? "button" : undefined}
+                  tabIndex={isLive ? 0 : undefined}
+                  onClick={() => {
+                    if (isLive) void startFilm(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (isLive && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      void startFilm(true);
+                    }
+                  }}
+                  aria-label={isLive ? `Avvia ${title}` : undefined}
+                >
+                  <img src={poster} alt="" className="absolute inset-0 size-full object-cover" />
+                  <span className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/40 to-ink/30" />
+                  {isLive ? (
+                    <span className="relative z-[1] flex flex-col items-center gap-2 px-4">
+                      <span className="rounded-full bg-espresso/90 px-5 py-2.5 text-sm font-semibold uppercase tracking-[0.18em] text-sand shadow-lg ring-1 ring-sand/40 backdrop-blur-md">
+                        {streamErr ? "Riprova" : autoStarting ? "Avvio in corso…" : "Tocca per avviare"}
+                      </span>
+                      {streamErr ? (
+                        <span className="max-w-sm text-center text-xs text-crema/80">{streamErr}</span>
+                      ) : autoStarting ? (
+                        <span className="max-w-sm text-center text-xs text-crema/70">
+                          Partenza automatica — se non parte, tocca qui
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {needsUnmute && filmPlaying && !coverVisible && showControls ? (
+                <button
+                  type="button"
+                  onClick={unmuteFilm}
+                  className={cn(
+                    "pointer-events-auto absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2",
+                    "inline-flex items-center gap-2 rounded-full bg-espresso/95 px-5 py-3 text-sm font-semibold text-sand",
+                    "shadow-xl ring-1 ring-sand/40 backdrop-blur-md hover:bg-caramel/40",
+                  )}
+                >
+                  <Volume2 className="size-4" aria-hidden />
+                  Attiva audio
+                </button>
+              ) : null}
+
+              {showCredits && CREDITS_SKIP.enabled && filmPlaying && !coverVisible ? (
+                <button
+                  type="button"
+                  onClick={goThanks}
+                  className={cn(
+                    "pointer-events-auto absolute bottom-24 right-3 z-40 rounded-full bg-espresso/95 px-4 py-2 text-sm font-semibold text-sand",
+                    "shadow-lg ring-1 ring-sand/35 backdrop-blur-md hover:bg-caramel/35 sm:right-5",
+                  )}
+                >
+                  {CREDITS_SKIP.label}
+                </button>
+              ) : null}
+            </div>
+  ) : null;
+
+  /* Solo Document PiP cambia parent (rimount): ripristina playhead salvato. */
+  useEffect(() => {
+    if (!inDocPip && !filmPlaying) return;
+    restorePlayhead(videoRef.current);
+  }, [inDocPip, filmPlaying, restorePlayhead]);
+
+  const cardClass = cn(
+    "vc-serata-card relative bg-gradient-to-b from-caramel/15 to-roast p-6 ring-1 ring-sand/15 shadow-[0_30px_80px_-30px_rgba(226, 85, 255,0.4)] sm:p-10",
+    stageCinema ? "overflow-visible rounded-none" : "overflow-hidden rounded-[2rem]",
+  );
+  const cardStyle = stageCinema
+    ? ({ transform: "none", borderRadius: 0, overflow: "visible" } as const)
+    : undefined;
+
+  /* Finestra app «Vinili Film»: solo player a tutto schermo (per Discord Go Live). */
+  if (filmPipMode) {
+    return (
+      <div className="fixed inset-0 z-[9999] bg-black">
+        {!ready || loading ? (
+          <div className="grid size-full place-items-center text-sm text-sand/70">Caricamento film…</div>
+        ) : !token ? (
+          <div className="grid size-full place-items-center p-6">
+            <AuthGateCard
+              title="Sblocca l’accesso"
+              text="Accedi con Discord per la serata film."
+              why="Serve il login Discord per lo streaming."
+            />
+          </div>
+        ) : err ? (
+          <div className="grid size-full place-items-center p-6 text-center text-ember">{err}</div>
+        ) : showPlayer ? (
+          <div ref={slotRef} className="relative size-full overflow-hidden bg-black">
+            {typeof document !== "undefined" && ensureStageHost()
+              ? createPortal(stageNode, ensureStageHost()!)
+              : stageNode}
+          </div>
+        ) : (
+          <div className="grid size-full place-items-center text-sm text-crema/60">Stream non disponibile.</div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <section className="mx-auto max-w-4xl px-6 pb-24">
-      <motion.div
-        initial={false}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-[2rem] bg-gradient-to-b from-caramel/15 to-roast p-6 ring-1 ring-sand/15 shadow-[0_30px_80px_-30px_rgba(226, 85, 255,0.4)] sm:p-10"
-      >
+      {/* div plain: motion lascia transform sul card e Discord Go Live vede lo stream a pillola */}
+      <div className={cardClass} style={cardStyle}>
         <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_at_top,rgba(226, 85, 255,0.25),transparent_70%)]" />
         <div className="relative text-center">
           <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.28em] text-caramel">
@@ -683,91 +1664,87 @@ export function SerataBoard() {
             </div>
           ) : showPlayer ? (
             <>
-            {stageCinema ? <div className="aspect-video w-full" aria-hidden /> : null}
-            <div
-              ref={stageRef}
-              className={cn(
-                "relative overflow-hidden bg-black ring-1 ring-sand/20",
-                stageCinema
-                  ? "fixed inset-0 z-[80] rounded-none ring-0"
-                  : "rounded-2xl",
-              )}
-            >
-              <video
-                ref={videoRef}
-                className={cn("w-full bg-black", stageCinema ? "h-full object-contain" : "aspect-video")}
-                playsInline
-                preload="auto"
-                poster={poster}
-                src={stream || undefined}
-                controls={filmPlaying && !inFinal10}
-                onPlay={() => {
-                  /* Ignora il prime muted sotto countdown: altrimenti toglie la copertina troppo presto. */
-                  if (inFinal10 && !startedRef.current) return;
-                  startedRef.current = true;
-                  setFilmPlaying(true);
-                }}
-                onEnded={goThanks}
-                onTimeUpdate={onTimeUpdate}
-              />
+              <div ref={slotRef} className="relative aspect-video w-full overflow-hidden bg-black">
+                {typeof document !== "undefined" && ensureStageHost()
+                  ? createPortal(stageNode, ensureStageHost()!)
+                  : stageNode}
+                {/* Copre la schermata grigia del PiP nativo / slot vuoto del Document PiP. */}
+                {pipOut || nativePipOn ? (
+                  <div className="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-espresso via-roast to-ink px-6 text-center ring-1 ring-sand/15">
+                    {poster ? (
+                      <img
+                        src={poster}
+                        alt=""
+                        className="pointer-events-none absolute inset-0 size-full object-cover opacity-25 blur-md"
+                      />
+                    ) : null}
+                    <span className="relative rounded-full bg-caramel/20 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-caramel ring-1 ring-caramel/35">
+                      Mini player attivo
+                    </span>
+                    <p className="relative font-display text-2xl font-semibold text-sand sm:text-3xl">{title}</p>
+                    <p className="relative max-w-sm text-sm text-crema/70">
+                      {desktopHasFilmPip() && dockPip
+                        ? "Su Discord → Applicazioni scegli «Vinili Film». Resta aperta anche se chiudi l’app principale."
+                        : dockPip
+                          ? "Il film è in basso a destra. Per condividere solo il film (e tenerlo aperto a parte) serve l’app Vinili aggiornata."
+                          : "Su Discord condividi «Vinili Film», non «Immagine nell'immagine»."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeDocPip();
+                        if (nativePipOn && document.pictureInPictureElement) {
+                          void document.exitPictureInPicture().catch(() => {});
+                        }
+                      }}
+                      className="relative rounded-full bg-caramel/25 px-5 py-2.5 text-sm font-semibold text-sand ring-1 ring-caramel/40 transition hover:bg-caramel/40"
+                    >
+                      Riporta qui
+                    </button>
+                  </div>
+                ) : null}
+              </div>
 
-              {inFinal10 ? (
-                <div
-                  className="absolute inset-0 z-30 flex items-center justify-center bg-ink/95"
-                  aria-live="assertive"
-                  onClick={enterCinema}
-                >
-                  <p className="font-display text-[min(40vw,12rem)] font-semibold leading-none text-sand tabular-nums drop-shadow-[0_0_40px_rgba(226, 85, 255,0.45)]">
-                    {finalSec}
+              {canManage && !stageCinema ? (
+                <div className="mt-3 flex flex-col items-center gap-2 rounded-2xl bg-espresso/40 px-4 py-3 ring-1 ring-sand/15">
+                  <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-crema/45">
+                    High staff · prova serata
                   </p>
+                  {dryArmed ? (
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ember">
+                      Dry-run attivo · non tocca le 21:00 vere
+                    </p>
+                  ) : (
+                    <p className="max-w-md text-center text-xs text-crema/55">
+                      Simula il countdown e l’avvio sul player qui sopra, senza spostare l’orario reale.
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startDryRun(20)}
+                      className="rounded-full bg-caramel/20 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-sand ring-1 ring-caramel/40 transition hover:bg-caramel/30"
+                    >
+                      {dryArmed ? "Rilancia (20s)" : "Prova avvio (20s)"}
+                    </button>
+                    {dryArmed ? (
+                      <button
+                        type="button"
+                        onClick={stopDryRun}
+                        className="rounded-full bg-crema/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-crema/70 ring-1 ring-sand/25 transition hover:bg-crema/15"
+                      >
+                        Annulla dry-run
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
-
-              {/* Copertina finché non parte la proiezione (click solo a serata iniziata / fallback autoplay) */}
-              {coverVisible && !inFinal10 ? (
-                <div
-                  className={cn(
-                    "absolute inset-0 z-10 flex flex-col items-center justify-center overflow-hidden",
-                    isLive ? "cursor-pointer" : "cursor-default",
-                  )}
-                  role={isLive ? "button" : undefined}
-                  tabIndex={isLive ? 0 : undefined}
-                  onClick={() => {
-                    if (isLive) void startFilm();
-                  }}
-                  onKeyDown={(e) => {
-                    if (isLive && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      void startFilm();
-                    }
-                  }}
-                  aria-label={isLive ? `Avvia ${title}` : undefined}
-                >
-                  <img src={poster} alt="" className="absolute inset-0 size-full object-cover" />
-                  <span className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/40 to-ink/30" />
-                </div>
-              ) : null}
-
-              {/* Solo a fine film, dentro il frame video (sopra i controlli nativi). */}
-              {showCredits && CREDITS_SKIP.enabled && filmPlaying && !coverVisible ? (
-                <button
-                  type="button"
-                  onClick={goThanks}
-                  className={cn(
-                    "pointer-events-auto absolute bottom-16 right-3 z-20 rounded-full bg-espresso/95 px-4 py-2 text-sm font-semibold text-sand",
-                    "shadow-lg ring-1 ring-sand/35 backdrop-blur-md hover:bg-caramel/35 sm:bottom-14 sm:right-4",
-                  )}
-                >
-                  {CREDITS_SKIP.label}
-                </button>
-              ) : null}
-            </div>
             </>
           ) : (
             <p className="text-center text-sm text-crema/50">Stream non disponibile al momento.</p>
           )}
         </div>
-      </motion.div>
+      </div>
     </section>
   );
 }

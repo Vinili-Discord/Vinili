@@ -1,11 +1,11 @@
 {
-  "version": "0.6.2",
-  "notes": "Logo nel vinile del menu e dominio vinili.xyz",
-  "pub_date": "2026-12-12T10:33:02.903Z",
+  "version": "0.6.3",
+  "notes": "Finestra Vinili Film a parte per Discord Go Live: resta aperta se chiudi l'app (Esci di nuovo per spegnere tutto).",
+  "pub_date": "2026-12-12T18:20:49.998Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYnoyRS9ZY3VNUVRTKzNUNmExbFF5eHFGSFNnUlYzUUJ1ZUQrUmIyczE5eWFHdGhsUmh4VWFhbjdOWjJZVGpYZlU2WjVDbVRMNkN1N3ZYMXYySW0yYW5wZ2NRVHJVWmdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDcxNTcwCWZpbGU6VmluaWxpXzAuNi4yX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjYuMgpuUm4zVm1VeWJUNkhtQVNyMWxsUiszZDNFVWplbURiWi8rQjFYc0RKYjJyd2Mrc3F5d0dWRVJXR3VSZXRVdFVrMWsvSm5aR3ZFYXEyZWdDaTIxcC9BUT09Cg==",
-      "url": "https://www.vinili.xyz/download/Vinili_0.6.2_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYnoyRS9ZY3VNUVVCVWR1anZwa05leno0TWc5eGgvL1hveGY0dlgyQzRhbUg4dmowQ1hjTmsyaXcxTmlCOWUvb3p5U1pKcWdEcHQwajF6VFhneU1rTmZ5eWdZckRrTWdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDk5NjQ0CWZpbGU6VmluaWxpXzAuNi4zX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjYuMwpkY1lLZklMMWlYbkJIN2RSdmI2N0tDWmRzakp0UFQxcURsaTM0WkZMV3JkaVkxRVFCUStXbGdnUDVnSExoOXdOVmV0dTJWSExCaGZkRTFCMit2U3NEUT09Cg==",
+      "url": "https://www.vinili.xyz/download/Vinili_0.6.3_x64-setup.exe"
     }
   }
 }

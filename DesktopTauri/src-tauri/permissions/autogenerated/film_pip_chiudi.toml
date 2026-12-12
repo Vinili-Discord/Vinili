@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-film-pip-chiudi"
+description = "Enables the film_pip_chiudi command without any pre-configured scope."
+commands.allow = ["film_pip_chiudi"]
+
+[[permission]]
+identifier = "deny-film-pip-chiudi"
+description = "Denies the film_pip_chiudi command without any pre-configured scope."
+commands.deny = ["film_pip_chiudi"]

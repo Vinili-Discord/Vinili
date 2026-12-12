@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "film-pip",
+  "description": "Finestra Vinili Film (Go Live Discord): carica il sito in modalità solo player.",
+  "windows": ["film-pip"],
+  "remote": {
+    "urls": [
+      "https://www.vinili.xyz/*",
+      "https://vinili.xyz/*",
+      "https://beta.vinili.xyz/*",
+      "https://www.viniliecaffe.it/*",
+      "https://viniliecaffe.it/*",
+      "https://www.vinili.it/*",
+      "https://vinili.it/*"
+    ]
+  },
+  "permissions": ["core:default", "core:window:allow-close", "core:window:allow-set-focus", "core:window:allow-show"]
+}
