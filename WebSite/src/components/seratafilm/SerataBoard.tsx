@@ -1078,15 +1078,8 @@ export function SerataBoard() {
     const v = videoRef.current;
     const u = new URL(window.location.href);
     u.searchParams.set("filmPip", "1");
-    /* subito: blocca dock/cinema mentre aspetta l’OS window */
-    setDockPip(false);
-    setDesktopPip(true);
+    /* subito: pausa main + overlay (anche se l’OS window arriva un attimo dopo) */
     if (v) writeFilmPipSync(v);
-    const ok = await desktopOpenFilmPip(u.toString());
-    if (!ok) {
-      setDesktopPip(false);
-      return false;
-    }
     wantPlayingRef.current = false;
     if (v) {
       try {
@@ -1096,6 +1089,8 @@ export function SerataBoard() {
         /* ignore */
       }
     }
+    setDockPip(false);
+    setDesktopPip(true);
     ignoreFsExitRef.current = true;
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     cinemaActiveRef.current = false;
@@ -1103,9 +1098,18 @@ export function SerataBoard() {
     applyCinemaChrome(false);
     setCinemaDismissed(true);
     cinemaDismissedRef.current = true;
-    setDockPip(false);
-    setDesktopPip(true);
     setShowControls(true);
+
+    const ok = await desktopOpenFilmPip(u.toString());
+    if (!ok) {
+      /* orphan / deadlock raro: chiudi eventuali finestre nate dopo un false */
+      desktopCloseFilmPip();
+      setDesktopPip(false);
+      window.setTimeout(() => {
+        ignoreFsExitRef.current = false;
+      }, 600);
+      return false;
+    }
     window.setTimeout(() => {
       ignoreFsExitRef.current = false;
     }, 600);

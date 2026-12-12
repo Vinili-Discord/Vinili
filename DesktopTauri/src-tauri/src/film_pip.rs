@@ -1,14 +1,12 @@
 //! PiP film: angolo, sempre sopra, senza barra — HWND vero per Discord → Applicazioni.
-//! 1280×720: Discord scala male le sorgenti piccole (854 sembrava «di merda»).
+//! 1280×720: Discord scala male le sorgenti piccole.
 
-use std::sync::mpsc;
 use std::time::Duration;
 
 use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, Size, WebviewUrl, WebviewWindowBuilder};
 
 pub const ETICHETTA: &str = "film-pip";
 
-/** Sorgente decentemente grande per Go Live; resta PiP in angolo. */
 const LARGHEZZA: f64 = 1280.0;
 const ALTEZZA: f64 = 720.0;
 
@@ -60,7 +58,6 @@ fn forza_pip(w: &tauri::WebviewWindow) {
     stilizza_per_discord(w);
 }
 
-/// Opaco + in elenco Applicazioni Discord (niente TOOLWINDOW / layered).
 #[cfg(windows)]
 fn stilizza_per_discord(w: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::HWND;
@@ -83,7 +80,6 @@ fn stilizza_per_discord(w: &tauri::WebviewWindow) {
 
         let mut ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         ex |= WS_EX_APPWINDOW.0 | WS_EX_TOPMOST.0;
-        /* LAYERED/TOOLWINDOW: Discord cattura male o skippa la finestra. */
         ex &= !(WS_EX_TOOLWINDOW.0 | WS_EX_LAYERED.0);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex as isize);
 
@@ -99,7 +95,12 @@ fn stilizza_per_discord(w: &tauri::WebviewWindow) {
     }
 }
 
-/// Apre / aggiorna il PiP. `false` solo se proprio non c’è la finestra.
+/// Apre / aggiorna il PiP.
+///
+/// Importante: i command sync Tauri girano sul thread UI. Se qui aspettiamo
+/// `WebviewWindowBuilder::build()` (anche da un altro thread) si crea un deadlock:
+/// UI bloccata → build non completa → timeout → JS «fallito» → poi la finestra
+/// compare lo stesso e il film resta anche sul main. Come il lettore: spawn e via.
 pub fn apri(app: &AppHandle, url: String) -> bool {
     let Some(parsed) = url_ok(&url) else {
         return false;
@@ -115,17 +116,11 @@ pub fn apri(app: &AppHandle, url: String) -> bool {
         let _ = w.set_focus();
         return true;
     }
-    let app_bg = app.clone();
-    let (tx, rx) = mpsc::channel();
+    let app = app.clone();
     std::thread::spawn(move || {
-        let ok = crea(&app_bg, parsed);
-        let _ = tx.send(ok);
+        let _ = crea(&app, parsed);
     });
-    match rx.recv_timeout(Duration::from_secs(20)) {
-        Ok(ok) => ok,
-        /* crea ancora in corso: se la finestra c’è già, ok (evita dock di fallback = doppio PiP) */
-        Err(_) => aperta(app),
-    }
+    true
 }
 
 fn crea(app: &AppHandle, parsed: url::Url) -> bool {
