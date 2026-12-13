@@ -83,21 +83,62 @@ async function json(res?, status?, body?) {
   return res.status(status).json(body);
 }
 
+const identityCache = new Map(); /* uid -> { at, value } */
+const IDENTITY_TTL_MS = 10 * 60 * 1000;
+
+function identityFromUser(uid, u?) {
+  if (!u) return null;
+  return {
+    userId: uid,
+    displayName: String(u.globalName || u.username || uid),
+    username: String(u.username || ""),
+    avatarUrl: typeof u.displayAvatarURL === "function" ? u.displayAvatarURL({ size: 128 }) : "",
+  };
+}
+
 async function staffIdentity(client?, userId?) {
   const uid = String(userId || "").trim();
   if (!uid) return { userId: "", displayName: "", username: "", avatarUrl: "" };
+  const hit = identityCache.get(uid);
+  if (hit && Date.now() - hit.at < IDENTITY_TTL_MS) return hit.value;
   try {
-    const u = await client?.users?.fetch?.(uid).catch(() => null);
-    if (u) {
-      return {
-        userId: uid,
-        displayName: String(u.globalName || u.username || uid),
-        username: String(u.username || ""),
-        avatarUrl: typeof u.displayAvatarURL === "function" ? u.displayAvatarURL({ size: 128 }) : "",
-      };
+    /* prima cache Discord / membro guild: niente round-trip che può restare appeso */
+    const cached =
+      client?.users?.cache?.get?.(uid) ||
+      client?.guilds?.cache?.get?.(mainGuildId(client))?.members?.cache?.get?.(uid)?.user ||
+      null;
+    let value = identityFromUser(uid, cached);
+    if (!value && typeof client?.users?.fetch === "function") {
+      const fetched = await Promise.race([
+        client.users.fetch(uid).catch(() => null),
+        new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
+      ]);
+      value = identityFromUser(uid, fetched);
     }
-  } catch (_) {}
-  return { userId: uid, displayName: uid, username: "", avatarUrl: "" };
+    if (!value) value = { userId: uid, displayName: uid, username: "", avatarUrl: "" };
+    identityCache.set(uid, { at: Date.now(), value });
+    return value;
+  } catch (_) {
+    const fallback = { userId: uid, displayName: uid, username: "", avatarUrl: "" };
+    identityCache.set(uid, { at: Date.now(), value: fallback });
+    return fallback;
+  }
+}
+
+/** Evita di aprire 100 fetch Discord in parallelo (High Staff → spinner infinito). */
+async function mapIdentities(client?, ids?) {
+  const unique = [...new Set((ids || []).map((id) => String(id || "").trim()).filter(Boolean))];
+  const out = new Map();
+  const CONCURRENCY = 8;
+  for (let i = 0; i < unique.length; i += CONCURRENCY) {
+    const chunk = unique.slice(i, i + CONCURRENCY);
+    await Promise.all(
+      chunk.map(async (id) => {
+        out.set(id, await staffIdentity(client, id));
+      }),
+    );
+  }
+  return out;
 }
 
 async function findCodeDoc(code?) {
@@ -528,12 +569,9 @@ async function handleStaffReferralGet(client?, req?, res?) {
     const code = String(codeDoc?.boardSlug || "");
     const rows = await listSalesForStaff(me, 60);
     const totals = sumCommissions(rows);
-    const buyerIds = [...new Set(rows.map((r) => String(r.requesterId || "")).filter(Boolean))];
-    const buyerMap = new Map();
-    await Promise.all(
-      buyerIds.map(async (id) => {
-        buyerMap.set(id, await staffIdentity(client, id));
-      }),
+    const buyerMap = await mapIdentities(
+      client,
+      rows.map((r) => r.requesterId),
     );
     const sales = rows.map((r) => serializeSale(r, undefined, buyerMap));
 
@@ -541,22 +579,22 @@ async function handleStaffReferralGet(client?, req?, res?) {
     let allTotals = null;
     if (isHigh) {
       const all = await listAllSales(100);
-      const staffIds = [...new Set(all.map((r) => String(r.userId || "")).filter(Boolean))];
-      const staffMap = new Map();
-      const buyerMap2 = new Map();
-      await Promise.all([
-        ...staffIds.map(async (id) => staffMap.set(id, await staffIdentity(client, id))),
-        ...[...new Set(all.map((r) => String(r.requesterId || "")).filter(Boolean))].map(async (id) =>
-          buyerMap2.set(id, await staffIdentity(client, id)),
-        ),
-      ]);
+      const staffMap = await mapIdentities(
+        client,
+        all.map((r) => r.userId),
+      );
+      const buyerMap2 = await mapIdentities(
+        client,
+        all.map((r) => r.requesterId),
+      );
       allSales = all.map((r) => serializeSale(r, staffMap, buyerMap2));
       allTotals = sumCommissions(all);
     }
 
+    const meIdentity = await staffIdentity(client, me);
     return json(res, 200, {
       ok: true,
-      me: { userId: me, ...(await staffIdentity(client, me)) },
+      me: { userId: me, ...meIdentity },
       links: linksForCode(code),
       sales,
       totals,

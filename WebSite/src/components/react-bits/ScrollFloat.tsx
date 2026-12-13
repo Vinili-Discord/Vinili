@@ -6,6 +6,8 @@ import { useReducedMotionSafe } from "@/lib/use-reduced-motion-safe";
 import { useDeviceFx } from "@/components/effects/DeviceFxProvider";
 import { cn } from "@/lib/cn";
 
+type ScrollOffset = NonNullable<Parameters<typeof useScroll>[0]>["offset"];
+
 type Props = {
   children: ReactNode;
   className?: string;
@@ -13,6 +15,8 @@ type Props = {
   scrollContainerRef?: RefObject<HTMLElement | null>;
   stagger?: number;
   distance?: number;
+  /** Range Motione `useScroll` — più stretto = animazione più rapida allo scroll. */
+  offset?: ScrollOffset;
 };
 
 /* stessa curva di prima (GSAP power2.out) */
@@ -54,6 +58,7 @@ export function ScrollFloat({
   scrollContainerRef,
   stagger = 0.03,
   distance = 100,
+  offset = ["start 92%", "start 58%"] as ScrollOffset,
 }: Props) {
   const containerRef = useRef<HTMLHeadingElement>(null);
   const reduce = useReducedMotionSafe();
@@ -69,7 +74,7 @@ export function ScrollFloat({
   const { scrollYProgress } = useScroll({
     target: containerRef,
     container: scrollContainerRef,
-    offset: ["start 85%", "end 55%"],
+    offset,
   });
 
   const animate = mounted && text !== null && !reduce && !(ready && !allowMotion);

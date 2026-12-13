@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import { motion } from "motion/react";
 import { ArrowDownLeft, ArrowUpRight, CalendarClock, Check, Coins, Diamond, History, Lock, LogIn, Server, Sparkles, Ticket } from "lucide-react";
 import { SmartLink } from "@/components/SmartLink";
+
+const PremiumPerksPanel = dynamic(
+  () => import("./PremiumPerks").then((m) => m.PremiumPerksPanel),
+  { ssr: false, loading: () => <div className="h-40 animate-pulse rounded-2xl bg-crema/[0.04]" /> },
+);
 import { Checkbox, confirmDialog } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
@@ -28,12 +34,13 @@ import { DashboardShell } from "./DashboardShell";
 import { DashToast, Panel, StateCard, StatTile, StatusBadge, dashPrimaryBtn, dashSecondaryBtn, discordBtn } from "./guild/bits";
 
 type Gate = "loading" | "login" | "locked" | "ready";
-type View = "premium" | "crediti" | "abbonamento";
+type View = "premium" | "crediti" | "abbonamento" | "vantaggi";
 
 const VIEW_TEXT: Record<View, { title: string; lead: string; crumb?: string }> = {
   premium: { title: "Premium", lead: "Usa i tuoi crediti per attivare Vinili Premium sui server che gestisci." },
   crediti: { title: "Crediti", crumb: "Crediti", lead: "Il tuo saldo, dove l'hai usato e come averne altri." },
   abbonamento: { title: "Abbonamento", crumb: "Abbonamento", lead: "I server con Premium attivo e quando scade." },
+  vantaggi: { title: "Vantaggi Premium", crumb: "Vantaggi", lead: "Cosa aggiunge Premium al tuo server e quanto costa." },
 };
 
 /** Saldo crediti condiviso (lo legge anche la topbar). */
@@ -193,12 +200,14 @@ function ActivatePremium({
   guilds,
   onDone,
   onToast,
+  onOpenVantaggi,
 }: {
   token: string;
   credits: number | null;
   guilds: DashboardGuild[];
   onDone: (guildId: string, until: number | null, lifetime: boolean) => void;
   onToast: (msg: string, err?: boolean) => void;
+  onOpenVantaggi?: () => void;
 }) {
   const candidates = useMemo(() => guilds.filter((g) => g.botPresent), [guilds]);
   const [picked, setGuildId] = useState("");
@@ -250,9 +259,9 @@ function ActivatePremium({
       title="Attiva o allunga Premium"
       description="Due scelte: il server e per quanto tempo. Se il server ha già Premium, il tempo si aggiunge alla scadenza."
       aside={
-        <SmartLink href={page("/dashboard/premium/vantaggi/")} className="text-xs font-semibold text-ember underline-offset-2 hover:underline">
+        <button type="button" onClick={() => onOpenVantaggi?.()} className="text-xs font-semibold text-ember underline-offset-2 hover:underline disabled:opacity-50" disabled={!onOpenVantaggi}>
           Cosa include?
-        </SmartLink>
+        </button>
       }
     >
       <div className="space-y-6">
@@ -534,11 +543,69 @@ function CreditsHistory({ token, guilds }: { token: string; guilds: DashboardGui
   );
 }
 
-export function PremiumBoard({ view = "premium" }: { view?: View }) {
+/** Tab strip hub Premium (Attiva / Crediti / Abbonamento / Vantaggi). */
+export function PremiumBoardTabs({ active, onPick }: { active: View; onPick?: (id: View) => void }) {
+  const tabs: { id: View; label: string }[] = [
+    { id: "premium", label: "Attiva" },
+    { id: "crediti", label: "Crediti" },
+    { id: "abbonamento", label: "Abbonamento" },
+    { id: "vantaggi", label: "Vantaggi" },
+  ];
+  return (
+    <div role="tablist" aria-label="Sezioni Premium" className="mb-6 inline-flex flex-wrap gap-1.5 rounded-2xl bg-crema/[0.04] p-1.5 ring-1 ring-sand/15">
+      {tabs.map((t) => {
+        const on = active === t.id;
+        const className = cn(
+          "rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
+          on ? "bg-gradient-to-br from-caramel/25 to-ember/10 text-crema ring-1 ring-caramel/40" : "text-crema/55 hover:text-crema",
+        );
+        if (onPick) {
+          return (
+            <button key={t.id} type="button" role="tab" aria-selected={on} onClick={() => onPick(t.id)} className={className}>
+              {t.label}
+            </button>
+          );
+        }
+        return (
+          <SmartLink key={t.id} href={page(`/dashboard/premium/?tab=${t.id}`)} role="tab" aria-selected={on} className={className}>
+            {t.label}
+          </SmartLink>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PremiumBoard({ view: viewProp = "premium" }: { view?: View }) {
   const { token, login, gate, guilds, setGuilds, error } = usePremiumData();
   const credits = useCreditsBalance();
   const [toast, setToast] = useState<{ msg: string; err: boolean } | null>(null);
-  const text = VIEW_TEXT[view];
+  const [view, setView] = useState<View>(viewProp);
+
+  useEffect(() => {
+    setView(viewProp);
+  }, [viewProp]);
+
+  useEffect(() => {
+    const sync = () => {
+      const q = new URLSearchParams(window.location.search).get("tab");
+      if (q === "premium" || q === "crediti" || q === "abbonamento" || q === "vantaggi") setView(q);
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
+  const pickView = (id: View) => {
+    setView(id);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", id);
+      window.history.replaceState(null, "", url.toString());
+    } catch {
+      /* ignore */
+    }
+  };
 
   useEffect(() => {
     if (!toast) return;
@@ -548,9 +615,21 @@ export function PremiumBoard({ view = "premium" }: { view?: View }) {
 
   const rows = guilds.filter((g) => g.premiumActive);
   const onToast = (msg: string, err = false) => setToast({ msg, err });
+  const text = VIEW_TEXT[view];
+
+  if (view === "vantaggi") {
+    return (
+      <DashboardShell title={text.title} crumb={text.crumb} lead={text.lead}>
+        <PremiumBoardTabs active="vantaggi" onPick={pickView} />
+        <PremiumPerksPanel onGo={pickView} />
+        <DashToast toast={toast} />
+      </DashboardShell>
+    );
+  }
 
   return (
     <DashboardShell title={text.title} crumb={text.crumb} lead={text.lead}>
+      <PremiumBoardTabs active={view} onPick={pickView} />
       {gate !== "ready" || !token ? (
         <Gates gate={gate} login={login} />
       ) : (
@@ -565,6 +644,7 @@ export function PremiumBoard({ view = "premium" }: { view?: View }) {
                 credits={credits}
                 guilds={guilds}
                 onToast={onToast}
+                onOpenVantaggi={() => pickView("vantaggi")}
                 onDone={(gid, until, lifetime) =>
                   setGuilds((cur) => cur.map((g) => (g.id === gid ? { ...g, premiumActive: true, premiumUntil: until, premiumLifetime: lifetime } : g)))
                 }
@@ -584,12 +664,12 @@ export function PremiumBoard({ view = "premium" }: { view?: View }) {
               <div className="space-y-5">
                 <HowToGetCredits />
                 <div className="flex flex-wrap gap-2">
-                  <SmartLink href={page("/dashboard/premium/")} className={dashPrimaryBtn}>
+                  <button type="button" onClick={() => pickView("premium")} className={dashPrimaryBtn}>
                     <Diamond className="size-4" aria-hidden /> Usa i crediti
-                  </SmartLink>
-                  <SmartLink href={page("/dashboard/premium/vantaggi/")} className={dashSecondaryBtn}>
+                  </button>
+                  <button type="button" onClick={() => pickView("vantaggi")} className={dashSecondaryBtn}>
                     <Sparkles className="size-4" aria-hidden /> Piani e vantaggi
-                  </SmartLink>
+                  </button>
                 </div>
               </div>
             </div>
@@ -601,12 +681,12 @@ export function PremiumBoard({ view = "premium" }: { view?: View }) {
                 <PremiumList rows={rows} />
               </Panel>
               <div className="flex flex-wrap gap-2">
-                <SmartLink href={page("/dashboard/premium/")} className={dashPrimaryBtn}>
+                <button type="button" onClick={() => pickView("premium")} className={dashPrimaryBtn}>
                   <Diamond className="size-4" aria-hidden /> Attiva o allunga
-                </SmartLink>
-                <SmartLink href={page("/dashboard/premium/crediti/")} className={dashSecondaryBtn}>
+                </button>
+                <button type="button" onClick={() => pickView("crediti")} className={dashSecondaryBtn}>
                   <Coins className="size-4" aria-hidden /> I miei crediti
-                </SmartLink>
+                </button>
               </div>
             </>
           ) : null}

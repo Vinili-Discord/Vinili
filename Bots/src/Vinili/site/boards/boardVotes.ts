@@ -171,28 +171,10 @@ function pruneVoteSessions() {
   }
 }
 
-async function verifyTurnstileToken(secret?, token?, ip?) {
-  const sec = String(secret || "").trim();
-  const tok = String(token || "").trim();
-  if (!sec) return { ok: true, skipped: true };
-  if (!tok) return { ok: false, error: "missing_turnstile" };
-  try {
-    const body = new URLSearchParams();
-    body.set("secret", sec);
-    body.set("response", tok);
-    if (ip) body.set("remoteip", String(ip));
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body,
-    });
-    const data: any = await res.json().catch(() => null);
-    if (data && data.success === true) return { ok: true };
-    return { ok: false, error: "turnstile_failed", codes: data?.["error-codes"] || [] };
-  } catch (err) {
-    global.logger?.warn?.("[boards] turnstile verify:", err?.message || err);
-    return { ok: false, error: "turnstile_error" };
-  }
+async function verifyTurnstileToken(_secret?, token?, ip?) {
+  /* Stesso path di ticket/checkout: env + config.boards.turnstile + hostname allowlist. */
+  const { verifySiteTurnstile } = require("../http/siteTurnstile") as typeof import("../http/siteTurnstile");
+  return verifySiteTurnstile(null, token, ip);
 }
 
 async function canUserVoteListing(listingId?, userId?, cfg?) {

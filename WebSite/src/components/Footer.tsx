@@ -77,7 +77,7 @@ export function Footer() {
   return (
     <footer
       data-vc-float-cover="footer"
-      className="relative mt-10 overflow-hidden border-t border-sand/10 bg-gradient-to-b from-caramel/[0.06] via-roast/70 to-mocha"
+      className="relative mt-10 overflow-hidden border-t border-sand/10 bg-gradient-to-b from-caramel/[0.06] via-roast/70 to-mocha light:from-caramel/[0.12] light:via-roast light:to-mocha/80 light:border-sand/20"
       aria-label={t("footer.aria")}
     >
       <div
@@ -117,6 +117,7 @@ export function Footer() {
                       "inline-flex size-10 items-center justify-center rounded-xl sm:size-11",
                       "border border-sand/20 bg-gradient-to-br from-white/10 to-white/[0.03] text-crema/90",
                       "shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_24px_rgba(0,0,0,0.18)]",
+                      "light:border-sand/30 light:from-white/70 light:to-mocha/35 light:shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_10px_24px_rgba(64,28,120,0.18)]",
                       "transition-[transform,background-color,border-color,color] duration-200 ease-out hover:border-caramel/45 hover:bg-caramel/20 hover:text-sand active:scale-[0.96]",
                     )}
                   >
@@ -180,8 +181,9 @@ export function Footer() {
                               <span
                                 aria-disabled="true"
                                 title={soon}
-                                className="cursor-not-allowed text-[0.8rem] text-crema/45 sm:text-sm"
+                                className="inline-flex cursor-not-allowed items-center gap-1.5 text-[0.8rem] text-crema/45 sm:text-sm"
                               >
+                                <NavIcon labelKey={l.labelKey} className="size-3.5 shrink-0 opacity-40" />
                                 <span className="select-none tracking-widest opacity-50" aria-hidden>
                                   ••••••••
                                 </span>
@@ -189,8 +191,12 @@ export function Footer() {
                             ) : (
                               <SmartLink
                                 href={l.href}
-                                className={cn(footerUnderlineClass(pathActive(pathname, l.href)), "text-[0.8rem] sm:text-sm")}
+                                className={cn(
+                                  footerUnderlineClass(pathActive(pathname, l.href)),
+                                  "inline-flex items-center gap-1.5 text-[0.8rem] sm:text-sm",
+                                )}
                               >
+                                <NavIcon labelKey={l.labelKey} className="size-3.5 shrink-0 opacity-75" />
                                 {t(l.labelKey)}
                               </SmartLink>
                             )}

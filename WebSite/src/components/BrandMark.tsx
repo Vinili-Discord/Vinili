@@ -170,7 +170,10 @@ export function BrandMark({ className, navUnderline }: { className?: string; nav
         onError={() => setIcon(FALLBACK)}
       />
       {/* nome e, sotto, le parole del server (anche da telefono): se non ci stanno scorrono */}
-      <span ref={boxRef} className="flex min-w-0 max-w-[11rem] flex-col justify-center gap-0.5 overflow-hidden sm:max-w-[19rem] lg:max-xl:hidden">
+      <span
+        ref={boxRef}
+        className="flex min-w-0 max-w-[11rem] flex-col justify-center gap-0.5 overflow-hidden sm:max-w-[16rem] xl:max-w-[19rem]"
+      >
         <HeaderNameMarquee
           text={main}
           underline={underline}

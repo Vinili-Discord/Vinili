@@ -27,7 +27,7 @@ function linkRow(buttons: { label: string; url: string; emoji?: string }[]) {
 }
 
 export = {
-  category: "Vetrina",
+  category: "Utility",
   /* il bump si vede da tutti, come quello di Disboard */
   alwaysPublicReply: true,
   publicReply: true,

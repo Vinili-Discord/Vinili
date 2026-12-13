@@ -100,10 +100,19 @@ const inflightBundles = new Map<string, Promise<StatsBundle>>();
 async function fetchStatsBundle(origin: string, base: Stats, fresh = false): Promise<StatsBundle> {
   /* Same-origin su www (rewrite → api): niente CORS. origin pieno solo in build/SSR. */
   const baseOrigin = String(origin || "").trim().replace(/\/+$/, "");
-  const [invite, extra] = await Promise.all([
+  let [invite, extra] = await Promise.all([
     getJson<Invite>(`${baseOrigin}/discord-invite.json`, fresh),
     getJson<StatsExtra>(`${baseOrigin}/live-stats-extra.json`, fresh),
   ]);
+  /* preview locale / Pages senza rewrite: i JSON non esistono → prendi dal sito live (CORS *) */
+  if ((!invite || !extra) && baseOrigin !== SITE_ORIGIN) {
+    const [i2, e2] = await Promise.all([
+      invite ? Promise.resolve(null) : getJson<Invite>(`${SITE_ORIGIN}/discord-invite.json`, fresh),
+      extra ? Promise.resolve(null) : getJson<StatsExtra>(`${SITE_ORIGIN}/live-stats-extra.json`, fresh),
+    ]);
+    invite = invite ?? i2;
+    extra = extra ?? e2;
+  }
   return { stats: merge(invite, extra, base), extra, invite };
 }
 

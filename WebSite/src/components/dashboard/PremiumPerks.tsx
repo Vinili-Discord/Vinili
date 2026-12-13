@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { PREMIUM_PLANS, monthsLabel, planPerMonth, planSaving } from "@/lib/dashboard-premium";
 import { page } from "@/lib/site";
 import { DashboardShell } from "./DashboardShell";
-import { HowToGetCredits } from "./PremiumBoard";
+import { HowToGetCredits, PremiumBoardTabs } from "./PremiumBoard";
 import { dashPrimaryBtn, dashSecondaryBtn } from "./guild/bits";
 
 /* Solo ciò che il bot sblocca davvero (controlli isTenantPremiumActiveSync nel bot). */
@@ -40,10 +40,10 @@ const EXTRAS = [
 
 const FREE = ["Ticket, pannelli e transcript", "Bacheca con stile base", "Partnership", "Tutti i comandi del bot"] as const;
 
-export function PremiumPerks() {
+/** Contenuto «vantaggi» (anche come tab in PremiumBoard). */
+export function PremiumPerksPanel({ onGo }: { onGo?: (tab: "premium" | "crediti") => void } = {}) {
   const best = PREMIUM_PLANS.reduce((a, b) => (planSaving(b) > planSaving(a) ? b : a));
   return (
-    <DashboardShell title="Vantaggi Premium" crumb="Vantaggi" lead="Cosa aggiunge Premium al tuo server e quanto costa. Tutto il resto del bot è gratis.">
       <div className="space-y-8">
         <section aria-labelledby="perks-title">
           <h2 id="perks-title" className="mb-3 text-sm font-semibold text-crema">
@@ -117,12 +117,25 @@ export function PremiumPerks() {
             })}
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <SmartLink href={page("/dashboard/premium/")} className={dashPrimaryBtn}>
-              <Sparkles className="size-4" aria-hidden /> Attiva Premium
-            </SmartLink>
-            <SmartLink href={page("/dashboard/premium/crediti/")} className={dashSecondaryBtn}>
-              I miei crediti
-            </SmartLink>
+            {onGo ? (
+              <>
+                <button type="button" onClick={() => onGo("premium")} className={dashPrimaryBtn}>
+                  <Sparkles className="size-4" aria-hidden /> Attiva Premium
+                </button>
+                <button type="button" onClick={() => onGo("crediti")} className={dashSecondaryBtn}>
+                  I miei crediti
+                </button>
+              </>
+            ) : (
+              <>
+                <SmartLink href={page("/dashboard/premium/?tab=premium")} className={dashPrimaryBtn}>
+                  <Sparkles className="size-4" aria-hidden /> Attiva Premium
+                </SmartLink>
+                <SmartLink href={page("/dashboard/premium/?tab=crediti")} className={dashSecondaryBtn}>
+                  I miei crediti
+                </SmartLink>
+              </>
+            )}
           </div>
         </section>
 
@@ -144,6 +157,14 @@ export function PremiumPerks() {
           <HowToGetCredits />
         </div>
       </div>
+  );
+}
+
+export function PremiumPerks() {
+  return (
+    <DashboardShell title="Vantaggi Premium" crumb="Vantaggi" lead="Cosa aggiunge Premium al tuo server e quanto costa. Tutto il resto del bot è gratis.">
+      <PremiumBoardTabs active="vantaggi" />
+      <PremiumPerksPanel />
     </DashboardShell>
   );
 }

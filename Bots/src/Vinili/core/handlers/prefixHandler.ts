@@ -29,6 +29,8 @@ const REMOVED_PREFIX_COMMANDS = new Set([
   "negozio",
   "store",
   "tris",
+  /* snapshot Discord: solo dashboard → Backup */
+  "backup",
 ]);
 let prefixPermissionsCache = { filePath: null, mtimeMs: 0, data: {} };
 

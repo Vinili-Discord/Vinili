@@ -10,6 +10,7 @@ const { resolveGuildAccess } = require("../../../MultiGuild/core/guildRegistry")
 const { isCommandDeployRequired, markCommandDeployComplete } = require("../../../shared/runtime/commandDeployCache") as typeof import("../../../shared/runtime/commandDeployCache");
 const {
   purgeObsoleteApplicationCommands,
+  purgeGuildCommandsShadowingGlobals,
   DEFAULT_OBSOLETE_SLASH_NAMES,
 } = require("../../../shared/discord/purgeObsoleteApplicationCommands") as typeof import("../../../shared/discord/purgeObsoleteApplicationCommands");
 const {
@@ -18,6 +19,7 @@ const {
   ensureActivityEntryPoint,
   deployGuildApplicationCommands,
   clearGuildApplicationCommands,
+  GLOBAL_TENANT_COMMAND_NAMES,
 } = require("../../../shared/discord/applicationCommandDeployScopes") as typeof import("../../../shared/discord/applicationCommandDeployScopes");
 
 const LOG_COMMANDS = String(process.env.LOG_COMMANDS || "0") === "1";
@@ -289,6 +291,61 @@ export = (client?) => {
       await purgeObsoleteApplicationCommands(rest, clientId, protectedGuildIds);
     } catch (e) {
       global.logger?.warn?.("[COMMANDS] Purge comandi slash obsoleti:", e?.message || e);
+    }
+
+    /* /bump (e altri tenant globali) non devono restare anche come comando di gilda → doppione in Integrazioni */
+    try {
+      const shadowed = await purgeGuildCommandsShadowingGlobals(
+        rest,
+        clientId,
+        protectedGuildIds,
+        GLOBAL_TENANT_COMMAND_NAMES,
+      );
+      if (shadowed > 0) {
+        global.logger?.info?.(`[COMMANDS] Rimossi ${shadowed} comandi guild che facevano ombra ai globali.`);
+      }
+    } catch (e) {
+      global.logger?.warn?.("[COMMANDS] Purge guild shadow globali:", e?.message || e);
+    }
+
+    /* Se manca un comando guild atteso (es. Traduci), rifai il PUT anche se la cache dice «ok». */
+    try {
+      const { Routes: R } = require("discord-api-types/v10") as typeof import("discord-api-types/v10");
+      for (const guildId of protectedGuildIds) {
+        if (!guildId || !mainGuildCommands.length) continue;
+        let remote;
+        try {
+          remote = await rest.get(R.applicationGuildCommands(clientId, guildId));
+        } catch {
+          continue;
+        }
+        if (!Array.isArray(remote)) continue;
+        const have = new Set(
+          remote.map(
+            (c?) =>
+              `${String(c?.name || "")
+                .trim()
+                .toLowerCase()}:${Number(c?.type ?? 1)}`,
+          ),
+        );
+        const missing = mainGuildCommands.filter((c?) => {
+          const key = `${String(c?.name || "")
+            .trim()
+            .toLowerCase()}:${Number(c?.type ?? 1)}`;
+          return key !== ":" && !have.has(key);
+        });
+        if (!missing.length) continue;
+        global.logger?.warn?.(
+          `[COMMANDS] Guild ${guildId}: mancano ${missing.map((c?) => c.name).join(", ")} → redeploy guild.`,
+        );
+        await deployGuildApplicationCommands(rest, clientId, guildId, mainGuildCommands);
+        const row = mainGuildDeployChecks.find((x?) => String(x.guildId) === String(guildId));
+        if (row?.hash) {
+          markCommandDeployComplete(BOT_DEPLOY_CACHE_KEY, { clientId, guildId }, row.hash);
+        }
+      }
+    } catch (e) {
+      global.logger?.warn?.("[COMMANDS] Ensure guild commands:", e?.message || e);
     }
 
     if (isMultiGuildLayerEnabled()) {

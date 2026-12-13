@@ -303,11 +303,16 @@ async function proxyCdnVideoRange(req?, res?, remoteUrl?) {
     "Content-Type": upstream.headers.get("content-type") || "video/mp4",
     "Accept-Ranges": "bytes",
     "Cache-Control": "private, no-store",
+    /* writeHead sostituisce i CORS del middleware: senza ACAO il canvas skip-titoli si sporca. */
+    "Access-Control-Allow-Origin": String(res.getHeader("Access-Control-Allow-Origin") || "*"),
+    "Cross-Origin-Resource-Policy": "cross-origin",
   };
   const cr = upstream.headers.get("content-range");
   const cl = upstream.headers.get("content-length");
   if (cr) outHeaders["Content-Range"] = cr;
   if (cl) outHeaders["Content-Length"] = cl;
+  const vary = res.getHeader("Vary");
+  if (vary) outHeaders.Vary = String(vary);
   res.writeHead(upstream.status, outHeaders);
   if (!upstream.body) {
     res.end();
@@ -326,11 +331,15 @@ function pipeVideoRange(req?, res?, filePath?) {
     }
     const total = stat.size;
     const range = String(req.headers.range || "").trim();
-    const commonHeaders = {
+    const commonHeaders: Record<string, string> = {
       "Content-Type": "video/mp4",
       "Accept-Ranges": "bytes",
       "Cache-Control": "private, no-store",
+      "Access-Control-Allow-Origin": String(res.getHeader("Access-Control-Allow-Origin") || "*"),
+      "Cross-Origin-Resource-Policy": "cross-origin",
     };
+    const vary = res.getHeader("Vary");
+    if (vary) commonHeaders.Vary = String(vary);
     const m = range.match(/^bytes=(\d*)-(\d*)$/i);
     if (m) {
       let start = m[1] === "" ? 0 : Number(m[1]);
@@ -500,12 +509,13 @@ async function handleSiteSeratafilmFilmGet(client?, req?, res?) {
     }
     const src = resolveSeratafilmFilmSource();
     if (src.kind === "url" && src.url) {
-      /* copia sul server pronta: la manda nginx (vedi Deploy/nginx-sito.conf, /_seratafilm_files/) */
+      /* Copia locale: stream da disco con Range.
+         Prima: X-Accel-Redirect verso /_seratafilm_files/ — su api.vinili.xyz la location
+         non c’era → 200 vuoto e il player restava sulla locandina. */
       const cached = cachedFilmReady(src.url);
       if (cached) {
-        res.setHeader("X-Accel-Redirect", `${FILM_CACHE_URI}${encodeURIComponent(cached)}`);
-        res.setHeader("Cache-Control", "private, no-store");
-        return res.status(200).end();
+        const full = path.join(FILM_CACHE_DIR, cached);
+        if (fs.existsSync(full)) return pipeVideoRange(req, res, full);
       }
       ensureFilmCached(src.url);
       return proxyCdnVideoRange(req, res, src.url);

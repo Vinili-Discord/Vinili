@@ -35,6 +35,7 @@ function botIcon(id: BotId): LucideIcon {
 
 const CAT_ICONS: Record<string, LucideIcon> = {
   utility: Wrench,
+  bacheca: MessageSquareText,
   tts: MessageSquareText,
   level: TrendingUp,
   minigames: Gamepad2,

@@ -50,12 +50,27 @@ export function preloadTurnstile(): void {
   void loadTurnstile().catch(() => {});
 }
 
+function turnstileFailHint(code?: string) {
+  const c = String(code || "").trim();
+  if (c.startsWith("110200") || c === "110200") {
+    return "Dominio non autorizzato sul widget Turnstile (aggiungi vinili.xyz in Hostname Management).";
+  }
+  if (c.startsWith("110100") || c.startsWith("400020") || c === "110110") {
+    return "Sitekey Turnstile non valida o non trovata.";
+  }
+  if (c.startsWith("200500")) {
+    return "Impossibile caricare l’iframe Cloudflare (estensione, rete o CSP).";
+  }
+  return "La verifica di Cloudflare non si è caricata.";
+}
+
 /** Verifica anti-robot di Cloudflare: chiama onToken col token (stringa vuota se scade o fallisce). */
 export function Turnstile({ siteKey, onToken, className }: { siteKey: string; onToken: (token: string) => void; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
   cb.current = onToken;
   const [failed, setFailed] = useState(false);
+  const [failCode, setFailCode] = useState("");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -63,6 +78,7 @@ export function Turnstile({ siteKey, onToken, className }: { siteKey: string; on
     let id = "";
     let alive = true;
     setFailed(false);
+    setFailCode("");
     loadTurnstile()
       .then((ts) => {
         if (!alive || !box.current) return;
@@ -71,10 +87,12 @@ export function Turnstile({ siteKey, onToken, className }: { siteKey: string; on
           sitekey: siteKey,
           theme: "dark",
           language: "it",
+          appearance: "always",
           callback: (t: string) => cb.current(t || ""),
           "expired-callback": () => cb.current(""),
-          "error-callback": () => {
+          "error-callback": (code?: string) => {
             cb.current("");
+            setFailCode(String(code || ""));
             setFailed(true);
           },
         });
@@ -100,8 +118,9 @@ export function Turnstile({ siteKey, onToken, className }: { siteKey: string; on
       {failed && (
         <div className="mt-2 flex flex-col items-center gap-2 text-center text-sm text-crema/60">
           <p className="flex items-center gap-1.5">
-            <ShieldCheck className="size-4 text-ember" /> La verifica di Cloudflare non si è caricata.
+            <ShieldCheck className="size-4 shrink-0 text-ember" /> {turnstileFailHint(failCode)}
           </p>
+          {failCode ? <p className="font-mono text-[11px] text-crema/40">codice {failCode}</p> : null}
           <button type="button" onClick={() => setAttempt((n) => n + 1)} className="inline-flex items-center gap-1.5 rounded-full bg-crema/10 px-3.5 py-1.5 font-semibold text-crema ring-1 ring-sand/25">
             <RefreshCcw className="size-3.5" /> Ricarica la verifica
           </button>

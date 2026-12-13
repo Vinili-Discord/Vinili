@@ -10,7 +10,6 @@ import {
   Clapperboard,
   LayoutDashboard,
   ListChecks,
-  LogIn,
   LogOut,
   Menu,
   MessageSquareText,
@@ -49,10 +48,22 @@ import { SmartLink } from "./SmartLink";
 import { UserMenu } from "./UserMenu";
 import { NavNotifBell } from "./NavNotifBell";
 import { BrandMark } from "./BrandMark";
+import { DiscordMark } from "./DiscordButton";
 import { navUnderlineClass } from "./NavUnderline";
 import { ThemePrefRow } from "./ThemeToggle";
 import { ViewAsLaunch, useViewAsChrome } from "./view-as/ViewAsChrome";
 import { useDeviceFx } from "./effects/DeviceFxProvider";
+import {
+  BULB_COLORS,
+  BULB_COLORS_BEFANA,
+  BULB_COLORS_NEW_YEAR,
+  NavStringLights,
+} from "./effects/ChristmasDecor";
+import {
+  isBefanaSeason,
+  isChristmasSeason,
+  isNewYearSeason,
+} from "@/lib/site-effects";
 import {
   eventoEventiNavForViewer,
   eventoPrimaryNavForViewer,
@@ -65,6 +76,28 @@ import { useEventoChrome } from "./evento/EventoChrome";
 import { useEventoSortGate } from "./evento/EventoSortContext";
 import { ContestNavPill } from "./contest/ContestNavPill";
 import { PromoNavDot, PromoNavTag, isPromoHref } from "./promo/Promo";
+
+/** Lucine DENTRO l’header, dietro i link (z-0): i testi restano sopra. */
+function NavXmasLights() {
+  const { caps, ready } = useDeviceFx();
+  const [on, setOn] = useState(false);
+  const [palette, setPalette] = useState(BULB_COLORS);
+  useEffect(() => {
+    const sync = () => {
+      const season = isChristmasSeason();
+      setOn(season);
+      if (!season) return;
+      if (isBefanaSeason()) setPalette(BULB_COLORS_BEFANA);
+      else if (isNewYearSeason()) setPalette(BULB_COLORS_NEW_YEAR);
+      else setPalette(BULB_COLORS);
+    };
+    sync();
+    const id = window.setInterval(sync, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  if (!on || !ready) return null;
+  return <NavStringLights live={Boolean(caps.continuous && caps.motion)} palette={palette} />;
+}
 
 function canHoverNav() {
   try {
@@ -488,7 +521,7 @@ function MobileDrawerAccount({
         }}
         className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#5865f2] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_28px_-12px_rgba(88,101,242,0.85)]"
       >
-        <LogIn className="size-4" /> {t("auth.loginDiscord")}
+        <DiscordMark className="size-4" animated /> {t("auth.loginDiscord")}
       </button>
     );
   }
@@ -740,7 +773,8 @@ export function Navbar() {
         animate={{ y: navHidden ? "-115%" : 0, opacity: 1 }}
         transition={{ duration: navHidden ? 0.45 : 0.35, ease: [0.22, 1, 0.36, 1] }}
           className={cn(
-          "fixed inset-x-0 z-50 transition-[background-color,box-shadow,border-color,backdrop-filter] duration-500",
+          /* scheme-dark: chrome sempre cosmico — in light la barra lavanda sopra l’hero era illeggibile/orribile */
+          "scheme-dark fixed inset-x-0 z-50 transition-[background-color,box-shadow,border-color,backdrop-filter] duration-500",
           /* --vc-titlebar-h: barra della finestra dell'app per computer (0.6.1+), 0 nel browser */
           bar ? "top-[calc(var(--vc-titlebar-h,0px)+var(--vc-view-as-h,3.1rem))]" : "top-[var(--vc-titlebar-h,0px)]",
             scrolled
@@ -751,16 +785,17 @@ export function Navbar() {
               )
             : cn(
                 "border-b border-transparent bg-transparent",
-                softBlur ? "light:bg-roast/80 light:backdrop-blur-xl light:vc-ui-blur" : "light:bg-roast/95",
                 eventoChrome && softBlur && "bg-[#060f1c]/72 backdrop-blur-xl",
               ),
         )}
       >
+        {/* Lucine dietro i testi della nav (non sul layer FX globale). */}
+        {!eventoChrome ? <NavXmasLights /> : null}
         {/*
           Mobile: flex brand | azioni (se usi grid 3 col con ul hidden, il chrome finisce in colonna 2 e overlap).
           Desktop: brand sx · link centro · chrome dx.
         */}
-        <nav className="flex w-full items-center gap-2 px-3 py-2.5 sm:px-5 sm:py-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-6">
+        <nav className="relative z-10 flex w-full items-center gap-2 px-3 py-2.5 sm:px-5 sm:py-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 lg:w-full lg:justify-self-start">
             <BrandMark navUnderline />
           </div>

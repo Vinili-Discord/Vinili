@@ -20,6 +20,9 @@ async function devRewrites() {
     { source: "/:lang(it|en|es|fr|de|pt|ru|zh|ja|ko|ar|nl|pl|tr|hi|id|uk|vi|ro|sv)/:path*", destination: "/:path*" },
     { source: "/webhooks/:path*", destination: `${origin}/webhooks/:path*` },
     { source: "/ticket-transcript/:path*", destination: `${origin}/ticket-transcript/:path*` },
+    /* stessi proxy di nginx/Pages: senza, Hero/LiveStats restano senza avatar in `next dev` */
+    { source: "/live-stats-extra.json", destination: `${origin}/live-stats-extra.json` },
+    { source: "/discord-invite.json", destination: `${origin}/discord-invite.json` },
   ];
 }
 

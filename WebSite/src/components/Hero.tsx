@@ -92,16 +92,7 @@ export function Hero() {
       <motion.div style={scrollFx ? { y: bgY } : undefined} className="absolute inset-0 -z-20">
         <HeroBackdrop priority imgClassName="size-full scale-[1.08] object-cover" objectPosition="55% 40%" />
       </motion.div>
-      <div
-        className="absolute inset-0 -z-10"
-        style={{
-          background: [
-            "radial-gradient(ellipse 100% 80% at 70% 45%, rgba(226, 85, 255,0.12), transparent 60%)",
-            "radial-gradient(ellipse 70% 60% at 15% 50%, rgba(11, 6, 23,0.35), transparent 55%)",
-            "linear-gradient(to bottom, rgba(11, 6, 23,0.35) 0%, rgba(11, 6, 23,0.28) 45%, rgba(11, 6, 23,0.55) 82%, var(--color-espresso) 100%)",
-          ].join(", "),
-        }}
-      />
+      <div className="vc-hero-veil absolute inset-0 -z-10" aria-hidden />
 
       {mounted && liveFx && (
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
@@ -120,41 +111,42 @@ export function Hero() {
 
       <motion.div
         style={scrollFx ? { opacity: fade } : undefined}
-        className="scheme-dark mx-auto grid w-full max-w-6xl items-center gap-10 px-6 pb-24 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8"
+        className="scheme-dark mx-auto grid w-full max-w-6xl items-center gap-10 px-6 pb-24 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-10"
       >
         <div className="@container min-w-0 text-center lg:text-left">
           <motion.p
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, ease }}
-            className="inline-flex items-center gap-2 rounded-full bg-crema/10 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.25em] text-sand shadow-[inset_0_1px_0_rgba(243, 236, 255,0.08)] ring-1 ring-sand/30 backdrop-blur-md"
+            className="inline-flex max-w-full flex-nowrap items-center gap-2 whitespace-nowrap rounded-full bg-crema/10 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.25em] text-sand shadow-[inset_0_1px_0_rgba(243,236,255,0.08)] ring-1 ring-sand/30 backdrop-blur-md"
           >
-            <Sparkles className="size-3.5 text-ember" /> {t("home.badgeLead")}{" "}
+            <Sparkles className="size-3.5 shrink-0 text-ember" />
+            {t("home.badgeLead")}{" "}
             <RotatingText words={t("home.badgeWords").split("|")} className="text-ember" />
           </motion.p>
 
-          {/* speedLcp1: niente opacity 0 sui testi in cima (LCP): il browser non li conta finché sono invisibili */}
+          {/* speedLcp1: niente opacity 0 sui testi in cima (LCP). h1 `block` sotto al badge; stessa famiglia tipografica, pesi diversi. */}
           <motion.h1
             initial={{ y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1, duration: 0.9, ease }}
-            className="mt-7 font-display text-6xl font-semibold leading-[0.95] tracking-tight sm:text-7xl lg:text-8xl"
+            className="mt-8 block w-full font-display font-semibold leading-none tracking-tight"
           >
-            <span className="mb-1 block font-script text-[2.35rem] font-normal leading-none text-sand sm:mb-2 sm:text-[2.85rem] lg:text-[3.25rem]">
-              {welcome}
+            <span className="inline-flex max-w-full flex-nowrap items-baseline justify-center gap-x-[0.28em] whitespace-nowrap text-[clamp(2.6rem,10.5cqw,4.85rem)] lg:justify-start">
+              <span className="font-display text-[0.92em] font-medium italic leading-none tracking-[-0.02em] text-sand">
+                {welcome}
+              </span>
+              <GradientText className="pb-[0.05em] pr-[0.04em] pt-[0.06em] text-[1em] font-semibold italic leading-none tracking-tight text-crema drop-shadow-[0_2px_24px_rgba(226,85,255,0.2)]">
+                Vinili
+              </GradientText>
             </span>
-            {/* Sfumatura come sempre; spazio sopra e sotto dentro il riquadro (compensato coi margini negativi):
-                il testo sfumato si vede solo dentro il riquadro, e su Safari l'accento di «è» usciva tagliato. */}
-            <GradientText className="-mb-[0.1em] -mt-[0.18em] block whitespace-nowrap pb-[0.1em] pr-[0.08em] pt-[0.18em] text-[min(6rem,18.5cqw)] text-crema drop-shadow-[0_2px_24px_rgba(226, 85, 255,0.2)]">
-              Vinili
-            </GradientText>
           </motion.h1>
 
           <motion.p
             initial={reduce ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.22, duration: 0.7, ease }}
-            className="mx-auto mt-7 max-w-xl text-pretty text-lg leading-relaxed text-crema/80 lg:mx-0"
+            className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-crema/80 sm:text-lg lg:mx-0 lg:mt-6"
           >
             {t("home.lead")}
           </motion.p>

@@ -149,7 +149,7 @@ function SeasonGreetingWatermark({ text, hidden, always }: { text: string; hidde
     <div className="absolute inset-x-0 bottom-10 flex justify-center sm:bottom-12">
       <span
         className={cn(
-          "select-none font-script text-3xl text-[#f5e6c8] drop-shadow-[0_2px_14px_rgba(0,0,0,0.55)] transition-opacity duration-500 light:text-[#7a1f2e] light:drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)] sm:text-4xl",
+          "select-none font-script text-3xl text-sand drop-shadow-[0_2px_16px_rgba(226,85,255,0.35)] transition-opacity duration-500 light:text-sand light:drop-shadow-[0_2px_10px_rgba(67,53,103,0.22)] sm:text-4xl",
           (visible || always) && !hidden ? "opacity-90" : "opacity-0",
         )}
       >
@@ -166,10 +166,10 @@ function Atmosphere({ strong }: { strong: boolean }) {
         className={cn(
           "absolute inset-0",
           strong ? "opacity-[0.55]" : "opacity-[0.42]",
-          "bg-[radial-gradient(ellipse_at_center,transparent_48%,rgba(8,20,40,0.4)_100%)] light:bg-[radial-gradient(ellipse_at_center,transparent_52%,rgba(160,190,220,0.28)_100%)] light:opacity-[0.45]",
+          "bg-[radial-gradient(ellipse_at_center,transparent_48%,rgba(11,6,23,0.45)_100%)] light:bg-[radial-gradient(ellipse_at_center,transparent_52%,rgba(183,163,230,0.22)_100%)] light:opacity-[0.45]",
         )}
       />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_95%_80%_at_50%_100%,rgba(255,140,60,0.16),transparent_70%)] light:bg-[radial-gradient(ellipse_95%_80%_at_50%_100%,rgba(255,170,90,0.1),transparent_70%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_95%_80%_at_50%_100%,rgba(226,85,255,0.14),transparent_70%)] light:bg-[radial-gradient(ellipse_95%_80%_at_50%_100%,rgba(226,85,255,0.08),transparent_70%)]" />
       <div
         className="vc-xmas-glow absolute inset-x-[-10%] bottom-[-10%] h-[55%] opacity-60 light:opacity-35"
         style={{
@@ -268,7 +268,7 @@ export function ChristmasFx() {
     let dpr = 1;
     const particles: Particle[] = [];
     const sparks: FireworkSpark[] = [];
-    let nextCheerAt = performance.now() + 16000 + Math.random() * 28000;
+    let nextCheerAt = performance.now() + 8000 + Math.random() * 12000;
     let nextBurstAt = performance.now() + 1200 + Math.random() * 1800;
     let raf = 0;
     let last = performance.now();
@@ -369,9 +369,9 @@ export function ChristmasFx() {
       }
 
       if (allowCheer && now >= nextCheerAt) {
-        nextCheerAt = now + 22000 + Math.random() * 38000;
+        nextCheerAt = now + 14000 + Math.random() * 22000;
         setCheer(true);
-        window.setTimeout(() => setCheer(false), 1600);
+        window.setTimeout(() => setCheer(false), 1800);
       }
 
       raf = requestAnimationFrame(tick);
@@ -416,15 +416,42 @@ export function ChristmasFx() {
     };
   }, [fxOn, budget.canvas, budget.particles, budget.boo, budget.dprCap, newYear]);
 
+  /* Senza canvas (cssOnly / app): cheer «Buon Natale» a timer, non dipende dal loop neve. */
+  useEffect(() => {
+    if (!fxOn || !budget.boo || (budget.canvas && budget.particles > 0)) return;
+    let cancelled = false;
+    let timer = 0;
+    const arm = () => {
+      timer = window.setTimeout(() => {
+        if (cancelled) return;
+        setCheer(true);
+        window.setTimeout(() => {
+          if (!cancelled) setCheer(false);
+        }, 1800);
+        arm();
+      }, 10000 + Math.random() * 16000);
+    };
+    arm();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [fxOn, budget.boo, budget.canvas, budget.particles]);
+
   if (!season) return null;
+
+  /* z-40 sotto la navbar (z-50): le lucine non devono coprire VINILI / link.
+   * Restano visibili dove la barra è trasparente e sotto il bordo inferiore. */
+  const layerClass =
+    "pointer-events-none fixed inset-0 z-[40] overflow-hidden [contain:strict]";
 
   /* Riduci-movimento / FX off: atmosfera + decor pieni (niente canvas). */
   if (!fxOn || !caps.motion) {
     return (
-      <div className="vc-xmas-still pointer-events-none fixed inset-0 z-[40] overflow-hidden [contain:strict]" aria-hidden>
+      <div className={cn("vc-xmas-still", layerClass)} aria-hidden>
         <Atmosphere strong={false} />
         <ChristmasDecor live={false} newYear={newYear} befana={befana} />
-        {/* Capodanno e Befana fermi ma ben visibili: niente fuochi animati, quindi cielo pieno e saluto sempre su */}
+        {/* Capodanno e Befana fermi ma ben visibili: niente fuochi animati, quindi cielo pieno */}
         {newYear ? <NewYearSky /> : null}
         {befana ? <BefanaSky /> : null}
       </div>
@@ -432,10 +459,11 @@ export function ChristmasFx() {
   }
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[40] overflow-hidden [contain:strict]" aria-hidden>
+    <div className={layerClass} aria-hidden>
       <Atmosphere strong={!budget.cssOnly && caps.continuous} />
 
-      <ChristmasDecor live={caps.continuous && !budget.cssOnly} newYear={newYear} befana={befana} />
+      {/* Neve CSS sempre in motion; canvas in più se c’è budget. */}
+      <ChristmasDecor live={caps.motion} newYear={newYear} befana={befana} />
       {befana ? <BefanaSky /> : null}
       {/* senza fuochi animati (dispositivo leggero) restano gli scoppi fermi */}
       {newYear && !(budget.canvas && budget.particles > 0) ? <NewYearSky /> : null}
@@ -451,8 +479,8 @@ export function ChristmasFx() {
         >
           <span
             className={cn(
-              "select-none font-script text-4xl text-[#f5e6c8] drop-shadow-[0_2px_18px_rgba(0,0,0,0.55)] transition-transform duration-700 ease-out sm:text-6xl",
-              "light:text-[#7a1f2e] light:drop-shadow-[0_2px_12px_rgba(255,255,255,0.5)]",
+              "select-none font-script text-4xl text-crema drop-shadow-[0_2px_20px_rgba(226,85,255,0.45)] transition-transform duration-700 ease-out sm:text-6xl",
+              "light:text-sand light:drop-shadow-[0_2px_12px_rgba(226,85,255,0.28)]",
               cheer ? "translate-y-0 scale-100" : "translate-y-5 scale-90",
             )}
           >

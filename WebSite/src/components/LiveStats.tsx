@@ -372,7 +372,7 @@ function HoursBody({
           <p className="mt-0.5 text-sm text-crema/55">{t("stats.hoursSub")}</p>
         </div>
         {onlineNow != null && onlineNow > 0 ? (
-          <p className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/25">
+          <p className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/25 light:bg-emerald-600/12 light:text-emerald-800 light:ring-emerald-600/30">
             <span className="relative flex size-2">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400/70" />
               <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
@@ -552,8 +552,10 @@ export function LiveStats({ initial }: { initial: Stats }) {
               whileHover={{ y: -4 }}
               transition={{ type: "spring", stiffness: 300, damping: 20 }}
               className={cn(
-                "relative w-full overflow-hidden rounded-3xl bg-gradient-to-b from-caramel/[0.12] via-mocha/80 to-roast p-5 text-left ring-1 transition-[box-shadow,ring-color] duration-200 sm:p-7",
-                open === it.id ? "ring-caramel/55 shadow-[0_20px_48px_-24px_rgba(226, 85, 255,0.75)]" : "ring-sand/18 hover:ring-sand/30",
+                "relative w-full overflow-hidden rounded-3xl bg-gradient-to-b from-caramel/[0.12] via-mocha/80 to-roast p-5 text-left ring-1 transition-[box-shadow,ring-color] duration-200 light:from-caramel/[0.18] light:via-roast light:to-mocha/50 sm:p-7",
+                open === it.id
+                  ? "ring-caramel/55 shadow-[0_20px_48px_-24px_rgba(226, 85, 255,0.75)] light:shadow-[0_22px_50px_-20px_rgba(176,23,217,0.45)]"
+                  : "ring-sand/18 hover:ring-sand/30 light:ring-sand/28 light:hover:ring-caramel/35",
               )}
             >
               <div className="absolute -right-6 -top-6 size-28 rounded-full bg-ember/15 blur-2xl" />
@@ -591,7 +593,7 @@ export function LiveStats({ initial }: { initial: Stats }) {
                   />
                 );
               })()}
-              <p className="mt-2 text-[0.7rem] text-crema/45">{open === it.id ? t("stats.hideDetail") : t("stats.showDetail")}</p>
+              <p className="mt-2 text-[0.7rem] text-crema/45 light:text-crema/65">{open === it.id ? t("stats.hideDetail") : t("stats.showDetail")}</p>
             </motion.button>
           </Reveal>
         ))}

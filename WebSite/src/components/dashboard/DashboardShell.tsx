@@ -16,7 +16,6 @@ import {
   Menu,
   Pin,
   PinOff,
-  Sparkles,
   UserRound,
   Wrench,
   X,
@@ -64,8 +63,6 @@ const ACCOUNT_NAV = [
   { href: "/dashboard/profilo/", label: "Profilo", icon: UserRound },
   { href: "/dashboard/premium/", label: "Premium", icon: CreditCard },
 ] as const;
-
-const PERKS_HREF = "/dashboard/premium/vantaggi/";
 
 const LOGO = cdnUrl("/images/logo-disco.png");
 /* avatar del bot com'è adesso su Discord (il bot fa redirect al CDN Discord) */
@@ -553,7 +550,7 @@ function CreditsChip() {
   if (!token || credits == null) return null;
   return (
     <SmartLink
-      href={page("/dashboard/premium/crediti/")}
+      href={page("/dashboard/premium/?tab=crediti")}
       title="I tuoi crediti Premium"
       className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-caramel/12 py-1 pl-2 pr-3 text-sm font-semibold text-crema ring-1 ring-caramel/30 transition hover:bg-caramel/20 hover:ring-caramel/50"
     >
@@ -615,12 +612,11 @@ function AccountMenu({ inline = false }: { guild: ShellGuild | null; guildNav?: 
     );
   }
 
-  /* Vantaggi sotto Premium (FAQ, feedback, recensioni e classifica stanno nelle pagine pubbliche) */
+  /* Premium hub include le tab Crediti / Abbonamento / Vantaggi */
   const items = [
     ACCOUNT_NAV[0],
     ...(isDev ? [{ href: "/dashboard/sviluppatore/", label: "Sviluppatore", icon: Wrench }] : []),
     ACCOUNT_NAV[1],
-    { href: PERKS_HREF, label: "Vantaggi", icon: Sparkles },
   ];
   const itemClass = (active: boolean) =>
     cn(
@@ -628,7 +624,7 @@ function AccountMenu({ inline = false }: { guild: ShellGuild | null; guildNav?: 
       active ? "bg-caramel/15 text-ember" : "text-crema/80 hover:bg-crema/[0.06] hover:text-crema",
     );
   const isActive = (href: string) =>
-    href === PERKS_HREF ? samePath(pathname, PERKS_HREF) : samePath(pathname, href) && !samePath(pathname, PERKS_HREF) && !items.some((o) => o.href.length > href.length && samePath(pathname, o.href));
+    samePath(pathname, href) && !items.some((o) => o.href.length > href.length && samePath(pathname, o.href));
 
   return (
     <div ref={root} className={cn("relative", inline ? "w-full" : "shrink-0")}>

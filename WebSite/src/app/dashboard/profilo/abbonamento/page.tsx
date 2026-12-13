@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { PremiumBoard } from "@/components/dashboard/PremiumBoard";
 
 export const metadata: Metadata = { title: "Abbonamento · Dashboard", robots: { index: false } };
 
 export default function Page() {
-  return <PremiumBoard view="abbonamento" />;
+  return <meta httpEquiv="refresh" content="0; url=/dashboard/premium/?tab=abbonamento" />;
 }

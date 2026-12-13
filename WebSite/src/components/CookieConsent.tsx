@@ -30,6 +30,7 @@ export function CookieConsent() {
   const pathname = useSitePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const trackedPath = useRef<string | null>(null);
 
   const refresh = useCallback(() => {
@@ -139,48 +140,71 @@ export function CookieConsent() {
           className="vc-cookie-banner fixed inset-x-0 bottom-3 z-[70] flex justify-center px-3 sm:bottom-4"
         >
           <div
-            className="w-full max-w-[30rem] rounded-3xl bg-roast/95 p-3.5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.55)] ring-1 ring-sand/25 backdrop-blur-md sm:p-4"
+            className="w-full max-w-md rounded-2xl bg-roast/95 p-2.5 shadow-[0_12px_28px_-10px_rgba(0,0,0,0.55)] ring-1 ring-sand/25 backdrop-blur-md sm:max-w-lg sm:p-3"
             role="document"
           >
-            <div className="flex gap-3">
+            <div className="flex items-start gap-2.5 sm:items-center">
               <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-caramel/15 text-ember ring-1 ring-caramel/25"
+                className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-caramel/15 text-ember ring-1 ring-caramel/25 sm:mt-0"
                 aria-hidden
               >
-                <Cookie className="size-5" />
+                <Cookie className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-caramel">
+                <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-caramel">
                   {t("cookie.kicker")}
                 </p>
-                <p id="vc-cookie-consent-text" className="mt-1 text-sm leading-relaxed text-crema/90">
-                  {t("cookie.body")}{" "}
-                  <SmartLink
-                    href="/cookie/"
-                    className="font-medium text-sand underline decoration-sand/60 underline-offset-2 hover:text-crema"
-                  >
-                    {t("cookie.policy")}
-                  </SmartLink>
-                  .
-                </p>
+                <div id="vc-cookie-consent-text" className="mt-0.5 text-xs leading-snug text-crema/90">
+                  <p>
+                    {t("cookie.body")}{" "}
+                    <button
+                      type="button"
+                      className="font-semibold text-sand/85 underline decoration-sand/40 underline-offset-2 transition-colors hover:text-crema"
+                      aria-expanded={detailsOpen}
+                      onClick={() => setDetailsOpen((v) => !v)}
+                    >
+                      {detailsOpen ? t("cookie.less") : t("cookie.more")}
+                    </button>
+                  </p>
+                  <AnimatePresence initial={false}>
+                    {detailsOpen ? (
+                      <motion.p
+                        key="cookie-details"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.18, ease: "easeOut" }}
+                        className="overflow-hidden pt-1 text-[0.7rem] leading-snug text-crema/75"
+                      >
+                        {t("cookie.details")}{" "}
+                        <SmartLink
+                          href="/cookie/"
+                          className="font-medium text-sand underline decoration-sand/60 underline-offset-2 hover:text-crema"
+                        >
+                          {t("cookie.policy")}
+                        </SmartLink>
+                        .
+                      </motion.p>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
               </div>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => choose("rejected")}
-                className="rounded-full bg-crema/8 px-3.5 py-2 text-sm font-semibold text-crema/90 ring-1 ring-sand/25 transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-crema/12 hover:ring-sand/40 active:scale-[0.97]"
-              >
-                {t("cookie.reject")}
-              </button>
-              <button
-                type="button"
-                onClick={() => choose("accepted")}
-                className="rounded-full bg-gradient-to-r from-caramel to-ember px-4 py-2 text-sm font-semibold text-ink shadow-[0_10px_24px_-12px_rgba(226, 85, 255,0.55)] transition-[transform,filter] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.97]"
-              >
-                {t("cookie.accept")}
-              </button>
+              <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row sm:items-center">
+                <button
+                  type="button"
+                  onClick={() => choose("rejected")}
+                  className="rounded-full bg-crema/8 px-2.5 py-1.5 text-[0.7rem] font-semibold text-crema/90 ring-1 ring-sand/25 transition-[transform,background-color] duration-200 ease-out hover:bg-crema/12 active:scale-[0.97] sm:px-3"
+                >
+                  {t("cookie.reject")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => choose("accepted")}
+                  className="rounded-full bg-gradient-to-r from-caramel to-ember px-3 py-1.5 text-[0.7rem] font-semibold text-ink shadow-[0_8px_18px_-10px_rgba(226,85,255,0.55)] transition-[transform,filter] duration-200 ease-out active:scale-[0.97]"
+                >
+                  {t("cookie.accept")}
+                </button>
+              </div>
             </div>
           </div>
         </motion.div>

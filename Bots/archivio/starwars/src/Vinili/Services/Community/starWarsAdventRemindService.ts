@@ -35,7 +35,8 @@ const { adventSlotForRomeDate } = require("../../Utils/Eventi/starWarsEventCalen
 const { getAdventDay } = require("../../Utils/Eventi/starWarsAdventCatalog") as typeof import("../../Utils/Eventi/starWarsAdventCatalog");
 
 const DEFAULT_TZ = "Europe/Rome";
-const AVVENTO_URL = "https://www.viniliecaffe.it/evento/avvento/";
+/* Hub evento (l’avvento non ha più una pagina dedicata: /evento/avvento → /evento/). */
+const AVVENTO_URL = "https://www.vinili.xyz/evento/";
 const SW_FACTION_PATH = "profile.events.starwars.factionId";
 const SW_CLAIMED_PATH = "profile.events.starwars.advent.claimed";
 const SW_REMINDED_PATH = "profile.events.starwars.advent.lastRemindedDay";

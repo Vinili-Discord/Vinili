@@ -22,15 +22,16 @@ export function Why() {
           <ScrollFloat
             className="my-0 font-display text-4xl font-semibold leading-tight text-balance sm:text-5xl"
             textClassName="font-display text-4xl font-semibold sm:text-5xl"
-            stagger={0.025}
-            distance={90}
+            stagger={0.012}
+            distance={42}
+            offset={["start 95%", "start 68%"]}
           >
             {t("why.title")}
           </ScrollFloat>
           <TrueFocus
             sentence={t("why.titleEm")}
-            className="font-display text-4xl italic text-sand sm:text-5xl"
-            intervalMs={2600}
+            className="font-display text-4xl italic text-sand sm:text-5xl [&_*]:!duration-300"
+            intervalMs={1400}
           />
         </div>
       </Reveal>
@@ -43,7 +44,7 @@ export function Why() {
               <GlareHover className="h-full rounded-3xl" glareColor="rgba(243, 236, 255,0.28)">
                 <motion.article
                   whileHover="hover"
-                  className="group/spot group relative h-full overflow-hidden rounded-3xl bg-gradient-to-b from-caramel/[0.14] via-roast to-espresso p-7 ring-1 ring-sand/15 transition-[box-shadow,ring-color] duration-300 hover:ring-caramel/35 hover:shadow-[0_24px_50px_-28px_rgba(226, 85, 255,0.55)]"
+                  className="group/spot group relative h-full overflow-hidden rounded-3xl bg-gradient-to-b from-caramel/[0.14] via-roast to-espresso p-7 ring-1 ring-sand/15 transition-[box-shadow,ring-color] duration-300 hover:ring-caramel/35 hover:shadow-[0_24px_50px_-28px_rgba(226, 85, 255,0.55)] light:from-caramel/[0.2] light:via-roast light:to-mocha/55 light:ring-sand/28 light:hover:ring-caramel/45 light:hover:shadow-[0_24px_50px_-22px_rgba(176,23,217,0.4)]"
                 >
                   <Spotlight />
                   <motion.div

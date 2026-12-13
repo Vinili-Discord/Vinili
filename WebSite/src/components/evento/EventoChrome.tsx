@@ -24,18 +24,9 @@ export function EventoChromeProvider({
     else root.removeAttribute("data-vc-evento");
     return () => root.removeAttribute("data-vc-evento");
   }, [active, syncAttr]);
-  const body = (
-    <Ctx.Provider value={active}>
-      {active && syncAttr ? (
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{document.documentElement.setAttribute("data-vc-evento","1")}catch(e){}`,
-          }}
-        />
-      ) : null}
-      {children}
-    </Ctx.Provider>
-  );
+  /* Niente <script> in JSX: React 19 + Next forwardErrorLog → stack overflow su warning
+   * «Encountered a script tag while rendering». data-vc-evento lo mette useLayoutEffect. */
+  const body = <Ctx.Provider value={active}>{children}</Ctx.Provider>;
   return active ? <EventoSortProvider>{body}</EventoSortProvider> : body;
 }
 

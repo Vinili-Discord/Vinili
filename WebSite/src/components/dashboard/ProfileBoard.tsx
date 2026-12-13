@@ -52,12 +52,12 @@ function AccountCard() {
         </button>
       </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        <SmartLink href={page("/dashboard/premium/crediti/")} className="flex items-center gap-3 rounded-xl bg-espresso/45 p-3 ring-1 ring-sand/10 transition hover:ring-sand/25">
+        <SmartLink href={page("/dashboard/premium/?tab=crediti")} className="flex items-center gap-3 rounded-xl bg-espresso/45 p-3 ring-1 ring-sand/10 transition hover:ring-sand/25">
           <Coins className="size-4 text-ember" aria-hidden />
           <span className="min-w-0 flex-1 text-sm text-crema">Crediti</span>
           <span className="font-semibold tabular-nums text-crema">{credits == null ? "—" : credits.toLocaleString("it-IT")}</span>
         </SmartLink>
-        <SmartLink href={page("/dashboard/profilo/abbonamento/")} className="flex items-center gap-3 rounded-xl bg-espresso/45 p-3 ring-1 ring-sand/10 transition hover:ring-sand/25">
+        <SmartLink href={page("/dashboard/premium/?tab=abbonamento")} className="flex items-center gap-3 rounded-xl bg-espresso/45 p-3 ring-1 ring-sand/10 transition hover:ring-sand/25">
           <Diamond className="size-4 text-ember" aria-hidden />
           <span className="min-w-0 flex-1 text-sm text-crema">Server con Premium</span>
           <span className="text-xs text-crema/60">Apri</span>

@@ -283,7 +283,7 @@ export function MusicDock({
     <div
       ref={wrap}
       className={cn(
-        "fixed right-3 z-[60] sm:right-4",
+        "scheme-dark fixed right-3 z-[60] sm:right-4",
         BOTTOM,
         /* Desktop: pannello; mobile: colonna allineata a destra (FAB) */
         "flex w-[min(15rem,calc(100vw-1.5rem))] flex-col items-stretch md:block md:w-auto",

@@ -33,6 +33,7 @@ const blogArticleScheduleSchema = new Schema(
 );
 
 blogArticleScheduleSchema.index({ status: 1, publishAt: 1 });
+blogArticleScheduleSchema.index({ sourceThreadId: 1, status: 1 });
 
 const BlogArticleSchedule: any =
   models.BlogArticleSchedule || model("BlogArticleSchedule", blogArticleScheduleSchema, COLLECTION);

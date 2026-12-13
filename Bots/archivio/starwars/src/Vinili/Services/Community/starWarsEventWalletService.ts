@@ -558,6 +558,13 @@ async function claimAdventDay(client, { guildId, userId, day, staffPreview = fal
   if (!updated) {
     const current = await getStarWarsWallet(g, u, eventKey);
     if (current.advent.claimed[String(dayNum)]) {
+      /* già ritirato: togli comunque il promemoria se è rimasto appeso */
+      try {
+        const { removeInboxItemByDedupeKey } = require(__eventCoreVinili(
+          "site/notifications/siteInAppNotificationsService",
+        )) as typeof import("../../../../../../src/Vinili/site/notifications/siteInAppNotificationsService");
+        void removeInboxItemByDedupeKey(u, `advent_reminder_${dayNum}`).catch(() => false);
+      } catch (_) {}
       return {
         ok: false,
         status: 409,
@@ -569,6 +576,13 @@ async function claimAdventDay(client, { guildId, userId, day, staffPreview = fal
     }
     return { ok: false, status: 500, error: "persist_failed", message: "Salvataggio non riuscito." };
   }
+
+  try {
+    const { removeInboxItemByDedupeKey } = require(__eventCoreVinili(
+      "site/notifications/siteInAppNotificationsService",
+    )) as typeof import("../../../../../../src/Vinili/site/notifications/siteInAppNotificationsService");
+    void removeInboxItemByDedupeKey(u, `advent_reminder_${dayNum}`).catch(() => false);
+  } catch (_) {}
 
   return {
     ok: true,

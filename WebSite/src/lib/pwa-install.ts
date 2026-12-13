@@ -15,8 +15,12 @@ export type BIPEvent = Event & {
 
 /* v2: dal cambio di dominio (viniliecaffe.it → vinili.xyz) l'app installata prima non conta più: va reinstallata */
 const LS_INSTALLED = "vc_pwa_installed_v2";
-/** indirizzo d'avvio dell'app installata dal vecchio dominio: chi la apre arriva qui col rinvio, ma non ha l'app nuova */
+/** start_url della PWA sul vecchio dominio (viniliecaffe.it). Da solo non basta: la PWA nuova usava lo stesso id in transizione. */
 export const OLD_PWA_APP_ID = "vinili-caffe-react1";
+/** start_url / id della PWA su vinili.xyz */
+export const NEW_PWA_APP_ID = "vinili";
+/** messo dal worker del vecchio dominio sul 301 (e salvato in session dallo stripApp del boot) */
+const SS_LEGACY = "vc-pwa-legacy";
 /** il segno «installata» salvato sull'account vale solo se messo dopo il cambio di dominio */
 const ACCOUNT_FLAG_SINCE = Date.UTC(2026, 11, 11, 23, 0);
 /** Stesso flag del resume-boot: messo a 1 alla prima apertura dall’icona Home. */
@@ -29,13 +33,50 @@ let captureStarted = false;
 let bipHeld: BIPEvent | null = null;
 const bipListeners = new Set<BipListener>();
 
-/** Aperta dalla vecchia app (viniliecaffe.it) e arrivata qui col rinvio? (pwa-resume-boot toglie ?app= e lo salva) */
+function isLegacyDomainHost(host: string): boolean {
+  const h = String(host || "").toLowerCase();
+  return (
+    h === "viniliecaffe.it" ||
+    h === "www.viniliecaffe.it" ||
+    h.endsWith(".viniliecaffe.it") ||
+    h === "vinili.it" ||
+    h === "www.vinili.it"
+  );
+}
+
+/**
+ * Vera app del vecchio dominio (rinvio / host legacy), non la PWA reinstallata su vinili.xyz
+ * che in transizione aveva ancora ?app=vinili-caffe-react1.
+ */
 export function fromOldPwa(): boolean {
   try {
-    return (
-      new URLSearchParams(location.search).get("app") === OLD_PWA_APP_ID ||
-      sessionStorage.getItem("vc-pwa-cold-app-id") === OLD_PWA_APP_ID
-    );
+    if (isLegacyDomainHost(location.hostname)) return true;
+    try {
+      if (sessionStorage.getItem(SS_LEGACY) === "1") return true;
+      if (new URLSearchParams(location.search).get("vc_legacy_pwa") === "1") return true;
+    } catch {
+      /* ignore */
+    }
+    try {
+      if (document.referrer) {
+        const ref = new URL(document.referrer);
+        if (isLegacyDomainHost(ref.hostname)) return true;
+      }
+    } catch {
+      /* ignore */
+    }
+    /* solo id legacy senza rinvio/host → PWA nuova (o start_url di transizione su vinili.xyz) */
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function displayStandalone(): boolean {
+  try {
+    if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return true;
+    const modes = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"] as const;
+    return modes.some((m) => window.matchMedia(`(display-mode: ${m})`).matches);
   } catch {
     return false;
   }
@@ -45,9 +86,7 @@ export function isStandalone(): boolean {
   try {
     /* la finestra della vecchia app mostra il sito nuovo, ma l'app di questo dominio non c'è */
     if (fromOldPwa()) return false;
-    if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return true;
-    const modes = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"] as const;
-    return modes.some((m) => window.matchMedia(`(display-mode: ${m})`).matches);
+    return displayStandalone();
   } catch {
     return false;
   }

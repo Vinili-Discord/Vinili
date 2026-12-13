@@ -13,8 +13,9 @@ const PROXY_EXACT = new Set([
 ]);
 
 function shouldProxy(pathname) {
-  if (PROXY_EXACT.has(pathname)) return true;
-  return PROXY_PREFIXES.some((p) => pathname === p.slice(0, -1) || pathname.startsWith(p));
+  const bare = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  if (PROXY_EXACT.has(pathname) || PROXY_EXACT.has(bare)) return true;
+  return PROXY_PREFIXES.some((p) => bare === p.slice(0, -1) || pathname.startsWith(p) || bare.startsWith(p));
 }
 
 function targetUrl(request) {
@@ -63,43 +64,58 @@ export async function onRequest(context) {
       return next();
     }
   }
+  /* Proxy API: di solito lo fa `_redirects` 200 (path NON in _routes.json).
+     Se la Function viene invocata lo stesso, non fare mai `next()` → altrimenti 404.html. */
   if (!shouldProxy(url.pathname)) return next();
 
-  const target = targetUrl(request);
-  const headers = new Headers(request.headers);
-  headers.delete("host");
-  headers.set("x-forwarded-host", url.host);
-  headers.set("x-forwarded-proto", "https");
-  /* IP vero del visitatore (per il ban IP del sito): quello che arriva dal browser si sovrascrive sempre */
-  headers.set("x-vinili-ip", request.headers.get("cf-connecting-ip") || "");
-  /* Origin del browser (www): così CORS/cookie lato API restano coerenti */
-  if (!headers.has("origin") && url.origin) headers.set("origin", url.origin);
-
-  const init = {
-    method: request.method,
-    headers,
-    redirect: "manual",
-  };
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    init.body = request.body;
-    init.duplex = "half";
+  /* Film MP4: non proxyare da Pages (Range/buffer su file enormi). Il player punta già a api.*;
+     se arriva ancora same-origin, rimanda al VPS. */
+  if (/^\/webhooks\/site-seratafilm-film\/?$/i.test(url.pathname)) {
+    return Response.redirect(new URL(`${url.pathname}${url.search}`, API), 302);
   }
 
-  const res = await fetch(target, init);
-  const out = new Headers(res.headers);
-  out.delete("cf-mitigated");
-  /* Set-Cookie non sopravvive a `new Headers(res.headers)`: va ricopiato a mano */
-  out.delete("set-cookie");
-  const setCookies =
-    typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+  try {
+    const target = targetUrl(request);
+    const headers = new Headers(request.headers);
+    headers.delete("host");
+    headers.set("x-forwarded-host", url.host);
+    headers.set("x-forwarded-proto", "https");
+    /* IP vero del visitatore (per il ban IP del sito): quello che arriva dal browser si sovrascrive sempre */
+    headers.set("x-vinili-ip", request.headers.get("cf-connecting-ip") || "");
+    /* Origin del browser (www): così CORS/cookie lato API restano coerenti */
+    if (!headers.has("origin") && url.origin) headers.set("origin", url.origin);
 
-  const response = new Response(res.body, {
-    status: res.status,
-    statusText: res.statusText,
-    headers: out,
-  });
-  for (const line of setCookies) {
-    if (line) response.headers.append("Set-Cookie", line);
+    const init = {
+      method: request.method,
+      headers,
+      redirect: "manual",
+    };
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      init.body = request.body;
+      init.duplex = "half";
+    }
+
+    const res = await fetch(target, init);
+    const out = new Headers(res.headers);
+    out.delete("cf-mitigated");
+    /* Set-Cookie non sopravvive a `new Headers(res.headers)`: va ricopiato a mano */
+    out.delete("set-cookie");
+    const setCookies =
+      typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+
+    const response = new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: out,
+    });
+    for (const line of setCookies) {
+      if (line) response.headers.append("Set-Cookie", line);
+    }
+    return response;
+  } catch {
+    return new Response(JSON.stringify({ ok: false, error: "proxy_failed" }), {
+      status: 502,
+      headers: { "content-type": "application/json; charset=utf-8" },
+    });
   }
-  return response;
 }

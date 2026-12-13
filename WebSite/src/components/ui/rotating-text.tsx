@@ -1,38 +1,38 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRichFx } from "@/components/effects/DeviceFxProvider";
 import { cn } from "@/lib/cn";
 
 /**
- * Rotating Text (da React Bits): una parola che cambia ogni pochi secondi, lettere che entrano dal basso
- * una dopo l'altra. Il riquadro si allarga/stringe con la parola. Con DeviceFx off/lite resta la prima.
+ * Rotating Text (da React Bits): parola che cambia, lettere dal basso.
+ * Larghezza = parola corrente (niente buco della parola più lunga); `mode="wait"` evita il fantasma.
  */
 export function RotatingText({ words, interval = 2400, className }: { words: string[]; interval?: number; className?: string }) {
   const rich = useRichFx();
   const [i, setI] = useState(0);
+  const list = useMemo(() => words.map((w) => String(w || "").trim()).filter(Boolean), [words]);
 
   useEffect(() => {
-    if (!rich || words.length < 2) return;
-    const id = window.setInterval(() => setI((n) => (n + 1) % words.length), interval);
+    if (!rich || list.length < 2) return;
+    const id = window.setInterval(() => setI((n) => (n + 1) % list.length), interval);
     return () => window.clearInterval(id);
-  }, [rich, words.length, interval]);
+  }, [rich, list.length, interval]);
 
-  const word = words[i] || "";
+  const word = list[i] || "";
   return (
     <motion.span
       layout
-      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+      transition={{ type: "spring", stiffness: 320, damping: 32 }}
       className={cn("relative inline-flex overflow-hidden align-bottom", className)}
     >
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span key={word} className="inline-flex whitespace-pre">
-          {/* la parola intera per i lettori di schermo (un aria-label su uno span semplice non vale) */}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span key={word} className="inline-flex whitespace-pre" layout="position">
           <span className="sr-only">{word}</span>
           {Array.from(word).map((ch, k) => (
             <motion.span
-              key={k}
+              key={`${word}-${k}`}
               aria-hidden
               initial={{ y: "110%", opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -40,7 +40,7 @@ export function RotatingText({ words, interval = 2400, className }: { words: str
               transition={{ type: "spring", stiffness: 380, damping: 28, delay: k * 0.025 }}
               className="inline-block"
             >
-              {ch}
+              {ch === " " ? "\u00a0" : ch}
             </motion.span>
           ))}
         </motion.span>

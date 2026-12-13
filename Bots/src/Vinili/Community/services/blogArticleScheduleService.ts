@@ -334,9 +334,15 @@ async function handleBlogScheduleMessage(message?, client?) {
   const roleIds = [...new Set(pairs.map((p) => p.roleId).filter(Boolean))];
   const senzaRuolo = pairs.filter((p) => !p.roleId).map((p) => p.tag.name);
 
-  if (current?.status === "pending") {
-    await BlogArticleSchedule.updateOne({ _id: current._id, status: "pending" }, { $set: { status: "cancelled" } });
+  if (current?.status === "publishing") {
+    await reply("Lo sto pubblicando proprio adesso: aspetta che finisca, poi riprogramma.");
+    return true;
   }
+  /* una sola programmazione attiva per articolo (evita doppio post se due HS programmano insieme) */
+  await BlogArticleSchedule.updateMany(
+    { sourceThreadId: thread.id, status: { $in: ["pending", "publishing"] } },
+    { $set: { status: "cancelled" } },
+  );
   await BlogArticleSchedule.create({
     guildId: message.guild.id,
     sourceThreadId: thread.id,
@@ -354,7 +360,7 @@ async function handleBlogScheduleMessage(message?, client?) {
     roleIds.length ? `${E.VC_DoubleReply || "↳"} Ping: ${roleIds.map((r) => `<@&${r}>`).join(" ")}` : `${E.VC_DoubleReply || "↳"} Nessun ruolo da pingare.`,
   ];
   if (senzaRuolo.length) lines.push(`-# Nessun ruolo hobby per: ${senzaRuolo.join(", ")} (niente ping per questi).`);
-  if (current?.status === "pending") lines.push("-# Ha sostituito la programmazione di prima.");
+  if (current) lines.push("-# Ha sostituito la programmazione di prima.");
   lines.push("-# Per toglierla: `@Vinili programma annulla`");
   await reply(lines.join("\n"));
   return true;
@@ -431,6 +437,13 @@ async function downloadFiles(attachments?) {
 async function publishOne(client?, row?) {
   const rest = restOf(client);
   const sourceId = String(row.sourceThreadId);
+
+  /* già creato su Discord (crash a metà): non ripubblicare */
+  const existingId = String(row.resultThreadId || "").trim();
+  if (existingId) return existingId;
+  const freshPre = await BlogArticleSchedule.findById(row._id).select("resultThreadId status").lean();
+  if (String(freshPre?.resultThreadId || "").trim()) return String(freshPre.resultThreadId);
+
   /* testo di adesso (se l'autore l'ha corretto dopo l'approvazione, esce la versione corretta) */
   const starter: any = await rest.get(Routes.channelMessage(sourceId, sourceId));
   const source: any = await rest.get(Routes.channel(sourceId)).catch(() => null);
@@ -468,21 +481,50 @@ async function publishOne(client?, row?) {
   const mentions = { users: authorId ? [authorId] : [], roles: roleIds, parse: [] };
   const title = String(row.title || source?.name || "Articolo").slice(0, 100);
 
-  const created: any = await rest.post(Routes.threads(blogForumId()), {
-    body: {
-      name: title,
-      applied_tags: (row.tagIds || []).slice(0, MAX_TAGS),
-      message: {
-        content: chunks[0] || "​",
-        allowed_mentions: chunks.length === 1 ? mentions : { parse: [] },
-      },
+  /*
+   * Lock anti-doppio: solo chi trova ancora resultThreadId vuoto crea il thread Discord.
+   * (bots-vinyls + bot-workers / retry dopo crash altrimenti facevano 2 post)
+   */
+  const locked = await BlogArticleSchedule.findOneAndUpdate(
+    {
+      _id: row._id,
+      status: "publishing",
+      $or: [{ resultThreadId: "" }, { resultThreadId: null }, { resultThreadId: { $exists: false } }],
     },
-    files: files.length ? files : undefined,
-  });
-  const newId = String(created?.id || "");
-  if (!newId) throw new Error("thread blog non creato");
-  /* subito segnato: se dopo qualcosa va storto non si ripubblica due volte */
-  await BlogArticleSchedule.updateOne({ _id: row._id }, { $set: { resultThreadId: newId } });
+    { $set: { resultThreadId: "__creating__" } },
+    { new: true },
+  ).lean();
+  if (!locked) {
+    const again = await BlogArticleSchedule.findById(row._id).select("resultThreadId").lean();
+    const id = String(again?.resultThreadId || "").trim();
+    if (id && id !== "__creating__") return id;
+    throw new Error("pubblicazione già in corso su un altro processo");
+  }
+
+  let newId = "";
+  try {
+    const created: any = await rest.post(Routes.threads(blogForumId()), {
+      body: {
+        name: title,
+        applied_tags: (row.tagIds || []).slice(0, MAX_TAGS),
+        message: {
+          content: chunks[0] || "​",
+          allowed_mentions: chunks.length === 1 ? mentions : { parse: [] },
+        },
+      },
+      files: files.length ? files : undefined,
+    });
+    newId = String(created?.id || "");
+    if (!newId) throw new Error("thread blog non creato");
+    await BlogArticleSchedule.updateOne({ _id: row._id }, { $set: { resultThreadId: newId } });
+  } catch (err) {
+    /* sblocca il placeholder così un retry può riprovare (solo se non abbiamo già un id vero) */
+    await BlogArticleSchedule.updateOne(
+      { _id: row._id, resultThreadId: "__creating__" },
+      { $set: { resultThreadId: "" } },
+    ).catch(() => null);
+    throw err;
+  }
 
   for (let i = 1; i < chunks.length; i += 1) {
     await rest.post(Routes.channelMessages(newId), {
@@ -525,11 +567,33 @@ async function notifyFailure(client?, row?, error?) {
 /** chiamata dallo scheduler ogni 30 secondi */
 async function runDueBlogArticles(client?) {
   if (!restOf(client) || !blogForumId()) return;
-  /* pubblicazione rimasta a metà (processo riavviato): si riprova */
+  /* pubblicazione rimasta a metà (processo riavviato): si riprova — non toccare chi ha già un thread Discord */
   await BlogArticleSchedule.updateMany(
-    { status: "publishing", claimedAt: { $lt: new Date(Date.now() - STALE_CLAIM_MS) } },
-    { $set: { status: "pending" } },
+    {
+      status: "publishing",
+      claimedAt: { $lt: new Date(Date.now() - STALE_CLAIM_MS) },
+      $or: [{ resultThreadId: "" }, { resultThreadId: null }, { resultThreadId: { $exists: false } }, { resultThreadId: "__creating__" }],
+    },
+    { $set: { status: "pending", resultThreadId: "" } },
   ).catch(() => null);
+  /* crash dopo create Discord: completa come sent senza ripubblicare */
+  const orphans = await BlogArticleSchedule.find({
+    status: "publishing",
+    claimedAt: { $lt: new Date(Date.now() - STALE_CLAIM_MS) },
+    resultThreadId: { $nin: ["", null, "__creating__"] },
+  })
+    .limit(10)
+    .lean()
+    .catch(() => []);
+  for (const row of orphans || []) {
+    const newId = String(row.resultThreadId || "").trim();
+    if (!newId) continue;
+    await BlogArticleSchedule.updateOne(
+      { _id: row._id },
+      { $set: { status: "sent", sentAt: new Date(), lastError: "" } },
+    ).catch(() => null);
+    await closeSource(client, row, newId).catch(() => null);
+  }
 
   for (let i = 0; i < 10; i += 1) {
     const row = await BlogArticleSchedule.findOneAndUpdate(
@@ -539,7 +603,9 @@ async function runDueBlogArticles(client?) {
     ).lean();
     if (!row) return;
     try {
-      const newId = row.resultThreadId || (await publishOne(client, row));
+      const already = String(row.resultThreadId || "").trim();
+      const newId =
+        already && already !== "__creating__" ? already : await publishOne(client, row);
       await BlogArticleSchedule.updateOne(
         { _id: row._id },
         { $set: { status: "sent", sentAt: new Date(), resultThreadId: newId, lastError: "" } },
@@ -547,10 +613,22 @@ async function runDueBlogArticles(client?) {
       await closeSource(client, row, newId);
     } catch (err) {
       const msg = String(err?.message || err);
+      /* un altro worker ha il lock: lascia stare, non rimettere pending subito */
+      if (/già in corso/i.test(msg)) continue;
       const failed = Number(row.attempts || 1) >= MAX_ATTEMPTS;
+      const stillCreating = await BlogArticleSchedule.findById(row._id).select("resultThreadId").lean();
+      const rid = String(stillCreating?.resultThreadId || "").trim();
+      if (rid && rid !== "__creating__") {
+        await BlogArticleSchedule.updateOne(
+          { _id: row._id },
+          { $set: { status: "sent", sentAt: new Date(), resultThreadId: rid, lastError: "" } },
+        );
+        await closeSource(client, row, rid).catch(() => null);
+        continue;
+      }
       await BlogArticleSchedule.updateOne(
         { _id: row._id },
-        { $set: { status: failed ? "failed" : "pending", lastError: msg.slice(0, 500) } },
+        { $set: { status: failed ? "failed" : "pending", lastError: msg.slice(0, 500), resultThreadId: rid === "__creating__" ? "" : rid } },
       );
       global.logger?.warn?.(`[BLOG SCHEDULE] pubblicazione fallita ${row.sourceThreadId} (tentativo ${row.attempts}):`, msg);
       if (failed) await notifyFailure(client, row, msg);

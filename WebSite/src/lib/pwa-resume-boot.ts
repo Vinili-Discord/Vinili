@@ -18,9 +18,11 @@ try{var oq=String(location.search||"");if(isOauthQuery(oq)){window.__vcOauthCall
 function mq(m){try{return!!(window.matchMedia&&window.matchMedia("(display-mode: "+m+")").matches)}catch(e){return false}}
 function isPwa(){if(mq("standalone")||mq("fullscreen")||mq("minimal-ui")||mq("window-controls-overlay"))return true;try{return!!navigator.standalone}catch(e){return false}}
 function wasShell(){if(isPwa())return true;try{return localStorage.getItem(SHELL_KEY)==="1"}catch(e){return false}}
-function markShell(){if(!isPwa())return;try{if(sessionStorage.getItem("vc-pwa-cold-app-id")==="vinili-caffe-react1")return;localStorage.setItem(SHELL_KEY,"1");localStorage.setItem("vc_pwa_installed_v2","1")}catch(e){}}
+function legacyHost(h){h=String(h||"").toLowerCase();return h==="viniliecaffe.it"||h==="www.viniliecaffe.it"||h.indexOf(".viniliecaffe.it")!==-1||h==="vinili.it"||h==="www.vinili.it"}
+function fromOldPwa(){try{if(legacyHost(location.hostname))return true;if(sessionStorage.getItem("vc-pwa-legacy")==="1")return true;if(new URLSearchParams(location.search).get("vc_legacy_pwa")==="1")return true;if(document.referrer){var r=new URL(document.referrer);if(legacyHost(r.hostname))return true}}catch(e){}return false}
+function markShell(){if(!isPwa())return;try{if(fromOldPwa())return;localStorage.setItem(SHELL_KEY,"1");localStorage.setItem("vc_pwa_installed_v2","1")}catch(e){}}
 
-function stripApp(){try{var s=String(location.search||"");if(!/[?&]app=/.test(s))return;var p=new URLSearchParams(s.charAt(0)==="?"?s.slice(1):s);var app=String(p.get("app")||"").trim();if(!app)return;try{window.__vcPwaColdApp=true;window.__vcPwaColdAppAt=Date.now();sessionStorage.setItem("vc-pwa-cold-app",String(Date.now()));sessionStorage.setItem("vc-pwa-cold-app-id",app)}catch(eF){window.__vcPwaColdApp=true}p.delete("app");var qs=p.toString();var next=(location.pathname||"/")+(qs?"?"+qs:"")+(location.hash||"");if(typeof history.replaceState==="function")history.replaceState(history.state,"",next)}catch(eS){}}
+function stripApp(){try{var s=String(location.search||"");if(!/[?&](?:app|vc_legacy_pwa)=/.test(s))return;var p=new URLSearchParams(s.charAt(0)==="?"?s.slice(1):s);var app=String(p.get("app")||"").trim();var legacy=String(p.get("vc_legacy_pwa")||"").trim()==="1";if(!app&&!legacy)return;try{if(app){window.__vcPwaColdApp=true;window.__vcPwaColdAppAt=Date.now();sessionStorage.setItem("vc-pwa-cold-app",String(Date.now()));sessionStorage.setItem("vc-pwa-cold-app-id",app)}if(legacy){sessionStorage.setItem("vc-pwa-legacy","1");window.__vcPwaLegacy=1}}catch(eF){if(app)window.__vcPwaColdApp=true}p.delete("app");p.delete("vc_legacy_pwa");var qs=p.toString();var next=(location.pathname||"/")+(qs?"?"+qs:"")+(location.hash||"");if(typeof history.replaceState==="function")history.replaceState(history.state,"",next)}catch(eS){}}
 
 function stripBadSearch(search){var s=String(search||"");if(!s||s==="?")return"";try{var u=new URLSearchParams(s.charAt(0)==="?"?s.slice(1):s);["code","state","error","error_description","access_token","token_type","expires_in","app"].forEach(function(k){u.delete(k)});var out=u.toString();return out?"?"+out:""}catch(e){return""}}
 
@@ -61,8 +63,10 @@ try{document.documentElement.style.background="#0b0617"}catch(eBg){}
 var HOLD_ID="vc-pwa-resume-hold";
 try{var hs=document.createElement("style");hs.id=HOLD_ID;hs.textContent="html{background:#0b0617!important}body{visibility:hidden!important}";(document.head||document.documentElement).appendChild(hs)}catch(eH){}
 function unhold(){try{var h=document.getElementById(HOLD_ID);if(h)h.remove()}catch(eU){}}
-/* cintura: mai più di 3 s coperta */
-setTimeout(unhold,3000);
+/* cintura: mai più di 2 s coperta (prima 3s → nero lungo al ritorno da background) */
+setTimeout(unhold,2000);
+/* se la scheda torna visibile mentre è ancora hold: scopri subito */
+try{document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")unhold()})}catch(eV){}
 function tryResume(attempt){
   try{
     if(window.__vcPwaResumeSkip||window.__vcNotifNavDone){unhold();return}

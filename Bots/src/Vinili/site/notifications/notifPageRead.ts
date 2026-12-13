@@ -5,6 +5,7 @@ const { TICKET_ID_RE, normalizeTicketId, entityIdFromHashToken, ticketIdFromOpen
 const { inboxQuery, migrateLegacyInAppNotificationsForUser } = require("./notifStore") as typeof import("./notifStore");
 const { invalidateUnreadCountCache, fireNotifDismissPush, broadcastInboxChanged } = require("./notifPush") as typeof import("./notifPush");
 const { isValidNotificationId } = require("./notifRead") as typeof import("./notifRead");
+const { removeInboxItemByDedupeKey } = require("./notifRemove") as typeof import("./notifRemove");
 
 function normalizeNotifPathnameServer(url?) {
   try {
@@ -70,6 +71,22 @@ function pageContextFromUrlServer(pageUrl?) {
       href: "",
     };
   }
+}
+
+/** Giochi del giorno: openUrl spesso è /quiz/, ma si gioca anche su /wordle/, /quiz/canzone/, … */
+function isDailyGamesVisitPath(path?) {
+  const p = String(path || "");
+  return (
+    /^\/quiz(\/|$)/i.test(p) ||
+    /^\/wordle(\/|$)/i.test(p) ||
+    /^\/quiz\/(canzone|copertina|angle|numeri)(\/|$)/i.test(p)
+  );
+}
+
+/** Avvento: openUrl storico /evento/avvento/ ma la UI vive sull’hub /evento/. */
+function isAdventVisitPath(path?) {
+  const p = String(path || "");
+  return /^\/evento(\/|$)/i.test(p) || /^\/evento\/avvento(\/|$)/i.test(p);
 }
 
 function openUrlMatchesPageContextServer(openUrl?, ticketId?, ctx?) {
@@ -201,6 +218,10 @@ function openUrlMatchesPageContextServer(openUrl?, ticketId?, ctx?) {
   }
   /* Prefisso path solo per notif “di pagina” senza entity id (mai per ticket/feedback puntati). */
   if (!destTid && ctx.path.indexOf(`${destPath}/`) === 0) return true;
+  /* /evento/avvento → hub /evento (redirect): stessa famiglia */
+  if (/^\/evento\/avvento$/i.test(destPath) && /^\/evento$/i.test(ctx.path)) return true;
+  /* /quiz → qualsiasi gioco del giorno (wordle incluso) */
+  if (/^\/quiz$/i.test(destPath) && isDailyGamesVisitPath(ctx.path)) return true;
   return false;
 }
 
@@ -235,6 +256,7 @@ async function markSiteInAppNotificationsReadForPage(userId?, pageUrl?, extra: R
 
   const markedIds = [];
   const openUrls = [...extraOpenUrls];
+  const consumeKeys = [];
   let n = 0;
   const now = new Date();
   if (doc && Array.isArray(doc.inAppNotifItems) && doc.inAppNotifItems.length) {
@@ -246,14 +268,25 @@ async function markSiteInAppNotificationsReadForPage(userId?, pageUrl?, extra: R
       const ou = String(it.openUrl || "").trim();
       const forceById = nid && extraIds.includes(nid);
       const forceByTicket = tid && extraTickets.includes(tid);
-      const byPage = openUrlMatchesPageContextServer(ou, tid, ctx);
-      if (!forceById && !forceByTicket && !byPage) continue;
+      const kindPage = normalizeKind(it.notifKind || it.kind);
+      const dkPage = String(it.dedupeKey || "").toLowerCase();
+      const dkRaw = String(it.dedupeKey || "").trim();
       /* voteRemKeep1: reminder voto non si consumano per visita /vote (solo voto reale / tap) */
-      {
-        const kindPage = normalizeKind(it.notifKind || it.kind);
-        const dkPage = String(it.dedupeKey || "").toLowerCase();
-        if (kindPage === "vote_reminder" || /vote_reminder_/.test(dkPage)) continue;
+      if (!forceById && !forceByTicket && (kindPage === "vote_reminder" || /vote_reminder_/.test(dkPage))) continue;
+
+      const byPage = openUrlMatchesPageContextServer(ou, tid, ctx);
+      const byDailyReminder = kindPage === "wordle_reminder" && isDailyGamesVisitPath(ctx.path);
+      const byAdventReminder = kindPage === "advent_reminder" && isAdventVisitPath(ctx.path);
+      if (!forceById && !forceByTicket && !byPage && !byDailyReminder && !byAdventReminder) continue;
+
+      /* Promemoria quiz/avvento: visita = cancellazione (non solo “letta”). */
+      if (kindPage === "wordle_reminder" || kindPage === "advent_reminder") {
+        if (dkRaw) consumeKeys.push(dkRaw);
+        if (nid) markedIds.push(nid);
+        if (ou && !openUrls.includes(ou)) openUrls.push(ou);
+        continue;
       }
+
       if (!it.readAt) {
         it.readAt = now;
         n += 1;
@@ -268,6 +301,13 @@ async function markSiteInAppNotificationsReadForPage(userId?, pageUrl?, extra: R
         broadcastInboxChanged(uid);
       } catch (_) {}
     }
+  }
+
+  for (const key of [...new Set(consumeKeys)]) {
+    try {
+      const removed = await removeInboxItemByDedupeKey(uid, key);
+      if (removed) n += 1;
+    } catch (_) {}
   }
 
   /* Solo se abbiamo match o hint espliciti — evita push dismiss a ogni pagina random */

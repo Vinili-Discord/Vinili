@@ -6,16 +6,22 @@ import { Download, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { SmartLink } from "@/components/SmartLink";
 import { page } from "@/lib/site";
-import { ensurePwaInstallCapture, promptHeldBip, rememberedPwaInstalled, subscribeBip, type BIPEvent } from "@/lib/pwa-install";
+import {
+  ensurePwaInstallCapture,
+  fromOldPwa,
+  promptHeldBip,
+  rememberedPwaInstalled,
+  subscribeBip,
+  type BIPEvent,
+} from "@/lib/pwa-install";
 
-/** indirizzo d'avvio dell'app installata dal vecchio dominio (viniliecaffe.it → rinvio qui con gli stessi parametri) */
-const OLD_START = "vinili-caffe-react1";
 const SS_KEY = "vc_old_pwa";
 const LS_KEY = "vc_old_pwa_notice_v1";
 
 /**
  * Un'app installata dal telefono resta legata all'indirizzo da cui è stata installata: non si può spostare
- * sul nuovo dominio. Chi la apre arriva qui col rinvio: lo avvisiamo (una volta) di installare quella nuova.
+ * sul nuovo dominio. Chi arriva col rinvio dal vecchio dominio: avviso (una volta) di installare quella nuova.
+ * Non usa più solo ?app=vinili-caffe-react1: quella stringa c'era anche sulla PWA nuova in transizione.
  */
 export function OldPwaNotice() {
   const { token, ready } = useAuth();
@@ -25,12 +31,10 @@ export function OldPwaNotice() {
   useEffect(() => {
     if (!ready) return;
     try {
-      /* il parametro ?app= lo toglie subito pwa-resume-boot.ts, che lo salva in sessionStorage */
-      const fromOld =
-        new URLSearchParams(location.search).get("app") === OLD_START ||
-        sessionStorage.getItem("vc-pwa-cold-app-id") === OLD_START;
-      if (fromOld) sessionStorage.setItem(SS_KEY, "1");
+      if (fromOldPwa()) sessionStorage.setItem(SS_KEY, "1");
+      else sessionStorage.removeItem(SS_KEY);
       if (sessionStorage.getItem(SS_KEY) !== "1") return;
+      /* PWA già riconosciuta sul dominio nuovo: niente avviso «reinstalla» */
       if (localStorage.getItem(LS_KEY) || rememberedPwaInstalled()) return;
     } catch {
       return;

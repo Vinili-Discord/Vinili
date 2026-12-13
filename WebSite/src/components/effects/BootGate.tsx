@@ -54,7 +54,7 @@ export function BootGate() {
         try {
           const light =
             root.getAttribute("data-vc-theme") === "light" || root.getAttribute("data-theme") === "light";
-          if (light) c.style.background = "#efe9fb";
+          if (light) c.style.background = "#e8e0f7";
         } catch {
           /* ignore */
         }

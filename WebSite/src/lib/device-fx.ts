@@ -874,14 +874,15 @@ export function halloweenBudgetFromCaps(caps: FxCaps): {
 export function christmasBudgetFromCaps(caps: FxCaps): ReturnType<typeof halloweenBudgetFromCaps> {
   const base = halloweenBudgetFromCaps(caps);
   if (isDesktopApp()) {
+    /* App: niente canvas (CPU), ma «Buon Natale» a schermo sì + neve CSS. */
     return {
       particles: 0,
       flyer: false,
-      boo: false,
+      boo: caps.motion,
       dprCap: 1,
       canvas: false,
       cssOnly: true,
-      fog: false,
+      fog: true,
     };
   }
   if (!base.canvas || base.particles <= 0) {
@@ -903,8 +904,8 @@ export function christmasBudgetFromCaps(caps: FxCaps): ReturnType<typeof hallowe
     ...base,
     particles: boosted,
     fog: true,
-    /* fuochi Capodanno: solo desktop browser con budget decente */
-    boo: !touch && boosted >= 20,
+    /* «Buon Natale» a schermo (cheer) + fuochi Capodanno se budget ok */
+    boo: caps.motion,
     dprCap: touch ? Math.min(base.dprCap, 1.25) : Math.max(base.dprCap, 1.5),
   };
 }

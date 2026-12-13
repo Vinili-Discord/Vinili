@@ -46,7 +46,7 @@ function buildSuccessEmbed(guild?, result?) {
       [
         `${E.success} Backup creato con successo con ID \`${result.backupId}\`.`,
         "",
-        `${E.VC_InactiveStatus} Da qui: nel pannello **+backup** usa il menu **Info** o **Carica**.`,
+        `${E.VC_InactiveStatus} Da qui: dashboard → **Backup** (info o ripristino).`,
       ].join("\n"),
     )
     .addFields([

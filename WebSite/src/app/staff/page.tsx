@@ -8,12 +8,12 @@ const StaffShell = dynamic(
   () => import("@/components/staff/StaffShell").then((m) => m.StaffShell),
   { loading: () => null },
 );
-const StaffProfileRedirect = dynamic(
-  () => import("@/components/staffcard/StaffProfileRedirect").then((m) => m.StaffProfileRedirect),
+const StaffToolsHub = dynamic(
+  () => import("@/components/staff/StaffToolsHub").then((m) => m.StaffToolsHub),
   { loading: () => null },
 );
 
-const DESC = "Area staff Vinili: scheda, shop PM e strumenti.";
+const DESC = "Area staff Vinili: scheda, shop PM, punti tolti e notifiche.";
 
 export const metadata: Metadata = {
   ...pageSocialMeta({ path: "/staff/", title: "Profilo staff", description: DESC }),
@@ -24,8 +24,8 @@ export default function Page() {
   return (
     <SiteShell>
       <DiscordComponentEmbed path="/staff/" title="Profilo staff" description={DESC} pageLabel="Apri area staff" />
-      <StaffShell title="Profilo" accent="staff" text="Scheda staff, shop PM e strumenti sul profilo utente.">
-        <StaffProfileRedirect embedded />
+      <StaffShell title="Profilo" accent="staff" text="Scheda, shop PM, punti tolti e notifiche in un unico posto.">
+        <StaffToolsHub />
       </StaffShell>
     </SiteShell>
   );

@@ -221,6 +221,7 @@ export const REACT_PAGES = new Set([
   "/dashboard/transcript/",
   "/dashboard/premium/",
   "/dashboard/premium/crediti/",
+  "/dashboard/premium/vantaggi/",
   "/dashboard/profilo/",
   "/dashboard/profilo/abbonamento/",
   "/staff/",

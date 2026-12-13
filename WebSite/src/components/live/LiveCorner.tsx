@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
-import { ExternalLink, Play, Radio, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ExternalLink, Maximize2, Minimize2, PictureInPicture2, Play, Radio, X } from "lucide-react";
 import { useI18n, type Locale } from "@/lib/i18n";
 import {
   LIVE_HIDE_AFTER_MISSES,
@@ -105,6 +106,38 @@ function useShownStream(path: string, liveOnly: boolean) {
   return stream;
 }
 
+type DocPip = {
+  requestWindow: (opts?: { width?: number; height?: number }) => Promise<Window>;
+  window: Window | null;
+};
+
+function docPipApi(): DocPip | null {
+  if (typeof window === "undefined") return null;
+  return (window as unknown as { documentPictureInPicture?: DocPip }).documentPictureInPicture || null;
+}
+
+function copyStylesToPip(target: Window) {
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      const css = Array.from(sheet.cssRules)
+        .map((r) => r.cssText)
+        .join("\n");
+      const st = target.document.createElement("style");
+      st.textContent = css;
+      target.document.head.appendChild(st);
+    } catch {
+      if (sheet.href) {
+        const link = target.document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = sheet.href;
+        target.document.head.appendChild(link);
+      }
+    }
+  }
+  target.document.documentElement.className = document.documentElement.className;
+  target.document.body.className = "m-0 overflow-hidden bg-espresso text-crema font-sans";
+}
+
 export function LiveCorner() {
   // Su telefono niente PiP (richiesta prodotto; desktop/tablet fine)
   const [phone, setPhone] = useState(false);
@@ -119,6 +152,9 @@ export function LiveCorner() {
   // Twitch: live + ultimo VOD (prima solo live → PiP invisibile se c’era solo VOD)
   const twitch = useShownStream(TWITCH_LIVE_URL, false);
   const [open, setOpen] = useState(false);
+  const [theater, setTheater] = useState(false);
+  const [pipWin, setPipWin] = useState<Window | null>(null);
+  const [pipSupported, setPipSupported] = useState(false);
   const [chromeOpen, setChromeOpen] = useState(false);
   const pastHero = usePastHero();
   const twitchHere = Boolean(twitch);
@@ -128,16 +164,33 @@ export function LiveCorner() {
     if (open && !twitchHere) setOpen(false);
   }
 
+  useEffect(() => setPipSupported(Boolean(docPipApi())), []);
   useEffect(() => listenChromeOpen(setChromeOpen), []);
+
+  useEffect(() => {
+    if (open) return;
+    setTheater(false);
+    setPipWin((w) => {
+      try {
+        w?.close();
+      } catch {
+        /* ignore */
+      }
+      return null;
+    });
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        if (theater) setTheater(false);
+        else setOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, theater]);
 
   // menù chrome aperti → nascondi PiP (non coprire nav / account / notif)
   useEffect(() => {
@@ -168,25 +221,67 @@ export function LiveCorner() {
     };
   }, [phone, twitch, chromeOpen, pastHero]);
 
+  const openDocPip = async () => {
+    const api = docPipApi();
+    if (!api) return;
+    if (api.window) {
+      api.window.focus();
+      return;
+    }
+    try {
+      const w = await api.requestWindow({ width: 480, height: 320 });
+      copyStylesToPip(w);
+      w.document.title = "Vinili · Live";
+      w.addEventListener("pagehide", () => setPipWin(null), { once: true });
+      setPipWin(w);
+      setTheater(false);
+    } catch {
+      setPipSupported(false);
+    }
+  };
+
   if (phone || !twitch || chromeOpen) return null;
 
+  const stageNode = open ? (
+    <LiveStage
+      key={twitch.id}
+      stream={twitch}
+      theater={theater}
+      pipSupported={pipSupported && !pipWin}
+      onClose={() => setOpen(false)}
+      onToggleTheater={() => setTheater((v) => !v)}
+      onDocPip={() => void openDocPip()}
+    />
+  ) : null;
+
   return (
-    <div
-      data-vc-live-corner
-      className={cn(
-        "fixed bottom-4 left-4 z-[55] flex w-[min(17.5rem,calc(100vw-2rem))] flex-col-reverse items-start gap-2 sm:bottom-5 sm:left-5",
-        "transition-[opacity,transform] duration-300 ease-out",
-        pastHero
-          ? "pointer-events-none translate-y-3 opacity-0"
-          : "pointer-events-none translate-y-0 opacity-100",
-      )}
-      aria-hidden={pastHero || undefined}
-    >
-      {!open && <LivePill stream={twitch} onOpen={() => setOpen(true)} />}
-      <AnimatePresence>
-        {open && <LiveStage key={twitch.id} stream={twitch} onClose={() => setOpen(false)} />}
-      </AnimatePresence>
-    </div>
+    <>
+      <div
+        data-vc-live-corner
+        className={cn(
+          "fixed bottom-4 left-4 z-[55] flex flex-col-reverse items-start gap-2 sm:bottom-5 sm:left-5",
+          open
+            ? theater
+              ? "w-[min(56rem,calc(100vw-1.25rem))]"
+              : "w-[min(28rem,calc(100vw-1.5rem))] sm:w-[min(34rem,calc(100vw-2.5rem))]"
+            : "w-[min(17.5rem,calc(100vw-2rem))]",
+          "transition-[opacity,transform,width] duration-300 ease-out",
+          pastHero || pipWin
+            ? "pointer-events-none translate-y-3 opacity-0"
+            : "pointer-events-none translate-y-0 opacity-100",
+        )}
+        aria-hidden={pastHero || Boolean(pipWin) || undefined}
+      >
+        {!open && <LivePill stream={twitch} onOpen={() => setOpen(true)} />}
+        <AnimatePresence>{open && !pipWin ? stageNode : null}</AnimatePresence>
+      </div>
+      {pipWin && open && stageNode
+        ? createPortal(
+            <div className="flex h-screen w-screen flex-col bg-espresso p-2">{stageNode}</div>,
+            pipWin.document.body,
+          )
+        : null}
+    </>
   );
 }
 
@@ -214,7 +309,21 @@ function LivePill({ stream, onOpen }: { stream: LiveStream; onOpen: () => void }
   );
 }
 
-function LiveStage({ stream, onClose }: { stream: LiveStream; onClose: () => void }) {
+function LiveStage({
+  stream,
+  theater,
+  pipSupported,
+  onClose,
+  onToggleTheater,
+  onDocPip,
+}: {
+  stream: LiveStream;
+  theater: boolean;
+  pipSupported: boolean;
+  onClose: () => void;
+  onToggleTheater: () => void;
+  onDocPip: () => void;
+}) {
   const { t, locale } = useI18n();
   const titleId = useId();
   const live = stream.kind === "live";
@@ -248,6 +357,26 @@ function LiveStage({ stream, onClose }: { stream: LiveStream; onClose: () => voi
             {stream.displayName}
           </h2>
         </div>
+        {pipSupported ? (
+          <button
+            type="button"
+            onClick={onDocPip}
+            aria-label="Picture-in-Picture"
+            title="Finestra sempre in primo piano"
+            className="rounded-full bg-crema/8 p-2 text-crema ring-1 ring-sand/25 transition hover:bg-crema/12"
+          >
+            <PictureInPicture2 className="size-4" aria-hidden />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={onToggleTheater}
+          aria-label={theater ? "Riduci player" : "Ingrandisci player"}
+          title={theater ? "Riduci" : "Ingrandisci"}
+          className="rounded-full bg-crema/8 p-2 text-crema ring-1 ring-sand/25 transition hover:bg-crema/12"
+        >
+          {theater ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
+        </button>
         <button
           ref={closeRef}
           type="button"
@@ -289,7 +418,7 @@ function Poster({ stream, children }: { stream: LiveStream; children?: ReactNode
   return (
     <div className="relative aspect-video w-full bg-espresso">
       {stream.thumbnailUrl ? (
-        <Image src={stream.thumbnailUrl} alt="" fill sizes="17.5rem" className="object-cover" unoptimized />
+        <Image src={stream.thumbnailUrl} alt="" fill sizes="(max-width: 640px) 90vw, 32rem" className="object-cover" unoptimized />
       ) : (
         <div className="size-full bg-[radial-gradient(circle_at_30%_20%,rgba(226, 85, 255,0.28),transparent_55%)]" />
       )}
@@ -316,23 +445,7 @@ function PlayPlate({ label, onClick }: { label: string; onClick: () => void }) {
 function TwitchPlayer({ stream }: { stream: LiveStream }) {
   const { t } = useI18n();
   const [on, setOn] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
   const src = on && stream.embedUrl ? withEmbedParent(stream.embedUrl) : "";
-
-  useEffect(() => {
-    if (!on) return;
-    const el = box.current;
-    if (!el) return;
-    const measure = () => {
-      const w = el.clientWidth;
-      setScale(w > 0 ? w / 400 : 1);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [on]);
 
   if (!stream.embedUrl) return <Poster stream={stream} />;
 
@@ -340,14 +453,18 @@ function TwitchPlayer({ stream }: { stream: LiveStream }) {
     <Poster stream={stream}>
       {!on && <PlayPlate label={t("live.play")} onClick={() => setOn(true)} />}
       {on && (
-        <div ref={box} className="absolute inset-0 overflow-hidden bg-espresso">
+        <div className="absolute inset-0 overflow-hidden bg-espresso">
+          {/*
+            Niente scale da 400×225: Twitch sceglieva bitrate basso e il PiP si vedeva sgranato.
+            Iframe a tutta l’area aspect-video → qualità come un player normale (+ FS nativo Twitch).
+          */}
           <iframe
             key={stream.id}
             src={src}
             title={t("live.playerTwitch")}
-            className="absolute top-0 left-0 h-[225px] w-[400px] border-0"
-            style={{ transform: `scale(${scale})`, transformOrigin: "top left" }}
-            allow="autoplay; encrypted-media; picture-in-picture"
+            className="absolute inset-0 size-full border-0"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
             referrerPolicy="origin-when-cross-origin"
           />
         </div>

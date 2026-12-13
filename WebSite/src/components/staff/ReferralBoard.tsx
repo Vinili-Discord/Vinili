@@ -133,16 +133,26 @@ export function ReferralBoard() {
   const high = Boolean(access.isHighStaff);
 
   const refresh = useCallback(async () => {
-    const r = await loadStaffReferralMe(token);
-    if (!r.ok) return setErr(r.message);
-    setErr("");
-    setData(r.data);
+    if (!token) return;
+    try {
+      const r = await Promise.race([
+        loadStaffReferralMe(token),
+        new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("timeout")), 25_000)),
+      ]);
+      if (!r.ok) {
+        setErr(r.message || "Non riesco a caricare le vendite.");
+        return;
+      }
+      setErr("");
+      setData(r.data);
+    } catch {
+      setErr("Caricamento troppo lento. Riprova tra poco.");
+    }
   }, [token]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
   /* tempo reale: il bot avvisa quando una vendita viene registrata, pagata o annullata */
   useLiveRefresh(refresh, { topics: ["sales"], intervalMs: 90_000, boot: false });
 
@@ -157,11 +167,27 @@ export function ReferralBoard() {
     }
   };
 
-  if (err && !data) return <p className="rounded-2xl bg-[#a83a2c]/15 px-4 py-3 text-sm text-[#f0a493]">{err}</p>;
+  if (err && !data)
+    return (
+      <div className="space-y-3 rounded-2xl bg-[#a83a2c]/15 px-4 py-4 text-sm text-[#f0a493] ring-1 ring-[#a83a2c]/25">
+        <p>{err}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setErr("");
+            void refresh();
+          }}
+          className="rounded-full bg-crema/10 px-3 py-1.5 text-xs font-semibold text-crema ring-1 ring-sand/20 hover:bg-crema/15"
+        >
+          Riprova
+        </button>
+      </div>
+    );
   if (!data)
     return (
-      <div className="grid place-items-center py-20">
+      <div className="grid place-items-center gap-2 py-20 text-crema/50">
         <Loader2 className="size-6 animate-spin text-caramel" />
+        <p className="text-xs">Carico le vendite…</p>
       </div>
     );
 

@@ -53,12 +53,24 @@ export function Soft404Gate({ children }: { children: ReactNode }) {
     }
     if (resolved.kind === "redirect") {
       hardNavNow(resolved.href);
-      return;
+    } else {
+      const want =
+        withLocale(bare, currentUrlLocale()) +
+        (typeof location !== "undefined" ? location.search + location.hash : "");
+      hardNavNow(want || bare);
     }
-    const want =
-      withLocale(bare, currentUrlLocale()) +
-      (typeof location !== "undefined" ? location.search + location.hash : "");
-    hardNavNow(want || bare);
+    /* Se il hard reload non parte (rete/iOS), non lasciare sipario nero eterno. */
+    const failsafe = window.setTimeout(() => {
+      try {
+        window.__vc404HardNav = false;
+        document.documentElement.classList.remove("vc-route-hold", "vc-boot-hold");
+        window.__vcBootUnlock?.();
+      } catch {
+        /* ignore */
+      }
+      setGiveUp(true);
+    }, 3500);
+    return () => window.clearTimeout(failsafe);
   }, [bare, looksFake, resolved]);
 
   if (looksFake && !giveUp) return null;

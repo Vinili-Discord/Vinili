@@ -56,9 +56,12 @@ function pathKey(href: string) {
  * statico ha solo `/faq/`. Il Link usa il path italiano; i18n rimette la lingua con replaceState.
  * Hard reload / nuova scheda usano l’URL con lingua (rewrite nginx).
  */
-const HARD_FALLBACK_MS = 12_000;
+const HARD_FALLBACK_MS_DESKTOP = 12_000;
+const HARD_FALLBACK_MS_TOUCH = 4_000;
 /** Se entro questo tempo i dati della pagina nuova (index.txt) non sono nemmeno arrivati, inutile aspettare 12 s. */
-const NO_DATA_FALLBACK_MS = 3_500;
+const NO_DATA_FALLBACK_MS_DESKTOP = 3_500;
+/** Su telefono 3,5 s sembrano «il link non fa niente»; poi un hard load sembra un «torna indietro». */
+const NO_DATA_FALLBACK_MS_TOUCH = 1_100;
 
 /**
  * App installata su iPhone/iPad: lì Safari lascia appesa la richiesta dei dati della pagina nuova
@@ -72,6 +75,34 @@ function isIosInstalledApp() {
     return window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
   } catch {
     return false;
+  }
+}
+
+/** Telefono / tablet: soft-nav Next sull’export statico al primo tocco spesso non parte (prefetch ancora spento). */
+function isCoarsePointer() {
+  try {
+    if (window.matchMedia("(pointer: coarse)").matches) return true;
+    if ((navigator.maxTouchPoints || 0) > 0 && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) return true;
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+function hardFallbackMs() {
+  return isCoarsePointer() ? HARD_FALLBACK_MS_TOUCH : HARD_FALLBACK_MS_DESKTOP;
+}
+
+function noDataFallbackMs() {
+  return isCoarsePointer() ? NO_DATA_FALLBACK_MS_TOUCH : NO_DATA_FALLBACK_MS_DESKTOP;
+}
+
+function beginHardHold() {
+  try {
+    document.documentElement.classList.add("vc-route-hold");
+    document.documentElement.classList.add("vc-boot-hold");
+  } catch {
+    /* ignore */
   }
 }
 
@@ -166,13 +197,20 @@ export function SmartLink({ href: rawHref, onClick, onPointerDown, ...rest }: Pr
 
     /* Attività Discord: un hard reload uccide READY dell'SDK (una sola handshake per iframe). */
     const inActivity = isDiscordActivity();
-    if (isIosInstalledApp() && !inActivity) {
+    const touch = isCoarsePointer();
+    /*
+     * iOS PWA, oppure telefono prima che il prefetch sia armato: soft-nav al primo tocco
+     * resta ferma (nessun index.txt in volo) → sembra che «non cambia pagina».
+     */
+    if (!inActivity && (isIosInstalledApp() || (touch && !prefetchArmed))) {
       e.preventDefault();
       try {
         sessionStorage.setItem("vc-pwa-inapp-nav", String(Date.now()));
       } catch {
         /* ignore */
       }
+      markNavigation();
+      beginHardHold();
       location.assign(destHard);
       return;
     }
@@ -194,12 +232,7 @@ export function SmartLink({ href: rawHref, onClick, onPointerDown, ...rest }: Pr
         /* ignore */
       }
       markNavigation();
-      try {
-        document.documentElement.classList.add("vc-route-hold");
-        document.documentElement.classList.add("vc-boot-hold");
-      } catch {
-        /* ignore */
-      }
+      beginHardHold();
       location.assign(destHard);
       return;
     }
@@ -219,6 +252,9 @@ export function SmartLink({ href: rawHref, onClick, onPointerDown, ...rest }: Pr
       return;
     }
 
+    const noDataMs = noDataFallbackMs();
+    const hardMs = hardFallbackMs();
+
     softTickTimer = window.setInterval(() => {
       const now = pathKey(`${location.pathname}${location.search}${location.hash}`);
       /* soft-nav arrivata ma ha montato NotFound (URL ok, schermata 404) → hard load */
@@ -235,12 +271,7 @@ export function SmartLink({ href: rawHref, onClick, onPointerDown, ...rest }: Pr
             ...(navProbeSnapshot() || {}),
           });
           clearSoftFallback();
-          try {
-            document.documentElement.classList.add("vc-route-hold");
-            document.documentElement.classList.add("vc-boot-hold");
-          } catch {
-            /* ignore */
-          }
+          beginHardHold();
           try {
             location.assign(destHard);
           } catch {
@@ -255,13 +286,14 @@ export function SmartLink({ href: rawHref, onClick, onPointerDown, ...rest }: Pr
         return;
       }
       /* dati della pagina mai arrivati: si carica subito la pagina invece di aspettare 12 s */
-      if (performance.now() - clickedAt > NO_DATA_FALLBACK_MS && !pageDataArrived(destSoft)) {
-        reportSiteEvent("nav-reload", `dati della pagina mai arrivati dopo ${NO_DATA_FALLBACK_MS / 1000}s, carico ${destHard}`, {
+      if (performance.now() - clickedAt > noDataMs && !pageDataArrived(destSoft)) {
+        reportSiteEvent("nav-reload", `dati della pagina mai arrivati dopo ${noDataMs / 1000}s, carico ${destHard}`, {
           from: fromKey,
           online: navigator.onLine,
           ...(navProbeSnapshot() || {}),
         });
         clearSoftFallback();
+        beginHardHold();
         try {
           location.assign(destHard);
         } catch {
@@ -280,18 +312,19 @@ export function SmartLink({ href: rawHref, onClick, onPointerDown, ...rest }: Pr
       if (now !== fromKey) return;
       /* Soft nav bloccata: hard load verso la destinazione cliccata (mai verso home a caso). */
       /* nel log del sito: quante volte succede e su che dispositivi (telefoni lenti?) */
-      reportSiteEvent("nav-reload", `navigazione ferma dopo ${HARD_FALLBACK_MS / 1000}s, ricarico ${destHard}`, {
+      reportSiteEvent("nav-reload", `navigazione ferma dopo ${hardMs / 1000}s, ricarico ${destHard}`, {
         from: fromKey,
         online: navigator.onLine,
         conn: (navigator as Navigator & { connection?: { effectiveType?: string } }).connection?.effectiveType || null,
         ...(navProbeSnapshot() || {}),
       });
+      beginHardHold();
       try {
         location.assign(destHard);
       } catch {
         /* ignore */
       }
-    }, HARD_FALLBACK_MS);
+    }, hardMs);
   };
 
   /* appena tocchi il link la pagina inizia a caricare (anche dove il precaricamento è spento) */

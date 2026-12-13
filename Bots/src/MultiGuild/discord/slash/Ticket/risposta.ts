@@ -65,6 +65,16 @@ export = {
       });
     }
 
+    try {
+      const { isForbiddenOnMainGuild, DISABLED_COMMAND_MESSAGE } = require("../../../core/moduleSwitches") as typeof import("../../../core/moduleSwitches");
+      if (isForbiddenOnMainGuild(guild.id, "risposta")) {
+        return safeReply(interaction, {
+          content: `${E.vegax} ${DISABLED_COMMAND_MESSAGE}`,
+          flags: EPHEMERAL_FLAG,
+        });
+      }
+    } catch (_) {}
+
     const settings: any = getTicketSettingsSync(guild.id) || {};
     if (settings.enabled !== true) {
       return safeReply(interaction, {

@@ -39,7 +39,7 @@ async function handleBackupLoadInteraction(interaction?) {
   if (!session) {
     await interaction
       .reply({
-        content: `${E.VC_Alert} Sessione backup scaduta. Riesegui **+backup** → **Carica backup**.`,
+        content: `${E.VC_Alert} Sessione backup scaduta. Riparti dalla dashboard → **Backup**.`,
         flags: 1 << 6,
       })
       .catch(() => { });

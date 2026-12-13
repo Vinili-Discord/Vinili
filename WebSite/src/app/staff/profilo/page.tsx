@@ -1,32 +1,8 @@
 import type { Metadata } from "next";
-import dynamic from "next/dynamic";
-import { DiscordComponentEmbed } from "@/components/DiscordComponentEmbed";
-import { SiteShell } from "@/components/SiteShell";
-import { pageSocialMeta } from "@/lib/og";
 
-const StaffShell = dynamic(
-  () => import("@/components/staff/StaffShell").then((m) => m.StaffShell),
-  { loading: () => null },
-);
-const StaffProfileRedirect = dynamic(
-  () => import("@/components/staffcard/StaffProfileRedirect").then((m) => m.StaffProfileRedirect),
-  { loading: () => null },
-);
+export const metadata: Metadata = { title: "Profilo staff", robots: { index: false } };
 
-const DESC = "Scheda staff, shop PM e strumenti sul profilo utente.";
-
-export const metadata: Metadata = {
-  ...pageSocialMeta({ path: "/staff/profilo/", title: "Profilo staff", description: DESC }),
-  robots: { index: false },
-};
-
+/** Ex /staff/profilo → hub strumenti */
 export default function Page() {
-  return (
-    <SiteShell>
-      <DiscordComponentEmbed path="/staff/profilo/" title="Profilo staff" description={DESC} pageLabel="Apri profilo staff" />
-      <StaffShell title="Profilo" accent="staff" text={DESC}>
-        <StaffProfileRedirect embedded />
-      </StaffShell>
-    </SiteShell>
-  );
+  return <meta httpEquiv="refresh" content="0; url=/staff/?tab=profilo" />;
 }

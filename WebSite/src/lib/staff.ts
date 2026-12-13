@@ -44,8 +44,9 @@ export type StaffNavItem = {
   accountMenuOnly?: boolean;
 };
 
-/** Nav area staff (senza duplicati: profilo / notifiche / confessionale restano sulle loro pagine). */
+/** Nav area staff (profilo/pm/punti/notifiche = tab su /staff/). */
 export const STAFF_NAV: StaffNavItem[] = [
+  { href: "/staff/", label: "Profilo", hint: "Scheda, shop PM, punti e notifiche" },
   { href: "/staff/guida/", label: "Guida", hint: "Manualistica staff" },
   { href: "/staff/gestione/", label: "Gestione", hint: "Pex / depex staff", needAny: ["canManage", "canManagePm"] },
   { href: "/staff/compiti/", label: "Compiti", hint: "Compiti settimanali", need: "canCompiti" },

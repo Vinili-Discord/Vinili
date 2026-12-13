@@ -425,7 +425,7 @@ export function ListingPage() {
               style={{
                 background: [
                   `radial-gradient(ellipse 90% 45% at 50% 0%, ${accent}33, transparent 55%)`,
-                  "linear-gradient(to bottom, rgba(11, 6, 23,0.35) 0%, rgba(11, 6, 23,0.7) 45%, rgba(11, 6, 23,0.92) 80%, var(--color-espresso) 100%)",
+                  "linear-gradient(to bottom, rgba(11, 6, 23,0.35) 0%, rgba(11, 6, 23,0.7) 45%, rgba(11, 6, 23,0.92) 80%, #0b0617 100%)",
                 ].join(", "),
               }}
             />

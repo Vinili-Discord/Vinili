@@ -67,7 +67,7 @@ export function PageHero({
               ].join(", ")
             : [
                 "radial-gradient(ellipse 90% 45% at 50% 0%, rgba(226, 85, 255,0.16), transparent 55%)",
-                "linear-gradient(to bottom, rgba(11, 6, 23,0.5) 0%, rgba(11, 6, 23,0.78) 42%, rgba(11, 6, 23,0.94) 78%, var(--color-espresso) 100%)",
+                "linear-gradient(to bottom, rgba(11, 6, 23,0.5) 0%, rgba(11, 6, 23,0.78) 42%, rgba(11, 6, 23,0.94) 78%, #0b0617 100%)",
               ].join(", "),
         }}
       />

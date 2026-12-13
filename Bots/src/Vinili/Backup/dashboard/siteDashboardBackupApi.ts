@@ -1,5 +1,5 @@
 /**
- * Dashboard: snapshot Discord del server (modulo Backup — parity con +backup).
+ * Dashboard: snapshot Discord del server (modulo Backup; ex +backup, solo sito).
  * Create è async (202 + poll): gli snapshot del principale sono decine di MB compressi.
  */
 const { verifyDashboardGuildAccess } = require("../../../MultiGuild/site/dashboard/siteDashboardApi") as typeof import("../../../MultiGuild/site/dashboard/siteDashboardApi");

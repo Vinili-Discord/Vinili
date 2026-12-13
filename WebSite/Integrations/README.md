@@ -1,20 +1,24 @@
 # Rich Presence: PreMiD e Attività di Discord
 
 Il sito scrive «cosa stai facendo» in `<html data-vc-presence="…">` (vedi `src/lib/presenceState.ts`).
-Per ora lo fa il Music Quiz: quiz, domanda, punti, modalità in diretta. Le altre pagine usano il loro nome.
+Lo fanno Music Quiz (quiz, domanda, punti) e Serata film (titolo + stato). Le altre pagine usano il percorso in `presence.ts`.
 
 ## 1. PreMiD (stato su Discord mentre navighi il sito)
 
-File: `premid/websites/V/Vinili & Caffè/` (`metadata.json`, `presence.ts`, `tsconfig.json`), già nel formato del repository di PreMiD.
+File: `premid/websites/V/Vinili & Caffè/` (`metadata.json`, `presence.ts`), allineato a PreMiD/Activities
+(il nome cartella **deve** coincidere con `service`: `Vinili & Caffè`).
 
-Provarla:
-1. Installa l'estensione PreMiD e l'app per il computer (premid.app).
-2. Clona `https://github.com/PreMiD/Activities`, `npm install`, copia la cartella `websites/V/Vinili`.
-3. `npx pmd dev "Vinili"`, attiva «Activity Developer Mode» nell'estensione e apri il sito.
+Provarla in locale:
+1. Installa l'estensione PreMiD e l'app desktop (premid.app).
+2. Clona `https://github.com/PreMiD/Activities`, `npm install`.
+3. Copia `Integrations/premid/websites/V/Vinili & Caffè` sopra `Activities/websites/V/Vinili & Caffè`.
+4. `npx pmd dev "Vinili & Caffè"`, attiva «Activity Developer Mode» e apri https://www.vinili.xyz.
 
-Pubblicarla: pull request su `PreMiD/Activities` con la cartella. Il nome mostrato su Discord («Sta giocando a …»)
-è quello dell'applicazione Discord `1329118940110127204`. Se vuoi un nome diverso crea un'applicazione apposta
-e cambia `clientId` in `presence.ts`.
+Aggiornamenti: PR su `PreMiD/Activities` (es. #11629). Il nome «Sta giocando a …» è l'app Discord `1329118940110127204`.
+
+Note metadata:
+- `url` / `regExp` → `vinili.xyz` (+ legacy `viniliecaffe.it`)
+- bump `version` (semver) a ogni modifica a presence/metadata
 
 ## 2. Attività di Discord (Music Quiz dentro Discord)
 

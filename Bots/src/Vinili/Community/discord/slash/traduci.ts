@@ -49,6 +49,7 @@ function buildTraduciModal(interaction?, message?) {
 
 export = {
   expectsModal: true,
+  category: "Utility",
   data: new ContextMenuCommandBuilder().setName("Traduci").setType(ApplicationCommandType.Message),
 
   async execute(interaction?) {

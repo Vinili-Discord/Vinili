@@ -29,7 +29,8 @@ const SocialPhonePromo = dynamic(() => import("./SocialPhonePromo").then((m) => 
 export function SiteEffects() {
   const evento = useEventoChrome();
   const [fxReady, setFxReady] = useState(false);
-  const [xmas, setXmas] = useState(false);
+  /* subito in stagione al primo paint client: evita un frame di Halloween/vuoto a Dicembre */
+  const [xmas, setXmas] = useState(() => typeof window !== "undefined" && isChristmasSeason());
 
   useEffect(() => {
     enableSeasonForces();
@@ -51,8 +52,8 @@ export function SiteEffects() {
       if (cancelled) return;
       setFxReady(true);
     };
-    /* Dopo sipario: non competere con LCP. Natale (canvas) aspetta di più per INP. */
-    const delay = isChristmasSeason() ? 2200 : 700;
+    /* Dopo sipario: non competere con LCP. Natale un filo dopo (decor CSS subito utili). */
+    const delay = isChristmasSeason() ? 900 : 700;
     const timeoutHandle = window.setTimeout(arm, delay);
     const onReady = () => arm();
     if (document.documentElement.classList.contains("vc-boot-ready")) arm();

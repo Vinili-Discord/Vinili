@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, CalendarDays, ChevronDown, Clapperboard, HandCoins, LayoutDashboard, ListChecks, LogIn, LogOut, MessageSquareText, Sparkles, UserRound, Users } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronDown, Clapperboard, HandCoins, LayoutDashboard, ListChecks, LogOut, MessageSquareText, Sparkles, UserRound, Users } from "lucide-react";
+import { DiscordMark } from "@/components/DiscordButton";
 import { loadStaffAccess, staffAccountNavFor, type StaffAccess } from "@/lib/staff";
 import { avatarUrl, displayName, useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
@@ -98,7 +99,8 @@ export function UserMenu({ className }: { className?: string }) {
           aria-label={t("auth.loginDiscord")}
           className="inline-flex h-10 items-center gap-2 rounded-full bg-[#5865f2] px-4 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(88,101,242,0.9)] transition-[transform,filter] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.97]"
         >
-          <LogIn className="size-[1.15rem]" strokeWidth={2.25} /> <span className="hidden sm:inline">{t("auth.login")}</span>
+          <DiscordMark className="size-[1.15rem]" animated />{" "}
+          <span className="hidden sm:inline">{t("auth.loginDiscord")}</span>
         </button>
         {error && (
           <p className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-roast px-3 py-2 text-xs text-crema/80 ring-1 ring-red-400/40">

@@ -6,8 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Vinili • Nitro • Social • Gaming",
     short_name: "Vinili",
     description: "Community Discord Italiana.",
-    id: "/?app=vinili-caffe-react1",
-    /* «id» resta com'era; l'avvio cambia così chi apre la vecchia app (viniliecaffe.it) si riconosce: vedi OldPwaNotice */
+    /* id allineato allo start_url nuovo: l'id vecchio (vinili-caffe-react1) faceva scattare gli avvisi «reinstalla» anche sulla PWA nuova */
+    id: "/?app=vinili",
     start_url: "/?app=vinili",
     display: "standalone",
     background_color: "#0b0617",

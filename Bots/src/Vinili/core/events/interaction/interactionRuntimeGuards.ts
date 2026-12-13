@@ -47,7 +47,11 @@ function resolveNotOwnerPanelHint(customId?) {
   }
   if (id.startsWith("security_panel:")) return { label: "pannello", command: "+security" };
   if (id.startsWith("backup_") || id.startsWith("backup-load_") || id.startsWith("backup_list_")) {
-    return { label: "pannello", command: "+backup" };
+    return {
+      label: "pannello",
+      command: null,
+      siteReopen: "[Backup in dashboard](https://www.vinili.xyz/dashboard/guild/?s=backup)",
+    };
   }
   if (id.startsWith("level_panel")) return { label: "pannello", command: null };
   if (id.startsWith("ticket_panel_") || id.startsWith("ticket_")) {

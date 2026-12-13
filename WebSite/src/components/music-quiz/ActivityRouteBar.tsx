@@ -24,12 +24,12 @@ export function ActivityRouteBar() {
         : path.startsWith("/quiz/copertina")
           ? "copertina"
           : path.startsWith("/quiz/angle")
-        ? "angolo"
-        : path.startsWith("/wordle/quattro")
-          ? "quad"
-          : path.startsWith("/wordle")
-            ? "wordle"
-            : null;
+            ? "angolo"
+            : path.startsWith("/wordle/quattro")
+              ? "quad"
+              : path.startsWith("/wordle")
+                ? "wordle"
+                : null;
   /* Attività: gli altri della chiamata vedono a cosa stai giocando */
   const home = path === "/";
   useEffect(() => {

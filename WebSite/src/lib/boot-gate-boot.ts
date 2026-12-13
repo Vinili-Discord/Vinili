@@ -14,7 +14,7 @@ function ensureCurtain(){
   c.style.cssText="position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:#0b0617;";
   try{
     var light=root.getAttribute("data-vc-theme")==="light"||root.getAttribute("data-theme")==="light";
-    if(light)c.style.background="#efe9fb";
+    if(light)c.style.background="#e8e0f7";
   }catch(eL){}
   /* su <html>, non body: l’hydrate di React non lo cancella */
   root.appendChild(c);

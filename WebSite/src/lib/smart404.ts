@@ -18,7 +18,7 @@ export const SMART_404_ALIASES: Record<string, string> = {
   "/staff/moderazione": "/staff/guida/",
   "/notifiche": "/notifications/",
   "/messaggi": "/notifications/",
-  "/inbox": "/staff/inbox/",
+  "/inbox": "/staff/?tab=notifiche",
   "/profilo": "/user/",
   "/account": "/user/",
   "/premium": "/perks/",

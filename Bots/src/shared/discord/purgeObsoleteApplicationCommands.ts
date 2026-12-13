@@ -106,7 +106,50 @@ async function purgeObsoleteApplicationCommands(
   return removed;
 }
 
+/**
+ * Comandi spostati su scope globale (es. /bump) non devono restare anche come guild command:
+ * Discord li mostra doppi in Impostazioni → Integrazioni → Comandi.
+ */
+async function purgeGuildCommandsShadowingGlobals(rest?, clientId?, guildIds = [], globalNames?) {
+  const names =
+    globalNames instanceof Set
+      ? globalNames
+      : new Set(
+          (Array.isArray(globalNames) ? globalNames : [])
+            .map((n) => String(n || "").trim().toLowerCase())
+            .filter(Boolean),
+        );
+  if (!rest || !clientId || !names.size) return 0;
+  let removed = 0;
+  for (const rawId of Array.isArray(guildIds) ? guildIds : []) {
+    const guildId = String(rawId || "").trim();
+    if (!/^\d{16,20}$/.test(guildId)) continue;
+    let list;
+    try {
+      list = await rest.get(Routes.applicationGuildCommands(clientId, guildId));
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(list)) continue;
+    for (const cmd of list) {
+      const name = String(cmd?.name || "").trim().toLowerCase();
+      if (!name || !names.has(name) || !cmd?.id) continue;
+      try {
+        await rest.delete(Routes.applicationGuildCommand(clientId, guildId, cmd.id));
+        removed += 1;
+        global.logger?.info?.(
+          `[COMMANDS] Rimosso guild shadow di «${cmd.name}» (ora solo globale) su ${guildId}`,
+        );
+      } catch {
+        /* già assente / rate limit */
+      }
+    }
+  }
+  return removed;
+}
+
 export = {
   purgeObsoleteApplicationCommands,
+  purgeGuildCommandsShadowingGlobals,
   DEFAULT_OBSOLETE_SLASH_NAMES,
 };

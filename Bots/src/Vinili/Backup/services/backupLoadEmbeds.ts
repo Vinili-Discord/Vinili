@@ -38,7 +38,7 @@ function buildLoadInProgressEmbed(backupId?, checkpointId = null) {
       [
         `${E.VC_update} **The backup will start loading now.** Please be patient, this can take a while!`,
         "",
-        `${E.VC_update} Usa **+backup** → menu **Stato caricamento** / **Annulla caricamento** per stato e stop.`,
+        `${E.VC_update} Stato e stop: dashboard → **Backup**.`,
         "",
         `${E.VC_update} *This message might not be updated.*`,
         "",
@@ -226,7 +226,7 @@ function buildLoadCancelledEmbed(backupId?) {
       [
         `${E.VC_update} The loading process has been **cancelled**.`,
         "",
-        `${E.VC_update} Riprova da **+backup** → **Carica backup**.`,
+        `${E.VC_update} Riprova dalla dashboard → **Backup**.`,
       ].filter(Boolean).join("\n"),
     );
 }

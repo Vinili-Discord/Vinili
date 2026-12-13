@@ -89,7 +89,7 @@ async function runAutoBackupSyncAfterPanic(guild?, state?) {
         `${E.VC_reason} **Ruoli falliti:** ${Number(restoredRoles.failed || 0)}`,
         `${E.VC_reason} **Canali ripristinati:** ${Number(restoredChannels.restored || 0)}`,
         `${E.VC_reason} **Canali falliti:** ${Number(restoredChannels.failed || 0)}`,
-        `${E.VC_reason} Per ripristino completo canali/ruoli usa **+backup** → **Carica backup**.`,
+        `${E.VC_reason} Per ripristino completo canali/ruoli usa la dashboard → **Backup**.`,
       ],
       Number(restoredRoles.failed || 0) > 0 || Number(restoredChannels.failed || 0) > 0
         ? "#F59E0B"

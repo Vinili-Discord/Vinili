@@ -78,6 +78,7 @@ async function executeTenantInvite(message?, lang?) {
 
 export = {
   name: "invite",
+  folder: "Utility",
   allowEmptyArgs: true,
   description: "Genera il link di invito per aggiungere il bot a un altro server.",
   usage: "+invite",

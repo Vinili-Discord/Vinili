@@ -2,7 +2,7 @@
  * «Cosa sta facendo» chi è sul sito, in un formato leggibile da fuori:
  * - PreMiD (estensione del browser) lo legge da <html data-vc-presence="…"> e lo mostra come stato su Discord;
  * - dentro l'Attività di Discord lo stesso stato diventa «Sta giocando a…» (vedi discordActivity).
- * Le pagine senza uno stato preciso non scrivono nulla: PreMiD usa il nome della pagina.
+ * Le pagine senza uno stato preciso non scrivono nulla: PreMiD usa il percorso (Integrations/premid).
  *
  * Più componenti possono dire la loro (pagina del quiz e partita in corso): vince la priorità più alta,
  * a parità l'ultimo arrivato.

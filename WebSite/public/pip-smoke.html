@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>PiP smoke test</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        background: #10091f;
+        color: #f4ede1;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        gap: 1rem;
+      }
+      video {
+        width: min(720px, 92vw);
+        background: #000;
+        border-radius: 0;
+      }
+      button {
+        font: inherit;
+        padding: 0.75rem 1.25rem;
+        border-radius: 999px;
+        border: 1px solid #e255ff88;
+        background: #2a1838;
+        color: #f4ede1;
+        cursor: pointer;
+      }
+      #log {
+        max-width: 40rem;
+        white-space: pre-wrap;
+        font-size: 0.85rem;
+        opacity: 0.85;
+      }
+    </style>
+  </head>
+  <body>
+    <video id="v" controls playsinline crossorigin="anonymous"
+      src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"></video>
+    <button id="pip" type="button">Apri Document PiP</button>
+    <div id="log">…</div>
+    <script>
+      const log = (m) => {
+        document.getElementById("log").textContent = String(m);
+        console.log("[pip-smoke]", m);
+      };
+      const api = window.documentPictureInPicture;
+      log(
+        "documentPictureInPicture=" +
+          Boolean(api) +
+          " pictureInPictureEnabled=" +
+          Boolean(document.pictureInPictureEnabled),
+      );
+      document.getElementById("pip").onclick = async () => {
+        const v = document.getElementById("v");
+        try {
+          await v.play();
+        } catch (_) {}
+        if (api) {
+          try {
+            if (api.window && !api.window.closed) {
+              api.window.close();
+              log("closed existing Doc PiP");
+              return;
+            }
+            const w = await api.requestWindow({ width: 640, height: 360 });
+            w.document.body.style.margin = "0";
+            w.document.body.style.background = "#000";
+            const clone = v.cloneNode(true);
+            clone.style.width = "100%";
+            clone.style.height = "100%";
+            clone.style.objectFit = "cover";
+            w.document.body.appendChild(clone);
+            try {
+              clone.currentTime = v.currentTime;
+              await clone.play();
+            } catch (_) {}
+            log("OK Document PiP aperto");
+            return;
+          } catch (e) {
+            log("Document PiP FAIL: " + (e && e.message ? e.message : e));
+          }
+        }
+        try {
+          await v.requestPictureInPicture();
+          log("OK PiP nativo");
+        } catch (e) {
+          log("Native PiP FAIL: " + (e && e.message ? e.message : e));
+        }
+      };
+    </script>
+  </body>
+</html>

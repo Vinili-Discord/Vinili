@@ -130,3 +130,4 @@ export function writeLocalDaily(kind: DailyKind, day: string, guesses: DailyGues
     /* senza memoria la partita vale solo adesso */
   }
 }
+

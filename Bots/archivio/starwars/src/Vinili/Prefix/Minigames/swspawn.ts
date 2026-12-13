@@ -48,6 +48,13 @@ export = {
 
   async execute(message?, args = []) {
     if (!message.guild || !message.member) return;
+    try {
+      const { isForbiddenOnMainGuild, DISABLED_COMMAND_MESSAGE } = require("../../../../../../src/MultiGuild/core/moduleSwitches") as typeof import("../../../../../../src/MultiGuild/core/moduleSwitches");
+      if (isForbiddenOnMainGuild(message.guild.id, "swspawn")) {
+        await message.reply(DISABLED_COMMAND_MESSAGE).catch(() => null);
+        return;
+      }
+    } catch (_) {}
     if (!memberIsHighStaffEligible(message.member)) {
       await message.reply("Solo High Staff.").catch(() => null);
       return;

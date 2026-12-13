@@ -495,7 +495,10 @@ function loadSlashCommandMeta() {
             seen.add(aclKey);
             let cat = category;
             const nameLc = discordName.toLowerCase();
-            if (
+            /* bump / Traduci: Utility (non Partnership / Community / Vetrina) */
+            if (nameLc === "bump" || nameLc === "traduci") {
+              cat = "utility";
+            } else if (
               GLOBAL_TENANT_COMMAND_NAMES.has(nameLc) ||
               nameLc === "delete" ||
               /partnership/i.test(discordName)
@@ -684,10 +687,38 @@ function buildFullViniliCommandCatalog() {
   return categories.filter((row?) => row.commands.length);
 }
 
+function filterMainGuildForbiddenCatalog(guildId?, categories?) {
+  const gid = String(guildId || "").trim();
+  if (!gid || !Array.isArray(categories) || !categories.length) return categories || [];
+  let isForbidden: ((g?: string, n?: string) => boolean) | null = null;
+  try {
+    const MS = require("./moduleSwitches") as typeof import("./moduleSwitches");
+    if (typeof MS.isForbiddenOnMainGuild === "function") isForbidden = MS.isForbiddenOnMainGuild;
+  } catch (_) {
+    return categories;
+  }
+  if (!isForbidden?.(gid, "swspawn") && !isForbidden?.(gid, "risposta")) return categories;
+  return categories
+    .map((row?) => ({
+      ...row,
+      commands: (Array.isArray(row?.commands) ? row.commands : []).filter((c?) => {
+        const keys = [
+          c?.name,
+          c?.displayName,
+          c?.discordName,
+        ]
+          .map((x?) => normalizeCommandName(x).replace(/^[+/!.]/, "").replace(/^s:[123]:/i, ""))
+          .filter(Boolean);
+        return !keys.some((k?) => isForbidden!(gid, k));
+      }),
+    }))
+    .filter((row?) => Array.isArray(row.commands) && row.commands.length);
+}
+
 function buildTenantCommandCatalog(guildId?) {
   const gid = String(guildId || "").trim();
   if (isDashboardFullCommandCatalogGuild(gid)) {
-    return buildFullViniliCommandCatalog();
+    return filterMainGuildForbiddenCatalog(gid, buildFullViniliCommandCatalog());
   }
   /* Tenant: in Comandi mostra tutti quelli disponibili; modulo off / non configurato li spegne a runtime. */
   const metaMap = loadPrefixCommandMeta();

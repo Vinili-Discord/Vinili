@@ -36,7 +36,7 @@ const MODULES: ModuleDef[] = [
   { id: "compleanni", kind: "dash" },
   /* EXP: opt-in (default off) su tutti i server; sul principale senza salvataggio resta acceso */
   { id: "livelli", kind: "dash", defaultOn: false },
-  /* snapshot Discord (+backup): opt-in sui tenant; sul principale resta acceso senza salvataggio */
+  /* snapshot Discord (dashboard Backup): opt-in sui tenant; sul principale resta acceso senza salvataggio */
   { id: "backup", kind: "dash", defaultOn: false },
   /* Musica + TTS (impostazioni dashboard); i singoli comandi restano in Comandi */
   { id: "vocale", kind: "dash", defaultOn: true },
@@ -310,8 +310,29 @@ function isModuleEffectivelyOn(guildId?: string, id?: string): boolean {
   return isModuleOn(guildId, id) && isModuleConfigured(guildId, id);
 }
 
+/**
+ * Comandi che sul server principale non devono mai partire né apparire in dashboard Comandi.
+ * (+swspawn = staging SW; /risposta = ticket Discord tenant — sul main i ticket sono sul sito)
+ */
+const MAIN_GUILD_FORBIDDEN_COMMANDS = new Set(["swspawn", "swmg", "starwarsspawn", "risposta"]);
+
+function isMainGuildId(guildId?: string): boolean {
+  try {
+    const { isMainGuild } = require("./tenantCommunityTools") as typeof import("./tenantCommunityTools");
+    return isMainGuild(guildId) === true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function isForbiddenOnMainGuild(guildId?: string, commandName?: string): boolean {
+  if (!isMainGuildId(guildId)) return false;
+  return MAIN_GUILD_FORBIDDEN_COMMANDS.has(normalizeCommandModuleKey(commandName));
+}
+
 /** true se il comando può partire rispetto agli interruttori Moduli. */
 function isCommandAllowedByModule(guildId?: string, commandName?: string): boolean {
+  if (isForbiddenOnMainGuild(guildId, commandName)) return false;
   const mod = moduleForCommand(commandName);
   if (!mod) return true;
   if (!isModuleOn(guildId, mod)) return false;
@@ -332,6 +353,8 @@ export = {
   isModuleEffectivelyOn,
   isModuleBootstrapCommand,
   isCommandAllowedByModule,
+  isForbiddenOnMainGuild,
+  MAIN_GUILD_FORBIDDEN_COMMANDS,
   listModules,
   setModuleOn,
   moduleExists,

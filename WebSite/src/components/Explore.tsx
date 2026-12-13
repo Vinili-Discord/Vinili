@@ -86,7 +86,7 @@ export function Explore() {
               className="h-full rounded-2xl sm:rounded-3xl"
               glareColor="rgba(243, 236, 255,0.22)"
             >
-              <div className="group/spot relative h-full overflow-hidden rounded-2xl bg-gradient-to-b from-caramel/[0.1] via-roast to-espresso p-3.5 ring-1 ring-sand/15 transition-[ring-color,box-shadow] duration-200 hover:ring-caramel/30 sm:rounded-3xl sm:p-5">
+              <div className="group/spot relative h-full overflow-hidden rounded-2xl bg-gradient-to-b from-caramel/[0.1] via-roast to-espresso p-3.5 ring-1 ring-sand/15 transition-[ring-color,box-shadow] duration-200 hover:ring-caramel/30 light:from-caramel/[0.16] light:via-roast light:to-mocha/55 light:ring-sand/25 light:hover:ring-caramel/45 sm:rounded-3xl sm:p-5">
                 <Spotlight size={260} />
                 <h3 className="relative flex items-center gap-1.5 px-1.5 pb-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-caramel sm:px-2 sm:pb-2 sm:text-xs sm:tracking-[0.25em]">
                   <NavIcon labelKey={g.labelKey} className="size-3 shrink-0 opacity-90 sm:size-3.5" />

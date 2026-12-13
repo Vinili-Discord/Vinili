@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { sizedDiscordCdn } from "@/lib/discord-cdn";
 import { PresenceDot } from "@/components/presence/PresenceDot";
@@ -9,11 +9,14 @@ import { PresenceDot } from "@/components/presence/PresenceDot";
 function Silhouette({ className }: { className?: string }) {
   return (
     <span
-      className={cn("relative flex items-center justify-center overflow-hidden rounded-full bg-mocha text-crema/35", className)}
+      className={cn(
+        "relative flex items-center justify-center overflow-hidden rounded-full bg-crema/15 text-crema/70 ring-1 ring-sand/35",
+        className,
+      )}
       aria-hidden
       data-vc-avatar
     >
-      <svg viewBox="0 0 40 40" className="size-[70%] opacity-80" fill="currentColor">
+      <svg viewBox="0 0 40 40" className="size-[70%] opacity-90" fill="currentColor">
         <circle cx="20" cy="14" r="7" />
         <path d="M6 34c0-7.2 6.3-12 14-12s14 4.8 14 12v2H6v-2z" />
       </svg>
@@ -47,6 +50,10 @@ function sizedDiscordUrl(src: string | undefined, className?: string): string | 
 export function Avatar({ src: rawSrc, name, className, userId, noPresence }: AvatarProps) {
   const src = sizedDiscordUrl(rawSrc, className);
   const [bad, setBad] = useState(false);
+  /* se arriva l’URL dopo (stats live) o cambia hash, riprova invece di restare in silhouette */
+  useEffect(() => {
+    setBad(false);
+  }, [src]);
   const withPresence = Boolean(userId) && !noPresence;
   const faceClass = withPresence ? "size-full" : className;
 
@@ -59,10 +66,12 @@ export function Avatar({ src: rawSrc, name, className, userId, noPresence }: Ava
         alt=""
         title={name}
         loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
         data-vc-avatar
         data-user-id={userId || undefined}
         onError={() => setBad(true)}
-        className={cn("rounded-full object-cover", faceClass)}
+        className={cn("rounded-full bg-crema/15 object-cover", faceClass)}
       />
     );
 
