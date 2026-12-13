@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-film-pip-alterna-misura"
+description = "Enables the film_pip_alterna_misura command without any pre-configured scope."
+commands.allow = ["film_pip_alterna_misura"]
+
+[[permission]]
+identifier = "deny-film-pip-alterna-misura"
+description = "Denies the film_pip_alterna_misura command without any pre-configured scope."
+commands.deny = ["film_pip_alterna_misura"]

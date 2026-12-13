@@ -18,7 +18,7 @@ const BULB_COLORS_NEW_YEAR = ["#fff1c9", "#f5d76e", "#ffffff", "#e6c068", "#fff6
 const BULB_COLORS_BEFANA = ["#ffcf70", "#b48cff", "#ffe2a3", "#e8a54f", "#ffcf70", "#8f6bd8"];
 const SWAGS = 4; /* festoni del filo */
 const PER_SWAG = 9; /* lampadine per festone */
-const SAG = 7; /* cala poco: restano in cima (VINILI resta leggibile con ombra sul testo) */
+const SAG = 8; /* cala poco: sotto i testi nav, non sopra */
 
 /** altezza del filo (px) in un punto 0..1 della larghezza: archi che calano fra un aggancio e l'altro */
 function wireY(u: number) {
@@ -27,10 +27,10 @@ function wireY(u: number) {
 }
 
 /**
- * Fila di lucine vere in cima a tutta larghezza: filo a festoni, lampadine di vetro con alone soft.
- * Brillano piano; restano alte così non coprono il wordmark.
+ * Fila di lucine: va DENTRO la navbar (dietro i testi, z sotto ai link).
+ * Non montarla sul layer FX globale: altrimenti resta sopra/sotto la barra e copre VINILI.
  */
-function StringLights({ live, palette = BULB_COLORS }: { live: boolean; palette?: string[] }) {
+export function NavStringLights({ live, palette = BULB_COLORS }: { live: boolean; palette?: string[] }) {
   /* CSS pulse invece di Motion.infinite: su Chromium ~36 WAAPI erano costose quanto su Gecko. */
   const gecko = typeof window !== "undefined" && isGeckoEngine();
   const pulse = live && !gecko;
@@ -49,10 +49,10 @@ function StringLights({ live, palette = BULB_COLORS }: { live: boolean; palette?
     return `${(u * 1000).toFixed(1)},${wireY(u).toFixed(1)}`;
   });
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 h-8 overflow-hidden" aria-hidden>
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-0 h-11 overflow-visible sm:h-12" aria-hidden>
       <svg viewBox="0 0 1000 18" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-5 w-full">
         <polyline points={pts.join(" ")} fill="none" stroke="rgba(20,14,10,0.75)" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
-        <polyline points={pts.join(" ")} fill="none" stroke="rgba(255,220,170,0.1)" strokeWidth="0.5" vectorEffect="non-scaling-stroke" transform="translate(0,-0.5)" />
+        <polyline points={pts.join(" ")} fill="none" stroke="rgba(255,220,170,0.14)" strokeWidth="0.5" vectorEffect="non-scaling-stroke" transform="translate(0,-0.5)" />
       </svg>
       {bulbs.map((b) => (
         <span
@@ -62,7 +62,7 @@ function StringLights({ live, palette = BULB_COLORS }: { live: boolean; palette?
         >
           {/* portalampada */}
           <span className="mx-auto block h-[5px] w-[4px] rounded-t-[1px] bg-gradient-to-b from-[#3a3a36] to-[#141412] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]" />
-          {/* alone di luce (più piccolo: non lava il testo del logo) */}
+          {/* alone di luce (contenuto: non lava il logo) */}
           <span
             className={cn(
               "absolute left-1/2 top-[7px] block size-5 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70",
@@ -85,7 +85,6 @@ function StringLights({ live, palette = BULB_COLORS }: { live: boolean; palette?
             className="relative mx-auto -mt-px block h-[10px] w-[7px] rounded-[50%_50%_46%_46%/38%_38%_62%_62%]"
             style={{
               background: `radial-gradient(circle at 36% 28%, rgba(255,255,255,0.9) 0 12%, ${b.color} 38%, color-mix(in srgb, ${b.color} 60%, #000) 100%)`,
-              /* alone contenuto: doppio box-shadow ×N lampadine pesava su Chromium software/Tauri */
               boxShadow: gecko || !pulse ? `0 0 3px 0.5px ${b.color}66` : `0 0 4px 1px ${b.color}77, 0 0 8px 1px ${b.color}22`,
             }}
           />
@@ -106,17 +105,25 @@ function StaticSnow({ live }: { live: boolean }) {
   } catch {
     /* ignore */
   }
-  const n = live ? (touch ? 16 : 28) : touch ? 14 : 22;
+  const n = live ? (touch ? 24 : 40) : touch ? 14 : 22;
   const flakes = Array.from({ length: n }, (_, i) => {
     const r = (n: number) => {
       const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453;
       return x - Math.floor(x);
     };
-    const size = 2 + r(1) * 4.5;
-    return { t: `${r(2) * 96}%`, l: `${r(3) * 98}%`, size, o: 0.18 + (size / 6.5) * 0.45, hideSm: i % 3 === 0 };
+    const size = 2.2 + r(1) * 5;
+    return {
+      t: `${r(2) * 100}%`,
+      l: `${r(3) * 100}%`,
+      size,
+      o: 0.35 + (size / 6.5) * 0.5,
+      hideSm: i % 4 === 0,
+      delay: `${(i % 8) * 0.45}s`,
+      dur: `${5.5 + (i % 5) * 0.7}s`,
+    };
   });
   return (
-    <div className="vc-xmas-static-snow absolute inset-0">
+    <div className="vc-xmas-static-snow absolute inset-0 overflow-hidden">
       {flakes.map((f, i) => (
         <span
           key={i}
@@ -135,8 +142,8 @@ function StaticSnow({ live }: { live: boolean }) {
               background: "radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(235,245,255,0.6) 45%, transparent 75%)",
               ...(live
                 ? ({
-                    "--vc-xmas-flake-delay": `${(i % 8) * 0.45}s`,
-                    "--vc-xmas-flake-dur": `${5.5 + (i % 5) * 0.7}s`,
+                    "--vc-xmas-flake-delay": f.delay,
+                    "--vc-xmas-flake-dur": f.dur,
                   } as CSSProperties)
                 : null),
             } as CSSProperties
@@ -161,13 +168,13 @@ export function ChristmasDecor({
   newYear?: boolean;
   befana?: boolean;
 }) {
-  return (
-    <>
-      <StaticSnow live={live} />
-      <StringLights live={live} palette={newYear ? BULB_COLORS_NEW_YEAR : befana ? BULB_COLORS_BEFANA : BULB_COLORS} />
-    </>
-  );
+  /* Solo neve sul layer globale: le lucine stanno in Navbar (NavStringLights). */
+  void newYear;
+  void befana;
+  return <StaticSnow live={live} />;
 }
+
+export { BULB_COLORS, BULB_COLORS_NEW_YEAR, BULB_COLORS_BEFANA };
 
 /* ───────── Capodanno e Befana fermi (riduci-movimento): ben visibili ma senza animazioni ───────── */
 

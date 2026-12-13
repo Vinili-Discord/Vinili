@@ -869,10 +869,9 @@ html[data-theme="light"] .vc-xmas-static-snow {
 html[data-vc-fx-motion="0"] .vc-xmas-glow,
 html[data-vc-fx-motion="0"] .vc-xmas-twinkle,
 html[data-vc-fx-motion="0"] .vc-xmas-flake,
-/* continuous off: ferma glow/twinkle/flake anche se motion resta on (Lenis/Motion UI ok) */
+/* continuous off: ferma glow/twinkle; la neve CSS può restare (è leggera) */
 html[data-vc-cap-continuous="0"] .vc-xmas-glow,
 html[data-vc-cap-continuous="0"] .vc-xmas-twinkle,
-html[data-vc-cap-continuous="0"] .vc-xmas-flake,
 /* menu / digitazione: come canvas — niente CSS loop in background */
 html[data-vc-perf-pause] .vc-xmas-glow,
 html[data-vc-perf-pause] .vc-xmas-twinkle,
@@ -1298,6 +1297,12 @@ html[data-vc-cinema="1"] .vc-film-video {
   transform: none !important;
   filter: none !important;
   image-rendering: auto;
+}
+
+/* Serata: mini player fuori → niente footer tagline «index» sotto. */
+html[data-vc-serata-pip="1"] footer,
+html[data-vc-serata-pip="1"] [data-vc-float-cover="footer"] {
+  display: none !important;
 }
 
 /*

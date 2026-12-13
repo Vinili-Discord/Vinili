@@ -370,7 +370,7 @@ export function FilmPlayerBar({
         const w = window.open(
           "",
           "vinili-film-pip",
-          "popup=yes,width=1280,height=720,menubar=no,toolbar=no,location=no,status=no",
+          "popup=yes,width=400,height=225,menubar=no,toolbar=no,location=no,status=no",
         );
         if (!w || w.closed) return null;
         try {
@@ -397,7 +397,7 @@ export function FilmPlayerBar({
     const api = docPip();
     if (api && onDocPipOpened) {
       try {
-        const w = await api.requestWindow({ width: 1280, height: 720 });
+        const w = await api.requestWindow({ width: 400, height: 225 });
         onDocPipOpened(w);
         setPipHint("");
         return;

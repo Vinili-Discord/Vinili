@@ -14,5 +14,20 @@
       "https://vinili.it/*"
     ]
   },
-  "permissions": ["core:default", "core:window:allow-close", "core:window:allow-set-focus", "core:window:allow-show"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-close",
+    "core:window:allow-set-focus",
+    "core:window:allow-show",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-set-always-on-top",
+    "allow-film-pip-chiudi",
+    "allow-film-pip-trascina",
+    "allow-film-pip-alterna-misura",
+    "allow-film-pip-imposta-misura",
+    "allow-film-pip-e-grande",
+    "allow-film-pip-aperto"
+  ]
 }

@@ -12,6 +12,16 @@ type VcDesktop = {
   /** apre la finestra OS «Vinili Film» (Go Live Discord); può restituire Promise<boolean> */
   openFilmPip?: (url: string) => void | boolean | Promise<boolean>;
   closeFilmPip?: () => void;
+  /** trascina la finestra PiP film (pointerdown sulla maniglia) */
+  dragFilmPip?: () => void;
+  /** alterna misura PiP film (piccolo ↔ grande) */
+  toggleFilmPipSize?: () => boolean | Promise<boolean>;
+  /** imposta misura PiP film: true = grande */
+  setFilmPipSize?: (grande: boolean) => boolean | Promise<boolean>;
+  /** true se il PiP film è in misura grande */
+  filmPipIsLarge?: () => boolean | Promise<boolean>;
+  /** true se la finestra OS PiP film è aperta */
+  filmPipOpen?: () => boolean | Promise<boolean>;
   /** dalla 0.5.7: apre l'invito Discord */
   openDiscord?: () => void;
   /** dalla 0.5.7: salva un URL https in Downloads/Vinili */
@@ -145,6 +155,102 @@ export function desktopCloseFilmPip(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Inizia il drag della finestra PiP (chiamare su pointerdown della maniglia). */
+export function desktopDragFilmPip(): boolean {
+  const d = bridge();
+  if (typeof d?.dragFilmPip === "function") {
+    try {
+      d.dragFilmPip();
+      return true;
+    } catch {
+      /* ignore */
+    }
+  }
+  /* fallback: comando Tauri diretto (webview PiP con bridge) */
+  try {
+    const core = (window as unknown as { __TAURI__?: { core?: { invoke?: (c: string) => unknown } } }).__TAURI__?.core;
+    if (typeof core?.invoke === "function") {
+      void core.invoke("film_pip_trascina");
+      return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+function tauriInvoke<T>(cmd: string): Promise<T | null> {
+  try {
+    const core = (window as unknown as { __TAURI__?: { core?: { invoke?: (c: string) => Promise<T> } } }).__TAURI__?.core;
+    if (typeof core?.invoke === "function") return core.invoke(cmd).catch(() => null);
+  } catch {
+    /* ignore */
+  }
+  return Promise.resolve(null);
+}
+
+/** Alterna piccolo ↔ grande sul PiP film OS. `true` = ora è grande. */
+export async function desktopToggleFilmPipSize(): Promise<boolean> {
+  const d = bridge();
+  if (typeof d?.toggleFilmPipSize === "function") {
+    try {
+      return Boolean(await Promise.resolve(d.toggleFilmPipSize()));
+    } catch {
+      /* fall through */
+    }
+  }
+  const r = await tauriInvoke<boolean>("film_pip_alterna_misura");
+  return Boolean(r);
+}
+
+/** Imposta misura esplicita (evita invertire se lo stato era fuori sync). `true` = grande. */
+export async function desktopSetFilmPipSize(grande: boolean): Promise<boolean | null> {
+  const d = bridge();
+  if (typeof d?.setFilmPipSize === "function") {
+    try {
+      return Boolean(await Promise.resolve(d.setFilmPipSize(grande)));
+    } catch {
+      /* fall through */
+    }
+  }
+  try {
+    const core = (window as unknown as { __TAURI__?: { core?: { invoke?: (c: string, a?: object) => Promise<boolean> } } }).__TAURI__?.core;
+    if (typeof core?.invoke === "function") {
+      return Boolean(await core.invoke("film_pip_imposta_misura", { grande: Boolean(grande) }));
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+export async function desktopFilmPipIsLarge(): Promise<boolean> {
+  const d = bridge();
+  if (typeof d?.filmPipIsLarge === "function") {
+    try {
+      return Boolean(await Promise.resolve(d.filmPipIsLarge()));
+    } catch {
+      /* fall through */
+    }
+  }
+  const r = await tauriInvoke<boolean>("film_pip_e_grande");
+  return Boolean(r);
+}
+
+/** true se la finestra OS «Vinili Film» esiste ed è visibile. */
+export async function desktopFilmPipOpen(): Promise<boolean> {
+  const d = bridge();
+  if (typeof d?.filmPipOpen === "function") {
+    try {
+      return Boolean(await Promise.resolve(d.filmPipOpen()));
+    } catch {
+      /* fall through */
+    }
+  }
+  const r = await tauriInvoke<boolean>("film_pip_aperto");
+  return Boolean(r);
 }
 
 export function desktopOpenDiscord(): boolean {

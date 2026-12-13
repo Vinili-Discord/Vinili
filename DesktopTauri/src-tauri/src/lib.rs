@@ -72,9 +72,15 @@ const BARRA_JS: &str = r##"
   /* iframe (Windows inietta gli init script anche lì): non toccare */
   try { if (window.top && window.top !== window) return; } catch (e) { return; }
   if (window.__vcDesktopKiosk) return;
-  var VER = 4;
+  var VER = 5;
   var H = 28;
   var LOGO = "https://cdn.vinili.xyz/images/logo-disco.png";
+  var LOGO_FALLBACKS = [
+    "https://vinili.xyz/images/logo-disco.png",
+    "https://www.vinili.xyz/images/logo-disco.png",
+    "https://vinili.xyz/logo-disco.png",
+    "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#1a0b2e"/><circle cx="32" cy="32" r="22" fill="none" stroke="#e255ff" stroke-width="3"/><circle cx="32" cy="32" r="6" fill="#e255ff"/></svg>')
+  ];
   var mac = window.__vcDesktopOs === "macos";
   var core = function () { return window.__TAURI__ && window.__TAURI__.core; };
   var invoke = function (cmd, args) { var c = core(); return c ? c.invoke(cmd, args || {}).catch(function () { return null; }) : Promise.resolve(null); };
@@ -151,10 +157,25 @@ const BARRA_JS: &str = r##"
       '<button class="l riduci" data-a="riduci" aria-label="Riduci a icona" title="Riduci a icona">' + ico.riduci + '</button>' +
       '<button class="l ingrandisci" data-a="ingrandisci" aria-label="Ingrandisci" title="Ingrandisci">' + ico.ingrandisci + '</button>' +
       '</div>') +
-    '<div class="titolo"><img class="logo" src="' + LOGO + '" alt="" width="15" height="15" decoding="async"/><b>Vinili</b></div>' +
+    '<div class="titolo"><img class="logo" src="' + LOGO + '" alt="" width="15" height="15" decoding="async" data-logo-i="0"/><b>Vinili</b></div>' +
     '</div>';
 
   var host = null, bar = null;
+  var wireLogo = function (root) {
+    if (!root) return;
+    var img = root.querySelector("img.logo");
+    if (!img || img.__vcLogoWired) return;
+    img.__vcLogoWired = true;
+    img.addEventListener("error", function () {
+      var i = Number(img.getAttribute("data-logo-i") || "0");
+      if (i >= LOGO_FALLBACKS.length) {
+        img.style.display = "none";
+        return;
+      }
+      img.setAttribute("data-logo-i", String(i + 1));
+      img.src = LOGO_FALLBACKS[i];
+    });
+  };
   var mount = function () {
     if (host && host.isConnected) return;
     /* fuori da body: React/Next spesso svuota body e cancellava la barra */
@@ -173,6 +194,7 @@ const BARRA_JS: &str = r##"
     var root = host.attachShadow({ mode: "open" });
     root.innerHTML = html;
     bar = root.querySelector(".bar");
+    wireLogo(root);
     if (bar && !document.hasFocus()) bar.classList.add("off");
     if (bar) bar.addEventListener("mousedown", function (e) {
       if (e.button !== 0) return;
@@ -216,7 +238,7 @@ const BARRA_JS: &str = r##"
 })();
 "##;
 
-const BRIDGE_JS: &str = r#"
+pub(crate) const BRIDGE_JS: &str = r#"
 (function () {
   if (window.vcDesktop) return;
   var core = function () { return window.__TAURI__ && window.__TAURI__.core; };
@@ -248,6 +270,34 @@ const BRIDGE_JS: &str = r#"
         : Promise.resolve(false);
     },
     closeFilmPip: function () { call("film_pip_chiudi"); },
+    /** Trascina la finestra PiP film (senza barra di sistema). */
+    dragFilmPip: function () { call("film_pip_trascina"); },
+    /** Alterna misura PiP film (piccolo ↔ grande). Promise<boolean>: true se grande. */
+    toggleFilmPipSize: function () {
+      var c = core();
+      return c
+        ? c.invoke("film_pip_alterna_misura").catch(function () { return false; })
+        : Promise.resolve(false);
+    },
+    /** Imposta misura esplicita. Promise<boolean>: true se grande. */
+    setFilmPipSize: function (grande) {
+      var c = core();
+      return c
+        ? c.invoke("film_pip_imposta_misura", { grande: !!grande }).catch(function () { return false; })
+        : Promise.resolve(false);
+    },
+    filmPipIsLarge: function () {
+      var c = core();
+      return c
+        ? c.invoke("film_pip_e_grande").catch(function () { return false; })
+        : Promise.resolve(false);
+    },
+    filmPipOpen: function () {
+      var c = core();
+      return c
+        ? c.invoke("film_pip_aperto").catch(function () { return false; })
+        : Promise.resolve(false);
+    },
     openDiscord: function () { call("apri_discord"); },
     saveMedia: function (url, name) {
       var c = core();
@@ -883,7 +933,8 @@ fn schermo_intero(app: AppHandle, on: Option<bool>) {
         if !voglio && kiosk_attivo(&app) {
             return;
         }
-        if voglio != ora {
+        /* Con on esplicito: applica sempre (su Win borderless is_fullscreen mente e il FS restava). */
+        if on.is_some() || voglio != ora {
             let _ = w.set_fullscreen(voglio);
         }
     }
@@ -1038,6 +1089,33 @@ fn apri_film_pip(app: AppHandle, url: String) -> bool {
 #[tauri::command]
 fn film_pip_chiudi(app: AppHandle) {
     film_pip::chiudi(&app);
+}
+
+#[tauri::command]
+fn film_pip_trascina(app: AppHandle) {
+    if let Some(w) = app.get_webview_window(film_pip::ETICHETTA) {
+        let _ = w.start_dragging();
+    }
+}
+
+#[tauri::command]
+fn film_pip_alterna_misura(app: AppHandle) -> bool {
+    film_pip::alterna_misura(&app)
+}
+
+#[tauri::command]
+fn film_pip_imposta_misura(app: AppHandle, grande: bool) -> bool {
+    film_pip::imposta_misura(&app, grande)
+}
+
+#[tauri::command]
+fn film_pip_e_grande() -> bool {
+    film_pip::e_grande()
+}
+
+#[tauri::command]
+fn film_pip_aperto(app: AppHandle) -> bool {
+    film_pip::aperta(&app)
 }
 
 #[tauri::command]
@@ -1565,6 +1643,11 @@ pub fn run() {
             lettore_chiudi,
             apri_film_pip,
             film_pip_chiudi,
+            film_pip_trascina,
+            film_pip_alterna_misura,
+            film_pip_imposta_misura,
+            film_pip_e_grande,
+            film_pip_aperto,
             media_volume,
             media_mute,
             media_seek,
@@ -1699,6 +1782,12 @@ pub fn run() {
             }
             WindowEvent::Destroyed if window.label() == film_pip::ETICHETTA => {
                 FILM_ESCI_ARMATO.store(false, Ordering::Relaxed);
+                /* Avvisa la main: rimonta il film (X del PiP / chiudi OS). */
+                if let Some(main) = window.app_handle().get_webview_window("main") {
+                    let _ = main.eval(
+                        "try{window.dispatchEvent(new CustomEvent('vc-film-pip-closed'))}catch(e){}",
+                    );
+                }
             }
             WindowEvent::Focused(true) if window.label() == "main" => riposo(window.app_handle(), false),
             /* il menu vicino all'orologio si chiude appena clicchi altrove */

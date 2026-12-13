@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-film-pip-trascina"
+description = "Enables the film_pip_trascina command without any pre-configured scope."
+commands.allow = ["film_pip_trascina"]
+
+[[permission]]
+identifier = "deny-film-pip-trascina"
+description = "Denies the film_pip_trascina command without any pre-configured scope."
+commands.deny = ["film_pip_trascina"]
