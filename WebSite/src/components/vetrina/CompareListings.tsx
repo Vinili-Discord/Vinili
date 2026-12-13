@@ -7,7 +7,7 @@ import { page } from "@/lib/site";
 import { SmartLink } from "@/components/SmartLink";
 
 /**
- * /vetrina/confronta/?ids=… → redirect alla scheda con tab Confronta (stile top.gg).
+ * /vetrina/?t=confronta&ids=… → redirect alla scheda con tab Confronta (stile top.gg).
  * La pagina standalone non esiste più.
  */
 export function CompareListings() {

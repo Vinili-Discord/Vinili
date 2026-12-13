@@ -37,7 +37,7 @@ const BLOCKS = [
 /** Prosa editoriale in home: community, vita sul server, cosa trovi sul sito. */
 export function HomeEditorial() {
   return (
-    <section aria-labelledby="home-editorial-heading" className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
+    <section id="about" aria-labelledby="home-editorial-heading" className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
       <Reveal className="mb-12 max-w-2xl">
         <p id="home-editorial-heading" className="text-xs font-semibold uppercase tracking-[0.3em] text-caramel">
           La community

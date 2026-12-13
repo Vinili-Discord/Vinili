@@ -96,7 +96,7 @@ export function ActivityCallParty() {
             type="button"
             onClick={() => {
               rememberPartyJoined(live.roomId);
-              router.push(page(`/music-quiz/party/?room=${encodeURIComponent(live.roomId)}`));
+              router.push(page(`/quiz/music-quiz/party/?room=${encodeURIComponent(live.roomId)}`));
             }}
             className="inline-flex h-10 items-center gap-1.5 rounded-full bg-gradient-to-r from-caramel to-ember px-5 text-xs font-bold uppercase tracking-wide text-ink"
           >

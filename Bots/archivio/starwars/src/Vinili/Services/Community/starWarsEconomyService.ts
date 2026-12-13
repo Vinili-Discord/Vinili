@@ -143,6 +143,61 @@ async function saveWarReport(report?) {
   return report;
 }
 
+/**
+ * Claim esclusivo dello slot guerra per (eventKey, hourKey).
+ * Senza questo due deploy simultanei risolvono due volte → due report (Raid/Stallo gemelli).
+ */
+async function claimWarResolveSlot(eventKey?, hourKey?) {
+  const dedupeKey = warDedupe(eventKey, hourKey);
+  try {
+    await SiteDocument.create({
+      docType: DOC_TYPE,
+      ownerId: WAR_OWNER,
+      dedupeKey,
+      guildId: "0",
+      payload: {
+        pending: true,
+        eventKey: String(eventKey || ""),
+        hourKey: String(hourKey || ""),
+        claimedAt: new Date().toISOString(),
+      },
+    });
+    return { claimed: true, dedupeKey };
+  } catch (err: any) {
+    if (Number(err?.code) === 11000) return { claimed: false, dedupeKey };
+    /* senza indice unique: se esiste già non riprovare */
+    const existing = await SiteDocument.findOne({ docType: DOC_TYPE, ownerId: WAR_OWNER, dedupeKey })
+      .select("_id")
+      .lean()
+      .catch(() => null);
+    if (existing) return { claimed: false, dedupeKey };
+    try {
+      await SiteDocument.create({
+        docType: DOC_TYPE,
+        ownerId: WAR_OWNER,
+        dedupeKey,
+        guildId: "0",
+        payload: {
+          pending: true,
+          eventKey: String(eventKey || ""),
+          hourKey: String(hourKey || ""),
+          claimedAt: new Date().toISOString(),
+        },
+      });
+      return { claimed: true, dedupeKey };
+    } catch (_) {
+      return { claimed: false, dedupeKey };
+    }
+  }
+}
+
+/** Ordine stabile left/right (alfabetico) così il registro non scambia le fazioni a seconda di chi clicca. */
+function canonicalFactionPair(a?, b?) {
+  const left = String(a || "");
+  const right = String(b || "");
+  return left <= right ? [left, right] : [right, left];
+}
+
 function publicWarSummary(payload?, viewerFactionId?) {
   if (!payload || typeof payload !== "object") return null;
   const winner = payload.winner ? String(payload.winner) : null;
@@ -237,7 +292,11 @@ async function getFactionBank(eventKey?, factionId?) {
   };
 }
 
-async function saveFactionBank(eventKey?, factionId?, bank?) {
+/**
+ * Scrittura banca. Se `expectedUpdatedAt` è valorizzato (anche null), è compare-and-swap:
+ * fallisce (return null) se un altro writer ha già salvato. Senza expected = overwrite (wipe).
+ */
+async function saveFactionBank(eventKey?, factionId?, bank?, { expectedUpdatedAt }: { expectedUpdatedAt?: string | null } = {}) {
   const nowIso = new Date().toISOString();
   const payload = {
     credits: safeInt(bank.credits),
@@ -251,15 +310,54 @@ async function saveFactionBank(eventKey?, factionId?, bank?) {
     resolvedHour: bank.resolvedHour ? String(bank.resolvedHour).slice(0, 13) : null,
     updatedAt: nowIso,
   };
-  await SiteDocument.findOneAndUpdate(
-    { docType: DOC_TYPE, ownerId: BANK_OWNER, dedupeKey: bankDedupe(eventKey, factionId) },
+  const dedupeKey = bankDedupe(eventKey, factionId);
+  const filter: Record<string, unknown> = { docType: DOC_TYPE, ownerId: BANK_OWNER, dedupeKey };
+  const cas = arguments.length >= 4 && Object.prototype.hasOwnProperty.call(arguments[3] || {}, "expectedUpdatedAt");
+  if (cas) {
+    if (expectedUpdatedAt) filter["payload.updatedAt"] = expectedUpdatedAt;
+    else {
+      filter.$or = [
+        { "payload.updatedAt": { $exists: false } },
+        { "payload.updatedAt": null },
+        { "payload.updatedAt": "" },
+      ];
+    }
+  }
+  const upsert = !cas || !expectedUpdatedAt;
+  const doc = await SiteDocument.findOneAndUpdate(
+    filter,
     {
       $set: { payload, updatedAt: new Date() },
-      $setOnInsert: { docType: DOC_TYPE, ownerId: BANK_OWNER, dedupeKey: bankDedupe(eventKey, factionId), guildId: "0" },
+      ...(upsert
+        ? { $setOnInsert: { docType: DOC_TYPE, ownerId: BANK_OWNER, dedupeKey, guildId: "0" } }
+        : {}),
     },
-    { upsert: true },
+    { upsert, new: true },
   ).catch(() => null);
+  if (cas && !doc) return null;
+  if (bank && typeof bank === "object") bank.updatedAt = nowIso;
   return payload;
+}
+
+const BANK_CAS_TRIES = 12;
+
+/** Lettura-modifica-scrittura con retry se un altro processo ha salvato in mezzo. */
+async function mutateFactionBank(eventKey?, factionId?, fn?) {
+  for (let i = 0; i < BANK_CAS_TRIES; i++) {
+    const bank = await getFactionBank(eventKey, factionId);
+    const expectedUpdatedAt = bank.updatedAt || null;
+    const result = await fn(bank);
+    if (result && result.abort) return result;
+    const saved = await saveFactionBank(eventKey, factionId, bank, { expectedUpdatedAt });
+    if (saved) return { ok: true, bank, result: result && result.value };
+  }
+  return {
+    ok: false,
+    abort: true,
+    status: 409,
+    error: "bank_busy",
+    message: "Banca fazione occupata, riprova tra un attimo.",
+  };
 }
 
 /** Overlay arsenale fazione su wallet pubblico (truppe + bacta/sconto). */
@@ -310,8 +408,14 @@ function isHourResolved(bank?, hourKey?) {
  * Scrive sempre un resoconto nel registro guerre.
  */
 async function resolveBattleForHour(eventKey?, leftId?, rightId?, epoch?, hourKey?) {
-  let left = await getFactionBank(eventKey, leftId);
-  let right = await getFactionBank(eventKey, rightId);
+  const [canonLeftId, canonRightId] = canonicalFactionPair(leftId, rightId);
+  const claim = await claimWarResolveSlot(eventKey, hourKey);
+  if (!claim.claimed) {
+    return { ok: true, alreadyResolved: true, hourKey };
+  }
+
+  let left = await getFactionBank(eventKey, canonLeftId);
+  let right = await getFactionBank(eventKey, canonRightId);
   if (isHourResolved(left, hourKey) || isHourResolved(right, hourKey)) {
     return { ok: true, alreadyResolved: true, hourKey };
   }
@@ -342,8 +446,8 @@ async function resolveBattleForHour(eventKey?, leftId?, rightId?, epoch?, hourKe
     applyCombatOutcome(right, hourKey, 1);
     left.resolvedHour = hourKey;
     right.resolvedHour = hourKey;
-    await saveFactionBank(eventKey, leftId, left);
-    await saveFactionBank(eventKey, rightId, right);
+    await saveFactionBank(eventKey, canonLeftId, left);
+    await saveFactionBank(eventKey, canonRightId, right);
   } else {
     const leftPower = unitPower(leftBefore, epoch);
     const rightPower = unitPower(rightBefore, epoch);
@@ -357,21 +461,20 @@ async function resolveBattleForHour(eventKey?, leftId?, rightId?, epoch?, hourKe
         rightFactor = 0.55;
         message = "Scontro pieno in parità: entrambe le fazioni tengono il 55%.";
       } else {
-        winner = leftPower > rightPower ? leftId : rightId;
-        leftFactor = winner === leftId ? WAR_WIN_KEEP : WAR_ENGAGE_LOSE_KEEP;
-        rightFactor = winner === rightId ? WAR_WIN_KEEP : WAR_ENGAGE_LOSE_KEEP;
+        winner = leftPower > rightPower ? canonLeftId : canonRightId;
+        leftFactor = winner === canonLeftId ? WAR_WIN_KEEP : WAR_ENGAGE_LOSE_KEEP;
+        rightFactor = winner === canonRightId ? WAR_WIN_KEEP : WAR_ENGAGE_LOSE_KEEP;
         message = `Scontro pieno: prevale ${factionLabelSafe(epoch, winner)}. Vincitore 70%, sconfitto 40% delle forze.`;
       }
     } else {
       /* Raid: chi ha più potenza vince e non perde nulla, chi perde tiene il 70%. In parità vince chi difende. */
       mode = "raid";
-      const attackerId = leftAttack ? leftId : rightId;
-      const defenderId = leftAttack ? rightId : leftId;
+      const attackerId = leftAttack ? canonLeftId : canonRightId;
       const attackerPower = leftAttack ? leftPower : rightPower;
       const defenderPower = leftAttack ? rightPower : leftPower;
-      winner = attackerPower > defenderPower ? attackerId : defenderId;
-      leftFactor = winner === leftId ? 1.0 : WAR_RAID_LOSE_KEEP;
-      rightFactor = winner === rightId ? 1.0 : WAR_RAID_LOSE_KEEP;
+      winner = attackerPower > defenderPower ? attackerId : leftAttack ? canonRightId : canonLeftId;
+      leftFactor = winner === canonLeftId ? 1.0 : WAR_RAID_LOSE_KEEP;
+      rightFactor = winner === canonRightId ? 1.0 : WAR_RAID_LOSE_KEEP;
       message = `Raid: prevale ${factionLabelSafe(epoch, winner)}. Il vincitore tiene tutte le truppe, lo sconfitto il 70%.`;
     }
 
@@ -379,12 +482,12 @@ async function resolveBattleForHour(eventKey?, leftId?, rightId?, epoch?, hourKe
     applyCombatOutcome(right, hourKey, rightFactor);
     /* Bottino: al vincitore il 25% del valore delle truppe perse dallo sconfitto. */
     if (winner) {
-      const loserBefore = winner === leftId ? rightBefore : leftBefore;
-      const loserFactor = winner === leftId ? rightFactor : leftFactor;
+      const loserBefore = winner === canonLeftId ? rightBefore : leftBefore;
+      const loserFactor = winner === canonLeftId ? rightFactor : leftFactor;
       const lostValue = unitsValue(unitsDiff(loserBefore, scaleUnits(loserBefore, loserFactor)), epoch);
       const credits = Math.floor(lostValue * WAR_SPOILS_SHARE);
       if (credits > 0) {
-        const winBank = winner === leftId ? left : right;
+        const winBank = winner === canonLeftId ? left : right;
         winBank.credits = safeInt(winBank.credits) + credits;
         spoils = { factionId: winner, credits };
         message += ` Bottino: +${credits.toLocaleString("it-IT")} crediti alla banca.`;
@@ -392,12 +495,12 @@ async function resolveBattleForHour(eventKey?, leftId?, rightId?, epoch?, hourKe
     }
     left.resolvedHour = hourKey;
     right.resolvedHour = hourKey;
-    await saveFactionBank(eventKey, leftId, left);
-    await saveFactionBank(eventKey, rightId, right);
+    await saveFactionBank(eventKey, canonLeftId, left);
+    await saveFactionBank(eventKey, canonRightId, right);
   }
 
   const leftSide = buildSideReport({
-    factionId: leftId,
+    factionId: canonLeftId,
     epoch,
     stance: leftStance,
     deployed: leftCombat.deployed,
@@ -406,7 +509,7 @@ async function resolveBattleForHour(eventKey?, leftId?, rightId?, epoch?, hourKe
     hangarAfter: left.units,
   });
   const rightSide = buildSideReport({
-    factionId: rightId,
+    factionId: canonRightId,
     epoch,
     stance: rightStance,
     deployed: rightCombat.deployed,
@@ -447,8 +550,8 @@ async function resolveBattleForHour(eventKey?, leftId?, rightId?, epoch?, hourKe
     hourKey,
     mode,
     winner,
-    leftId,
-    rightId,
+    leftId: canonLeftId,
+    rightId: canonRightId,
     leftFactor,
     rightFactor,
     message,
@@ -473,9 +576,19 @@ async function listWarReports(client?, { limit = 40, viewerFactionId = null } = 
     .limit(lim)
     .lean()
     .catch(() => []);
-  const wars = (docs || [])
-    .map((d?) => publicWarSummary(d?.payload, viewerFactionId))
-    .filter(Boolean);
+  const seenHours = new Set();
+  const wars = [];
+  for (const d of docs || []) {
+    const payload = d?.payload && typeof d.payload === "object" ? d.payload : null;
+    if (!payload || payload.pending) continue;
+    const summary = publicWarSummary(payload, viewerFactionId);
+    if (!summary) continue;
+    /* Duplicati storici da race: tieni solo il più recente per ora. */
+    const hk = String(summary.hourKey || summary.id || "");
+    if (hk && seenHours.has(hk)) continue;
+    if (hk) seenHours.add(hk);
+    wars.push(summary);
+  }
   return { ok: true, eventKey, wars, count: wars.length };
 }
 
@@ -497,9 +610,11 @@ async function getWarReport(client?, { warId, viewerFactionId = null }: { warId?
   return {
     ok: true,
     status: 200,
+    /* Non sovrascrivere left/right con publicWarSummary (solo conteggi, senza rows). */
     war: {
       ...payload,
-      ...summary,
+      modeLabel: summary?.modeLabel || payload.modeLabel || modeLabel(payload.mode),
+      winnerLabel: summary?.winnerLabel || payload.winnerLabel || null,
       youWon: summary?.youWon ?? null,
     },
   };
@@ -533,9 +648,12 @@ async function addFactionBankCredits(client?, factionId?, amount?, { guildId = n
   if (!fid || add <= 0) return { ok: false, credits: 0 };
   const cfg = resolveStarWarsEventConfig(client);
   const eventKey = cfg.eventKey || ADVENT_EVENT_KEY;
-  const bank = await getFactionBank(eventKey, fid);
-  bank.credits = safeInt(bank.credits) + add;
-  await saveFactionBank(eventKey, fid, bank);
+  const mutated = await mutateFactionBank(eventKey, fid, (bank) => {
+    bank.credits = safeInt(bank.credits) + add;
+    return { value: { credits: bank.credits } };
+  });
+  if (!mutated.ok) return { ok: false, credits: 0 };
+  const bank = mutated.bank;
   const uid = normalizeId(userId);
   const gid = normalizeId(guildId);
   if (uid && gid) {
@@ -627,9 +745,19 @@ async function depositPersonalCreditsToFaction(
     };
   }
 
-  const bank = await getFactionBank(eventKey, wallet.factionId);
-  bank.credits = safeInt(bank.credits) + add;
-  await saveFactionBank(eventKey, wallet.factionId, bank);
+  const mutated = await mutateFactionBank(eventKey, wallet.factionId, (bank) => {
+    bank.credits = safeInt(bank.credits) + add;
+    return { value: true };
+  });
+  if (!mutated.ok) {
+    return {
+      ok: false,
+      status: 409,
+      error: "bank_busy",
+      message: mutated.message || "Banca fazione occupata, riprova.",
+    };
+  }
+  const bank = mutated.bank;
   try {
     void (require("./starWarsFactionAnnouncementsService") as typeof import("./starWarsFactionAnnouncementsService")).announceBankIncome(client, { factionId: wallet.factionId, amount: add, userId: u, reason: "versamento" });
   } catch (_) {}
@@ -810,19 +938,32 @@ async function buyUnit(client, { guildId, userId, unitId, qty = 1 }) {
   const cost = Math.max(1, Math.floor(baseCost * discountMult));
 
   /* Shop truppe: paga SOLO dalla banca fazione (non crediti personali). */
-  const bank = await getFactionBank(eventKey, wallet.factionId);
-  if (safeInt(bank.credits) < cost) {
+  const mutated = await mutateFactionBank(eventKey, wallet.factionId, (bank) => {
+    if (safeInt(bank.credits) < cost) {
+      return {
+        abort: true,
+        ok: false,
+        status: 409,
+        error: "insufficient_bank_credits",
+        message: `Crediti banca insufficienti (banca: ${safeInt(bank.credits).toLocaleString("it-IT")}).`,
+        bankCredits: safeInt(bank.credits),
+      };
+    }
+    bank.credits = safeInt(bank.credits) - cost;
+    bank.units = bank.units && typeof bank.units === "object" ? { ...bank.units } : {};
+    bank.units[uid] = safeInt(bank.units[uid]) + amount;
+    return { value: { credits: bank.credits } };
+  });
+  if (!mutated.ok) {
+    if (mutated.abort) return mutated;
     return {
       ok: false,
       status: 409,
-      error: "insufficient_bank_credits",
-      message: `Crediti banca insufficienti (banca: ${safeInt(bank.credits).toLocaleString("it-IT")}).`,
-      bankCredits: safeInt(bank.credits),
+      error: "bank_busy",
+      message: mutated.message || "Banca fazione occupata, riprova.",
     };
   }
-  bank.credits = safeInt(bank.credits) - cost;
-  bank.units[uid] = safeInt(bank.units[uid]) + amount;
-  await saveFactionBank(eventKey, wallet.factionId, bank);
+  const bank = mutated.bank;
   try {
     (require("./starWarsFactionAnnouncementsService") as typeof import("./starWarsFactionAnnouncementsService")).announceTroopPurchase(client, {
       userId: u,
@@ -899,74 +1040,140 @@ async function attackFaction(
   const hourKey = currentHourKey();
   await resolveStaleHours(eventKey, myId, enemyId, epoch, hourKey);
 
-  let myBank = await getFactionBank(eventKey, myId);
-  if (stanceForHour(myBank, hourKey) || (myBank.lastAttackAt && String(myBank.lastAttackAt).startsWith(hourKey))) {
-    return {
-      ok: false,
-      status: 429,
-      error: "cooldown",
-      message: "La fazione ha già scelto per quest'ora.",
-    };
-  }
-
+  const stance = defend ? "defend" : "attack";
+  let deployed: Record<string, number> = {};
+  let canUpdateDeploy = false;
   let bactaUsed = false;
   let bactaHealed = null;
-  if (useBacta && !defend) {
-    const { computeBactaHeal } = require("./starWarsUtilityItemsService") as typeof import("./starWarsUtilityItemsService");
-    const bactaQty = safeInt(myBank.items?.bacta);
-    if (bactaQty < 1) {
-      return {
-        ok: false,
-        status: 409,
-        error: "no_bacta",
-        message: "La fazione non ha Bacta da usare in attacco.",
-      };
-    }
-    const heal = computeBactaHeal(myBank.units);
-    if (!heal.hadArmy) {
-      return {
-        ok: false,
-        status: 409,
-        error: "no_army",
-        message: "Non ci sono truppe nell'arsenale della fazione da curare con Bacta.",
-      };
-    }
-    myBank.items = { ...(myBank.items || {}) };
-    const left = bactaQty - 1;
-    if (left > 0) myBank.items.bacta = left;
-    else delete myBank.items.bacta;
-    myBank.units = heal.after;
-    bactaUsed = true;
-    bactaHealed = heal.healed;
-  }
 
-  const deployed = normalizeDeploy(deploy, myBank.units);
-  if (unitCount(deployed) < 1) {
+  const mutated = await mutateFactionBank(eventKey, myId, (myBank) => {
+    const existingStance = stanceForHour(myBank, hourKey);
+    canUpdateDeploy = Boolean(existingStance) && !isHourResolved(myBank, hourKey);
+
+    if (isHourResolved(myBank, hourKey)) {
+      return {
+        abort: true,
+        ok: false,
+        status: 429,
+        error: "cooldown",
+        message: "La fazione ha già scelto per quest'ora.",
+      };
+    }
+    if (!existingStance && myBank.lastAttackAt && String(myBank.lastAttackAt).startsWith(hourKey)) {
+      return {
+        abort: true,
+        ok: false,
+        status: 429,
+        error: "cooldown",
+        message: "La fazione ha già scelto per quest'ora.",
+      };
+    }
+    if (existingStance && !canUpdateDeploy) {
+      return {
+        abort: true,
+        ok: false,
+        status: 429,
+        error: "cooldown",
+        message: "La fazione ha già scelto per quest'ora.",
+      };
+    }
+
+    if (canUpdateDeploy) {
+      if (normalizeStance(existingStance) !== stance) {
+        return {
+          abort: true,
+          ok: false,
+          status: 409,
+          error: "stance_locked",
+          message:
+            "Hai già dichiarato attacco o difesa per quest'ora: puoi solo modificare quante truppe schierare, non cambiare modalità.",
+        };
+      }
+      if (useBacta) {
+        return {
+          abort: true,
+          ok: false,
+          status: 409,
+          error: "bacta_locked",
+          message: "Bacta si usa solo al primo schieramento dell'ora.",
+        };
+      }
+      myBank.units = addUnits(myBank.units || {}, myBank.stanceUnits || {});
+      myBank.stanceUnits = {};
+    }
+
+    bactaUsed = false;
+    bactaHealed = null;
+    if (useBacta && !defend) {
+      const { computeBactaHeal } = require("./starWarsUtilityItemsService") as typeof import("./starWarsUtilityItemsService");
+      const bactaQty = safeInt(myBank.items?.bacta);
+      if (bactaQty < 1) {
+        return {
+          abort: true,
+          ok: false,
+          status: 409,
+          error: "no_bacta",
+          message: "La fazione non ha Bacta da usare in attacco.",
+        };
+      }
+      const heal = computeBactaHeal(myBank.units);
+      if (!heal.hadArmy) {
+        return {
+          abort: true,
+          ok: false,
+          status: 409,
+          error: "no_army",
+          message: "Non ci sono truppe nell'arsenale della fazione da curare con Bacta.",
+        };
+      }
+      myBank.items = { ...(myBank.items || {}) };
+      const left = bactaQty - 1;
+      if (left > 0) myBank.items.bacta = left;
+      else delete myBank.items.bacta;
+      myBank.units = heal.after;
+      bactaUsed = true;
+      bactaHealed = heal.healed;
+    }
+
+    deployed = normalizeDeploy(deploy, myBank.units);
+    if (unitCount(deployed) < 1) {
+      return {
+        abort: true,
+        ok: false,
+        status: 400,
+        error: "no_deploy",
+        message: "Schiera almeno un'unità dall'arsenale della fazione.",
+      };
+    }
+
+    myBank.units = subtractUnits(myBank.units, deployed);
+    myBank.stanceUnits = deployed;
+    myBank.stance = stance;
+    myBank.stanceHour = hourKey;
+    myBank.lastAttackAt = new Date().toISOString();
+    return { value: true };
+  });
+  if (!mutated.ok) {
+    if (mutated.abort) return mutated;
     return {
       ok: false,
-      status: 400,
-      error: "no_deploy",
-      message: "Schiera almeno un'unità dall'arsenale della fazione.",
+      status: 409,
+      error: "bank_busy",
+      message: mutated.message || "Banca fazione occupata, riprova.",
     };
   }
-
-  myBank.units = subtractUnits(myBank.units, deployed);
-  myBank.stanceUnits = deployed;
-  const stance = defend ? "defend" : "attack";
-  myBank.stance = stance;
-  myBank.stanceHour = hourKey;
-  myBank.lastAttackAt = new Date().toISOString();
-  await saveFactionBank(eventKey, myId, myBank);
 
   const enemyBank = await getFactionBank(eventKey, enemyId);
   const enemyStance = stanceForHour(enemyBank, hourKey);
 
   if (!enemyStance) {
+    const updated = canUpdateDeploy;
     return {
       ok: true,
       status: 200,
       mode: defend ? "defend_pending" : "attack_pending",
       pending: true,
+      updated,
       hourKey,
       stance,
       deploy: deployed,
@@ -974,9 +1181,11 @@ async function attackFaction(
       deployPower: unitPower(deployed, epoch),
       bactaUsed,
       bactaHealed,
-      message: defend
-        ? "Difesa dichiarata con le forze schierate. Se l'avversario attacca quest'ora vince chi ha più potenza (in parità la difesa); se nessuno attacca, le truppe tornano nell'hangar."
-        : "Attacco dichiarato con le forze schierate. In attesa della scelta avversaria quest'ora.",
+      message: updated
+        ? "Schieramento aggiornato."
+        : defend
+          ? "Difesa dichiarata."
+          : "Attacco dichiarato.",
     };
   }
 
@@ -1068,9 +1277,28 @@ async function getEconomySnapshot(client, { guildId, userId }) {
 
   const walletOut = wallet ? await attachFactionArsenalToWallet(wallet, eventKey) : null;
   let bankCredits = 0;
+  let ownStance = null;
+  let ownPending = false;
+  let ownHourActed = false;
+  let ownStanceUnits = {};
+  let ownDeployCount = 0;
+  let ownDeployPower = 0;
+  let ownHangarUnits = {};
   if (walletOut?.factionId) {
     const ownBank = await getFactionBank(eventKey, walletOut.factionId);
+    ownHangarUnits = ownBank.units && typeof ownBank.units === "object" ? { ...ownBank.units } : {};
     bankCredits = safeInt(ownBank.credits);
+    ownStance = stanceForHour(ownBank, hourKey);
+    ownPending = Boolean(ownStance && ownBank.resolvedHour !== hourKey);
+    ownHourActed =
+      Boolean(ownStance) ||
+      isHourResolved(ownBank, hourKey) ||
+      (Boolean(ownBank.lastAttackAt) && String(ownBank.lastAttackAt).startsWith(hourKey));
+    if (ownStance && ownBank.stanceUnits && typeof ownBank.stanceUnits === "object") {
+      ownStanceUnits = { ...ownBank.stanceUnits };
+      ownDeployCount = unitCount(ownStanceUnits);
+      ownDeployPower = unitPower(ownStanceUnits, epoch);
+    }
   }
   let canBuyTroops = false;
   let canWar = false;
@@ -1081,6 +1309,7 @@ async function getEconomySnapshot(client, { guildId, userId }) {
     canWar = Boolean(perms.war);
   } catch (_) {}
   const economyGate = Boolean(features.economyOn) || !cfg.publicEnabled;
+  const warOpen = economyGate && canWar && (!ownHourActed || ownPending);
 
   return {
     ok: true,
@@ -1095,7 +1324,15 @@ async function getEconomySnapshot(client, { guildId, userId }) {
     canBuyTroops,
     canWar,
     buyEnabled: economyGate && canBuyTroops,
-    attackEnabled: economyGate && canWar,
+    attackEnabled: warOpen,
+    hourKey,
+    stance: ownStance,
+    pendingStance: ownPending,
+    hourActed: ownHourActed,
+    stanceUnits: ownPending ? ownStanceUnits : {},
+    hangarUnits: ownHangarUnits,
+    deployCount: ownPending ? ownDeployCount : 0,
+    deployPower: ownPending ? ownDeployPower : 0,
   };
 }
 
@@ -1126,7 +1363,7 @@ async function getFactionHubSnapshot(client, { guildId, userId }) {
   const bank = await getFactionBank(eventKey, wallet.factionId);
   const hourKey = currentHourKey();
   const power = unitPower(bank.units, epoch);
-  const unitCount = Object.values(bank.units || {}).reduce((a?, n?) => a + safeInt(n), 0);
+  const hangarCount = Object.values(bank.units || {}).reduce((a?, n?) => a + safeInt(n), 0);
   const shopCatalog = publicShopCatalog(epoch, wallet.factionId);
   const unitLabels = Object.fromEntries((shopCatalog.units || []).map((x?) => [x.id, x.label]));
 
@@ -1168,6 +1405,27 @@ async function getFactionHubSnapshot(client, { guildId, userId }) {
   const canWar = Boolean(rank?.canWar);
   const canManageRanks = Boolean(rank?.canManageRanks);
   const economyGate = Boolean(features.economyOn) || !cfg.publicEnabled;
+  const ownStance = stanceForHour(bank, hourKey);
+  const ownPending = Boolean(ownStance && bank.resolvedHour !== hourKey);
+  const ownHourActed =
+    Boolean(ownStance) ||
+    isHourResolved(bank, hourKey) ||
+    (Boolean(bank.lastAttackAt) && String(bank.lastAttackAt).startsWith(hourKey));
+  const warOpen = economyGate && canWar && (!ownHourActed || ownPending);
+  let ownStanceUnits = {};
+  let ownDeployCount = 0;
+  let ownDeployPower = 0;
+  try {
+    if (ownStance && bank.stanceUnits && typeof bank.stanceUnits === "object") {
+      ownStanceUnits = { ...bank.stanceUnits };
+      ownDeployCount = unitCount(ownStanceUnits);
+      ownDeployPower = unitPower(ownStanceUnits, epoch);
+    }
+  } catch (_) {
+    ownStanceUnits = {};
+    ownDeployCount = 0;
+    ownDeployPower = 0;
+  }
 
   let shop = null;
   let shopDiscountMult = 1;
@@ -1206,19 +1464,23 @@ async function getFactionHubSnapshot(client, { guildId, userId }) {
     canWar,
     canManageRanks,
     buyEnabled: economyGate && canBuyTroops,
-    attackEnabled: economyGate && canWar,
+    attackEnabled: warOpen,
     shop,
     shopDiscountMult,
     hourKey,
-    stance: stanceForHour(bank, hourKey),
-    pendingStance: Boolean(stanceForHour(bank, hourKey) && bank.resolvedHour !== hourKey),
+    stance: ownStance,
+    pendingStance: ownPending,
+    hourActed: ownHourActed,
+    stanceUnits: ownPending ? ownStanceUnits : {},
+    deployCount: ownPending ? ownDeployCount : 0,
+    deployPower: ownPending ? ownDeployPower : 0,
     bank: {
       credits: bankCredits,
       units: bank.units || {},
       items: bank.items || {},
       buffs,
       power,
-      unitCount,
+      unitCount: hangarCount,
       lastAttackAt: bank.lastAttackAt || null,
     },
     contribution: {

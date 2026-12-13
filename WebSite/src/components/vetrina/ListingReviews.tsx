@@ -67,7 +67,7 @@ export function ListingReviews({ listing, onAggregate }: { listing: BoardListing
     <Panel
       title="Recensioni"
       right={
-        <SmartLink href={page("/vetrina/linee-guida-recensioni/")} className="text-xs text-crema/45 hover:text-ember">
+        <SmartLink href={page("/vetrina/?t=linee-guida")} className="text-xs text-crema/45 hover:text-ember">
           Linee Guida
         </SmartLink>
       }

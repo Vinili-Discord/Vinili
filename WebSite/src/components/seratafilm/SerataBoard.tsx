@@ -642,7 +642,7 @@ export function SerataBoard() {
     setCinemaDismissed(false);
     applyCinemaChrome(false);
     exitFs();
-    router.push(page("/seratafilm/grazie/"));
+    router.push(page("/seratafilm/?t=grazie"));
   }, [router]);
 
   const enterCinema = useCallback((opts?: { browserFs?: boolean; force?: boolean }) => {

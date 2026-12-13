@@ -30,6 +30,40 @@ import { LINGUE, TRADUZIONI, SICUREZZA } from "./_lingue.js";
 
 const LINGUA_RE = new RegExp(`^/(${LINGUE.join("|")})(?=/|$)`);
 
+/** Pagine tolte: il testo sta in home. Incluse slug storiche localizzate. */
+const PAGINE_IN_HOME = new Set([
+  "chi-siamo",
+  "server-discord-italiano",
+  "who-we-are",
+  "quienes-somos",
+  "qui-sommes-nous",
+  "uber-uns",
+  "quem-somos",
+  "o-nas",
+  "guanyu-women",
+  "watashitachi-ni-tsuite",
+  "uri-sogae",
+  "man-nahnu",
+  "over-ons",
+  "hakkimizda",
+  "hamare-bare-mein",
+  "tentang-kami",
+  "pro-nas",
+  "ve-chung-toi",
+  "despre-noi",
+  "om-oss",
+]);
+
+function redirectHome(url) {
+  return Response.redirect(new URL(`/${url.search}`, url.origin), 301);
+}
+
+function segmentoPagina(pathname, lang) {
+  const parts = String(pathname || "/").split("/").filter(Boolean);
+  if (lang && parts[0] === lang) return parts[1] || "";
+  return parts[0] || "";
+}
+
 /**
  * Lingua nell'indirizzo: /it/classifiche/ e /en/leaderboards/ mostrano la pagina italiana /classifiche/
  * (anche i dati di navigazione …/__next.*.txt). L'indirizzo nel browser resta quello con la lingua.
@@ -45,6 +79,9 @@ async function servePaginaConLingua(context, url, lang) {
   /* cartella senza «/» finale: la si aggiunge (altrimenti Pages rimanda all'indirizzo senza lingua) */
   const ultimo = rest.split("/").pop() || "";
   if (!rest.endsWith("/") && !ultimo.includes(".")) rest += "/";
+  if (rest === "/chi-siamo/" || rest === "/server-discord-italiano/") {
+    return redirectHome(url);
+  }
   const asset = new URL(`${rest}${url.search}`, url.origin);
   const res = await context.env.ASSETS.fetch(new Request(asset, context.request));
   const out = new Response(res.body, res);
@@ -57,6 +94,12 @@ export async function onRequest(context) {
   const { request, next } = context;
   const url = new URL(request.url);
   const lang = LINGUA_RE.exec(url.pathname)?.[1];
+  if (
+    (request.method === "GET" || request.method === "HEAD") &&
+    PAGINE_IN_HOME.has(segmentoPagina(url.pathname, lang))
+  ) {
+    return redirectHome(url);
+  }
   if (lang && (request.method === "GET" || request.method === "HEAD")) {
     try {
       return await servePaginaConLingua(context, url, lang);

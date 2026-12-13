@@ -161,7 +161,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   <Check className="size-4" />
                 )}
               </span>
-              <p className="min-w-0 flex-1 text-left leading-snug">{toast.text}</p>
+              <p className="line-clamp-2 min-w-0 flex-1 text-left leading-snug">{toast.text}</p>
               {toast.action ? (
                 <button
                   type="button"

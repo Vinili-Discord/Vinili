@@ -11,6 +11,22 @@ const { isTenantBoardFeatureEnabledSync } = require("../../../../MultiGuild/core
 
 const CLIP_DISABLED_MESSAGE = "Le clip sono disattivate su questo server.";
 
+async function replacePending(pending?, message?, payload?, { ephemeralFail = false } = {}) {
+  if (pending?.editable) {
+    try {
+      await pending.edit(payload);
+      if (ephemeralFail) scheduleMessageDeletion(pending, EPHEMERAL_TTL_SHORT_MS);
+      return pending;
+    } catch (err: any) {
+      global.logger?.warn?.("[clip] pending.edit fallito:", err?.message || err);
+    }
+  }
+  const sent = await safeMessageReply(message, payload);
+  if (ephemeralFail && sent) scheduleMessageDeletion(sent, EPHEMERAL_TTL_SHORT_MS);
+  if (pending?.deletable) await pending.delete().catch(() => null);
+  return sent;
+}
+
 export = {
   name: "clip",
   allowEmptyArgs: true,
@@ -74,42 +90,53 @@ export = {
       allowedMentions: { repliedUser: false },
     });
 
-    const result = await exportClipFromCommand({
-      guild: message.guild,
-      requester: message.member || message.author,
-      voiceChannel,
-      commandChannel: message.channel,
-      client: message.client,
-      seconds: parsed.seconds,
-    });
+    let result: any = null;
+    try {
+      result = await exportClipFromCommand({
+        guild: message.guild,
+        requester: message.member || message.author,
+        voiceChannel,
+        commandChannel: message.channel,
+        client: message.client,
+        seconds: parsed.seconds,
+      });
+    } catch (err: any) {
+      global.logger?.warn?.("[clip] export throw:", err?.message || err);
+      result = { ok: false, message: "Esportazione clip fallita. Riprova tra qualche secondo." };
+    }
 
-    if (!result.ok) {
+    if (!result?.ok) {
       const failEmbed = new EmbedBuilder()
         .setColor("#ED4245")
-        .setDescription(`${E.vegax} ${result.message || "Clip non riuscita."}`);
-      if (pending?.editable) {
-        await pending.edit({ embeds: [failEmbed], components: [] }).catch(() => null);
-        scheduleMessageDeletion(pending, EPHEMERAL_TTL_SHORT_MS);
-        return;
-      }
-      const fail = await safeMessageReply(message, { embeds: [failEmbed], allowedMentions: { repliedUser: false } });
-      if (fail) scheduleMessageDeletion(fail, EPHEMERAL_TTL_SHORT_MS);
+        .setDescription(`${E.vegax} ${result?.message || "Clip non riuscita."}`);
+      await replacePending(
+        pending,
+        message,
+        { embeds: [failEmbed], components: [], allowedMentions: { repliedUser: false } },
+        { ephemeralFail: true },
+      );
       return;
     }
 
     const { withBoardDraft } = require("../../utils/boardDrafts") as typeof import("../../utils/boardDrafts");
-    if (pending?.editable) {
-      await pending
-        .edit(
-          withBoardDraft(
-            { embeds: [result.ackEmbed as any], components: [], allowedMentions: { users: [message.author.id] } },
-            { edit: true },
-          ),
-        )
-        .catch(() => null);
-      return;
-    }
+    const ackPayload = withBoardDraft(
+      { embeds: [result.ackEmbed as any], components: [], allowedMentions: { users: [message.author.id] } },
+      { edit: true },
+    );
 
-    await safeMessageReply(message, withBoardDraft({ embeds: [result.ackEmbed as any], allowedMentions: { users: [message.author.id] } }));
+    const edited = await replacePending(pending, message, ackPayload);
+    if (edited) return;
+
+    /* Ultimo tentativo: ack semplice senza draft (se Discord rifiuta V2/edit) */
+    try {
+      const plain = EmbedBuilder.from(result.ackEmbed as any);
+      await replacePending(pending, message, {
+        embeds: [plain],
+        components: [],
+        allowedMentions: { users: [message.author.id] },
+      });
+    } catch (err: any) {
+      global.logger?.warn?.("[clip] ack fallback:", err?.message || err);
+    }
   },
 };

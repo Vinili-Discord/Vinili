@@ -14,7 +14,7 @@ export function MusicQuizPartyPageClient() {
     return (
       <MusicQuizPartyJoin
         onJoined={(id) => {
-          router.replace(page(`/music-quiz/party/?room=${encodeURIComponent(id)}`));
+          router.replace(page(`/quiz/music-quiz/party/?room=${encodeURIComponent(id)}`));
         }}
       />
     );

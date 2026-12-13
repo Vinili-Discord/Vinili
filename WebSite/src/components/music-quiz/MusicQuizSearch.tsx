@@ -51,7 +51,7 @@ export function MusicQuizSearch({ onPickSlug }: { onPickSlug?: (slug: string) =>
         const all = r.data.artists || [];
         const known = all.filter((a) => (a.fans || 0) >= 500);
         const artists = (known.length >= 3 ? known : all).slice(0, 12).map((a) => ({
-          href: page(`/music-quiz/pack/?slug=artist-${a.id}`),
+          href: page(`/quiz/music-quiz/pack/?slug=artist-${a.id}`),
           name: a.name,
           cover: a.cover,
           fans: a.fans || 0,
@@ -61,7 +61,7 @@ export function MusicQuizSearch({ onPickSlug }: { onPickSlug?: (slug: string) =>
           .filter((p) => (p.trackCount || 0) >= 8)
           .slice(0, 18)
           .map((p) => ({
-            href: page(`/music-quiz/pack/?slug=${p.kind === "spotify" ? "spotify" : "playlist"}-${p.id}`),
+            href: page(`/quiz/music-quiz/pack/?slug=${p.kind === "spotify" ? "spotify" : "playlist"}-${p.id}`),
             name: p.name,
             cover: p.cover,
             sub: [p.kind === "spotify" ? "Spotify" : "Deezer", p.trackCount ? `${p.trackCount} brani` : "", p.owner || ""]
@@ -69,7 +69,7 @@ export function MusicQuizSearch({ onPickSlug }: { onPickSlug?: (slug: string) =>
               .join(" · "),
           }));
         const quizzes = (r.data.quizzes || []).map((p) => ({
-          href: page(`/music-quiz/pack/?slug=${encodeURIComponent(p.slug)}`),
+          href: page(`/quiz/music-quiz/pack/?slug=${encodeURIComponent(p.slug)}`),
           name: p.title,
           cover: p.cover,
           sub: [p.trackCount ? `${p.trackCount} brani` : "", p.authorName ? `di ${p.authorName}` : "", p.plays ? `${p.plays} partite` : ""]

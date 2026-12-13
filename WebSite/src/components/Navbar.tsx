@@ -1,19 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { useSitePathname } from "@/lib/locale-path";
+
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import {
   BookOpen,
   CalendarDays,
   ChevronDown,
   Clapperboard,
+  HandCoins,
   LayoutDashboard,
   ListChecks,
   LogOut,
   Menu,
   MessageSquareText,
   Sparkles,
+  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -157,24 +161,29 @@ function pathActive(pathname: string, href: string) {
   return p === h || p.startsWith(h);
 }
 
-/** Hub solo su `/evento/` esatto — non su avvento/gara/… (prefix match spegneva le altre). */
-function eventoLinkActive(pathname: string, href: string, id: string) {
+/** Hub `/evento/` + tab `?t=` (legacy path ancora riconosciuti). */
+function eventoLinkActive(pathname: string, href: string, id: string, search = "") {
   const p = pathname.endsWith("/") ? pathname : `${pathname}/`;
-  const h = href.endsWith("/") ? href : `${href}/`;
-  if (id === "hub" || h === "/evento/") return p === "/evento/";
-  if (h === "/puzzle/") return p === "/puzzle/" || p.startsWith("/puzzle/");
-  return p === h || p.startsWith(h);
+  const t = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("t") || "";
+  const onHub = p === "/evento/";
+  if (id === "hub") return onHub && !t;
+  if (onHub) return t === id;
+  if (id === "puzzle") return p === "/puzzle/" || p.startsWith("/puzzle/");
+  const h = href.split("?")[0] || "";
+  const hp = h.endsWith("/") ? h : `${h}/`;
+  return p === hp || p.startsWith(hp);
 }
 
 /** Dropdown “Eventi” (Accademia / Gara / Miniera / Puzzle) — blur se locked. */
 function EventoEventiDrop({ items, soon }: { items: EventoNavItemView[]; soon: string }) {
   const pathname = useSitePathname() || "/";
+  const search = useSearchParams()?.toString() || "";
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const uid = useId();
   const open = hover || pinned;
-  const groupActive = items.some((l) => !l.locked && eventoLinkActive(pathname, l.href, l.id));
+  const groupActive = items.some((l) => !l.locked && eventoLinkActive(pathname, l.href, l.id, search));
 
   const collapse = useCallback(() => {
     setHover(false);
@@ -248,7 +257,7 @@ function EventoEventiDrop({ items, soon }: { items: EventoNavItemView[]; soon: s
           >
             <ul className="py-0.5">
               {items.map((l) => {
-                const on = eventoLinkActive(pathname, l.href, l.id);
+                const on = eventoLinkActive(pathname, l.href, l.id, search);
                 const ico = <EventoNavIcon id={l.id} />;
                 return (
                   <li key={l.href}>
@@ -259,6 +268,7 @@ function EventoEventiDrop({ items, soon }: { items: EventoNavItemView[]; soon: s
                         icon={ico}
                         className="justify-start rounded-xl px-3 py-2 text-sm font-medium text-crema/45"
                       />
+
                     ) : (
                       <SmartLink
                         href={l.href}
@@ -533,7 +543,15 @@ function MobileDrawerAccount({
   const eventoOpen = isEventoPublicWindowOpen() || eventoGrace;
   const links = [
     {
-      href: page(eventoGrace ? "/evento/classifiche/" : "/evento/"),
+      href: page("/profilo/"),
+      label: t("auth.profile"),
+      icon: <UserRound className="size-4" />,
+      locked: false,
+      live: false,
+    },
+    {
+      href: page(eventoGrace ? "/evento/?t=classifiche" : "/evento/"),
+
       label: t("nav.evento"),
       icon: <Sparkles className="size-4" />,
       locked: !eventoOpen,
@@ -558,15 +576,17 @@ function MobileDrawerAccount({
     staff && user
       ? staffAccountNavFor(staff).map((x) => {
           const Icon =
-            x.href.startsWith("/seratafilm")
+            x.id === "seratafilm"
               ? Clapperboard
-              : x.href.includes("/gestione")
+              : x.id === "gestione"
                 ? Users
-                : x.href.includes("/compiti")
+                : x.id === "compiti"
                   ? ListChecks
-                  : x.href.includes("/pause")
+                  : x.id === "pause"
                     ? CalendarDays
-                    : BookOpen;
+                    : x.id === "vendite"
+                      ? HandCoins
+                      : BookOpen;
           return { href: x.href, label: x.label, icon: <Icon className="size-4" /> };
         })
       : [];
@@ -696,6 +716,8 @@ export function Navbar() {
   const { bar } = useViewAsChrome();
   const { token } = useAuth();
   const pathname = useSitePathname() || "/";
+  const eventoSearch = useSearchParams()?.toString() || "";
+
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -817,10 +839,11 @@ export function Navbar() {
                         className={cn(navUnderlineClass(false), "text-crema/45")}
                       />
                     ) : (
-                      <SmartLink href={l.href} className={navUnderlineClass(eventoLinkActive(pathname, l.href, l.id))}>
+                      <SmartLink href={l.href} className={navUnderlineClass(eventoLinkActive(pathname, l.href, l.id, eventoSearch))}>
                         <EventoNavIcon id={l.id} />
                         {l.label}
                       </SmartLink>
+
                     )}
                   </li>
                 ))}
@@ -948,7 +971,7 @@ export function Navbar() {
                         </SmartLink>
                       </li>
                       {eventoPrimary.map((l) => {
-                        const on = eventoLinkActive(pathname, l.href, l.id);
+                        const on = eventoLinkActive(pathname, l.href, l.id, eventoSearch);
                         const ico = <EventoNavIcon id={l.id} />;
                         return (
                           <li key={l.href}>
@@ -979,6 +1002,7 @@ export function Navbar() {
                           </li>
                         );
                       })}
+
                     </ul>
                   </motion.section>
                   {eventoEventi.length ? (
@@ -993,7 +1017,7 @@ export function Navbar() {
                       </h3>
                       <ul className="grid grid-cols-2 gap-2">
                         {eventoEventi.map((l) => {
-                          const on = eventoLinkActive(pathname, l.href, l.id);
+                          const on = eventoLinkActive(pathname, l.href, l.id, eventoSearch);
                           const ico = <EventoNavIcon id={l.id} />;
                           return (
                             <li key={l.href}>

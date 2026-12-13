@@ -71,7 +71,8 @@ const ROUTES: Array<[string, string]> = [
   ['vetrina/bot', 'Vetrina bot'],
   ['vetrina/server', 'Vetrina server'],
   ['vetrina/mod', 'Moderazione vetrina'],
-  ['vetrina/linee-guida-recensioni', 'Linee guida recensioni'],
+  ['vetrina/linee-guida', 'Linee guida'],
+
   ['vetrina', 'Guarda la vetrina'],
   ['dashboard/server', 'Dashboard · server'],
   ['dashboard/faq', 'Dashboard · FAQ'],

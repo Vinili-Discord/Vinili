@@ -221,7 +221,8 @@ export function buildQuadShareText(opts: {
     );
     return [`#${i + 1}`, ...lines].join("\n");
   });
-  const url = opts.playUrl || `${SITE_ORIGIN}/wordle/quattro/`;
+  const url = opts.playUrl || `${SITE_ORIGIN}/quiz/?t=quad`;
+
   return [`Vinili Quordle ${flag} ${score}`, opts.day, "", ...blocks, "", url].join("\n");
 }
 
@@ -247,7 +248,8 @@ export async function loadQuadToday(opts: {
       wordLen: Number(j.wordLen) || WORD_LEN,
       maxAttempts: Number(j.maxAttempts) || QUAD_MAX_ATTEMPTS,
       boardCount: Number(j.boardCount) || QUAD_BOARDS,
-      playUrl: String(j.playUrl || `${SITE_ORIGIN}/wordle/quattro/`),
+      playUrl: String(j.playUrl || `${SITE_ORIGIN}/quiz/?t=quad`),
+
       game: j.game && typeof j.game === "object" ? (j.game as SavedQuadGame) : null,
       locked: Boolean(j.locked),
       lockedLang,

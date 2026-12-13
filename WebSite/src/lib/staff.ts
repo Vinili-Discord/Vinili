@@ -1,6 +1,8 @@
 // Area staff: gate GET /webhooks/site-staff-access (+ flag permessi per nav e pagine).
 // Handler: Vinili/Utils/Web/siteStaffAccessApi.js
 
+import { page } from "@/lib/site";
+
 export type StaffIdentity = {
   userId: string;
   displayName: string;
@@ -32,7 +34,20 @@ export type StaffAccess = {
   permissions?: Record<string, boolean>;
 };
 
+/** Tab hub `/staff/?t=` (strumenti + sezioni path collassate). */
+export type StaffPageId =
+  | "profilo"
+  | "pm"
+  | "punti-tolti"
+  | "notifiche"
+  | "guida"
+  | "gestione"
+  | "compiti"
+  | "vendite"
+  | "pause";
+
 export type StaffNavItem = {
+  id: StaffPageId | "seratafilm";
   href: string;
   label: string;
   hint: string;
@@ -44,17 +59,42 @@ export type StaffNavItem = {
   accountMenuOnly?: boolean;
 };
 
-/** Nav area staff (strumenti PM/punti/notifiche restano su /staff/ via link diretti, non in sidebar). */
+/** Href tab hub staff (`/staff/` o `/staff/?t=…`). */
+export function staffTabHref(id: StaffPageId): string {
+  if (id === "profilo") return page("/staff/");
+  return page(`/staff/?t=${id}`);
+}
+
+/** Nav area staff (strumenti profilo/PM/punti/notifiche via `?t=`, non in sidebar). */
 export const STAFF_NAV: StaffNavItem[] = [
-  { href: "/staff/guida/", label: "Guida", hint: "Manualistica staff" },
-  { href: "/staff/gestione/", label: "Gestione", hint: "Pex / depex staff", needAny: ["canManage", "canManagePm"] },
-  { href: "/staff/compiti/", label: "Compiti", hint: "Compiti settimanali", need: "canCompiti" },
-  /* Referral + Ordini insieme: lo staff vede il suo referral, l'High Staff anche ordini/sponsor/VIP (Director escluso) */
-  { href: "/staff/vendite/", label: "Vendite", hint: "Referral, pagamenti e sponsor", needAny: ["canCompiti", "isHighStaff", "hasStaffTrack"] },
-  /* Pause: ladder + PM. Non i soli Blogger. */
-  { href: "/staff/pause/", label: "Pause", hint: "Calendario pause", needAny: ["canCompiti", "isPm", "isHighStaff"] },
+  { id: "guida", href: staffTabHref("guida"), label: "Guida", hint: "Manualistica staff" },
   {
-    href: "/seratafilm/",
+    id: "gestione",
+    href: staffTabHref("gestione"),
+    label: "Gestione",
+    hint: "Pex / depex staff",
+    needAny: ["canManage", "canManagePm"],
+  },
+  { id: "compiti", href: staffTabHref("compiti"), label: "Compiti", hint: "Compiti settimanali", need: "canCompiti" },
+  /* Referral + Ordini insieme: lo staff vede il suo referral, l'High Staff anche ordini/sponsor/VIP (Director escluso) */
+  {
+    id: "vendite",
+    href: staffTabHref("vendite"),
+    label: "Vendite",
+    hint: "Referral, pagamenti e sponsor",
+    needAny: ["canCompiti", "isHighStaff", "hasStaffTrack"],
+  },
+  /* Pause: ladder + PM. Non i soli Blogger. */
+  {
+    id: "pause",
+    href: staffTabHref("pause"),
+    label: "Pause",
+    hint: "Calendario pause",
+    needAny: ["canCompiti", "isPm", "isHighStaff"],
+  },
+  {
+    id: "seratafilm",
+    href: page("/seratafilm/"),
     label: "Serata Film",
     hint: "Serata cinema dello staff",
     need: "canCompiti",

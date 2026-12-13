@@ -95,6 +95,7 @@ export = {
           mode: "pvp",
           opponentId: targetUser.id,
           opponentName: economyUsername(targetUser),
+          client: c,
         });
         await warmupTrisPanel();
         const notice = `<:V_Info:1482526956703580372> **${session.playerName}** sfida **${session.opponentName}** a tris per **${formatGaleoni(session.bet)}** ciascuno.\n${targetUser}, accetta o rifiuta entro 90 secondi.`;
@@ -113,6 +114,7 @@ export = {
         bet: clampBet(rawBet, access.cfg),
         cfg: access.cfg,
         playerName: economyUsername(msg.author),
+        client: c,
       });
       await warmupTrisPanel();
       let notice = "Regola la puntata e premi **Inizia** per giocare vs bot.";

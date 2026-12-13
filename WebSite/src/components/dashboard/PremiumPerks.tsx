@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { SmartLink } from "@/components/SmartLink";
 import { cn } from "@/lib/cn";
 import { PREMIUM_PLANS, monthsLabel, planPerMonth, planSaving } from "@/lib/dashboard-premium";
+import { dashTabHref } from "@/lib/dashboard-tabs";
 import { page } from "@/lib/site";
 import { DashboardShell } from "./DashboardShell";
 import { HowToGetCredits, PremiumBoardTabs } from "./PremiumBoard";
@@ -128,10 +129,10 @@ export function PremiumPerksPanel({ onGo }: { onGo?: (tab: "premium" | "crediti"
               </>
             ) : (
               <>
-                <SmartLink href={page("/dashboard/premium/?tab=premium")} className={dashPrimaryBtn}>
+                <SmartLink href={dashTabHref("premium")} className={dashPrimaryBtn}>
                   <Sparkles className="size-4" aria-hidden /> Attiva Premium
                 </SmartLink>
-                <SmartLink href={page("/dashboard/premium/?tab=crediti")} className={dashSecondaryBtn}>
+                <SmartLink href={dashTabHref("premium", "crediti")} className={dashSecondaryBtn}>
                   I miei crediti
                 </SmartLink>
               </>

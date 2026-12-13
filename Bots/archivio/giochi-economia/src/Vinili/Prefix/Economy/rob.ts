@@ -23,11 +23,11 @@ export = {
       const cfg = economyConfig(c);
       const rawArgs = Array.isArray(args) ? args.map((v?) => String(v || "").trim()).filter(Boolean) : [];
       const galeoniMode = resolveEconomyMode(c) === "galeoni";
-      let currency = defaultBetCurrency();
+      let currency = defaultBetCurrency(c);
       let targetArgs = rawArgs;
       if (!galeoniMode) {
-        const lastCur = rawArgs.length ? parseCurrencyArg(rawArgs[rawArgs.length - 1]) : null;
-        currency = lastCur?.ok && lastCur.currency ? lastCur.currency : defaultBetCurrency();
+        const lastCur = rawArgs.length ? parseCurrencyArg(rawArgs[rawArgs.length - 1], defaultBetCurrency(c), c) : null;
+        currency = lastCur?.ok && lastCur.currency ? lastCur.currency : defaultBetCurrency(c);
         targetArgs = lastCur?.ok && lastCur.currency && rawArgs.length ? rawArgs.slice(0, -1) : rawArgs;
       }
       const rawTarget = String(targetArgs?.[0] || "").trim();

@@ -170,6 +170,13 @@ export function UserMenu({ className }: { className?: string }) {
               </div>
             )}
 
+            <SmartLink
+              href={page("/profilo/")}
+              onClick={() => window.setTimeout(() => setOpen(false), 0)}
+              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-crema/80 transition-[transform,background-color,color] duration-150 ease-out hover:bg-crema/8 hover:text-crema active:scale-[0.98]"
+            >
+              <UserRound className="size-4" /> {t("auth.profile")}
+            </SmartLink>
             {eventoOpen ? (
               <SmartLink
                 href={page("/evento/")}
@@ -211,19 +218,19 @@ export function UserMenu({ className }: { className?: string }) {
                 <p className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-caramel">Area staff</p>
                 {staffLinks.map((x) => {
                   const Icon =
-                    x.href.startsWith("/seratafilm")
+                    x.id === "seratafilm"
                       ? Clapperboard
-                      : x.href.includes("/gestione")
+                      : x.id === "gestione"
                         ? Users
-                        : x.href.includes("/compiti")
+                        : x.id === "compiti"
                           ? ListChecks
-                          : x.href.includes("/pause")
+                          : x.id === "pause"
                             ? CalendarDays
-                            : x.href.includes("/vendite")
+                            : x.id === "vendite"
                               ? HandCoins
                               : BookOpen;
                   /* «Novità» su Vendite fino alla prima visita (sincronizzato sull'account) */
-                  const fresh = x.href.includes("/vendite") && navActivity.ready && !navActivity.hasVisited(x.href);
+                  const fresh = x.id === "vendite" && navActivity.ready && !navActivity.hasVisited(x.href);
                   return (
                     <SmartLink
                       key={x.href}

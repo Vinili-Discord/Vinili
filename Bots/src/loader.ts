@@ -7,7 +7,7 @@ const child_process = require('child_process') as typeof import("child_process")
 const fs = require('fs') as typeof import("fs");
 const path = require('path') as typeof import("path");
 const os = require('os') as typeof import("os");
-/** Directory codice bot (Vinili/Caffè/Groove/shared accanto al loader): in locale = bots-ts/dist, in VPS = /opt/bot. */
+/** Directory codice bot (Vinili/Console/Groove/shared accanto al loader): in locale = bots-ts/dist, in VPS = /opt/bot. */
 const baseDir = __dirname;
 /** Root repo (.env, scripts, .git, package.json workspaces). BOT_REPO o parent di bots-ts/dist. */
 function resolveRepoRoot() {
@@ -28,14 +28,16 @@ const ENABLE_LOADER_NPM_INSTALL =
   ["1", "true", "yes", "on"].includes(String(process.env.ENABLE_LOADER_NPM_INSTALL || "").trim().toLowerCase());
 const ALL_BOTS=[
   {key:'vinyls',label:'Vinili',folderSuffix:'Vinili',startupDelayMs:0},
-  {key:'coffee',label:'Caffè',folderSuffix:'Caffè',startupDelayMs:0},
+  {key:'coffee',label:'Console',folderSuffix:'Console',startupDelayMs:0},
   {key:'groove',label:'Groove',folderSuffix:'Groove',startupDelayMs:0},
 ];
-/** perfP0: LOADER_BOTS=vinili|coffee|groove|all — permette PM2 split heap. */
+/** perfP0: LOADER_BOTS=vinili|coffee|console|groove|all — permette PM2 split heap. */
 function resolveBotsToStart() {
     const raw = String(process.env.LOADER_BOTS || process.env.BOTS_ONLY || 'all').trim().toLowerCase();
     if (!raw || raw === 'all' || raw === '*') return ALL_BOTS;
     const wanted = new Set(raw.split(/[,+\s]+/).map((s?) => s.trim()).filter(Boolean));
+    /* alias legacy: coffee/caffè → Console */
+    if (wanted.has("caffè") || wanted.has("caffe") || wanted.has("coffee")) wanted.add("console");
     const picked = ALL_BOTS.filter((b?) =>
         wanted.has(String(b.key).toLowerCase()) ||
         wanted.has(String(b.label).toLowerCase()) ||
@@ -79,6 +81,13 @@ function resolveBotWorkingDir(bot?) {
     if (botEntryExists(directPath)) {
         return directPath;
     }
+    /* Console era «Caffè»: finché la VPS non è rinominata, prova anche la cartella legacy. */
+    if (String(bot?.key || "").toLowerCase() === "coffee") {
+      for (const legacy of ["Caffè", "Caffe", "Coffee"]) {
+        const legacyPath = path.join(baseDir, legacy);
+        if (botEntryExists(legacyPath)) return legacyPath;
+      }
+    }
     /* UTF-8 corretto + ASCII senza accento (cartelle legacy / FS strani). */
     const exactCandidates = [
       `Vinili ${bot.folderSuffix}`,
@@ -93,7 +102,12 @@ function resolveBotWorkingDir(bot?) {
     }
 
     const entries=fs.readdirSync(baseDir,{withFileTypes:true}).filter((entry?)=>entry.isDirectory()).map((entry?)=>entry.name);
-    const match=entries.find((name?)=>{const normalized=normalizeComparableName(name);return normalized===suffixNorm||(normalized.includes('vinyls')&&normalized.includes('caff')&&normalized.includes(suffixNorm));});
+    const match=entries.find((name?)=>{
+      const normalized=normalizeComparableName(name);
+      if (normalized===suffixNorm) return true;
+      if (String(bot?.key || "").toLowerCase() === "coffee" && (normalized === "caffe" || normalized === "coffee" || normalized === "console")) return true;
+      return normalized.includes('vinyls')&&normalized.includes('caff')&&normalized.includes(suffixNorm);
+    });
     if (!match) {
         throw new Error(`Bot directory not found for ${bot.label} (expected folder like "${suffix}")`);
     }

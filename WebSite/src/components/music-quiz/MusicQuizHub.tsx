@@ -266,7 +266,7 @@ function CommunitySection({
       <Carousel>
         <div className="shrink-0 snap-start">
           <SmartLink
-            href={page("/music-quiz/crea/")}
+            href={page("/quiz/music-quiz/crea/")}
             className="group flex aspect-square w-40 flex-col justify-between rounded-3xl bg-gradient-to-br from-caramel to-ember p-4 text-ink transition hover:-translate-y-0.5 sm:w-48"
           >
             <span className="grid size-11 place-items-center rounded-full bg-ink/15">

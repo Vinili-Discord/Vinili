@@ -408,5 +408,5 @@ export function activityStartPath(pathname: string) {
   if (!/^\/(?:[a-z]{2}\/)?$/.test(pathname)) return null;
   const m = pathname.match(/^\/([a-z]{2})\//);
   const lang = m?.[1] || "it";
-  return `/${lang}/music-quiz/`;
+  return `/${lang}/quiz/music-quiz/`;
 }

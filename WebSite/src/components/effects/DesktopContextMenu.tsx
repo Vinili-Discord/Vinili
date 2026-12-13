@@ -94,6 +94,13 @@ export function DesktopContextMenu() {
   useEffect(() => {
     const onContext = (ev: MouseEvent) => {
       if (editable(ev.target)) return;
+      /* /albero: tasto destro = pan 3D, niente menu del sito */
+      try {
+        const path = String(location.pathname || "").replace(/\/+$/, "") || "/";
+        if (path === "/albero" || path.endsWith("/albero")) return;
+      } catch {
+        /* niente */
+      }
       const app = isDesktopApp();
       if (!app) {
         /* telefono/tablet: la pressione lunga non apre questo menu */

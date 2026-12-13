@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
 import { useSitePathname } from "@/lib/locale-path";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -32,6 +33,7 @@ import { readGuildsCache, selectGuild, type DashboardGuild } from "@/lib/dashboa
 import { ensureIsDev, getIsDev, subscribeDev } from "@/lib/dashboard-dev";
 import { ensureCreditsBalance, getCreditsBalance, subscribeCredits } from "@/lib/dashboard-premium";
 import { cdnUrl, page } from "@/lib/site";
+import { dashTabHref, parseDashAccountTab } from "@/lib/dashboard-tabs";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { NavNotifBell } from "@/components/NavNotifBell";
 import { DASH_PIN_KEY } from "@/lib/dash-side-boot";
@@ -60,9 +62,9 @@ function guildSectionHref(guildId: string, sectionId: GuildSectionId, tab?: stri
 }
 
 const ACCOUNT_NAV = [
-  { href: "/dashboard/profilo/", label: "Profilo", icon: UserRound },
-  { href: "/dashboard/premium/", label: "Premium", icon: CreditCard },
-] as const;
+  { id: "profilo" as const, href: dashTabHref("profilo"), label: "Profilo", icon: UserRound },
+  { id: "premium" as const, href: dashTabHref("premium"), label: "Premium", icon: CreditCard },
+];
 
 const LOGO = cdnUrl("/images/logo-disco.png");
 /* avatar del bot com'è adesso su Discord (il bot fa redirect al CDN Discord) */
@@ -527,7 +529,7 @@ function ServerSwitcher({ current }: { current: ShellGuild | null }) {
               )}
             </div>
             <SmartLink
-              href={page("/dashboard/server/")}
+              href={dashTabHref("server")}
               onClick={() => setOpen(false)}
               className="flex items-center gap-2 border-t border-sand/12 px-3 py-2.5 text-xs font-semibold text-crema/60 transition hover:bg-crema/[0.04] hover:text-crema"
             >
@@ -550,7 +552,7 @@ function CreditsChip() {
   if (!token || credits == null) return null;
   return (
     <SmartLink
-      href={page("/dashboard/premium/?tab=crediti")}
+      href={dashTabHref("premium", "crediti")}
       title="I tuoi crediti Premium"
       className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-caramel/12 py-1 pl-2 pr-3 text-sm font-semibold text-crema ring-1 ring-caramel/30 transition hover:bg-caramel/20 hover:ring-caramel/50"
     >
@@ -565,6 +567,7 @@ function CreditsChip() {
 function AccountMenu({ inline = false }: { guild: ShellGuild | null; guildNav?: GuildNav; inline?: boolean }) {
   const { user, ready, login, token } = useAuth();
   const pathname = useSitePathname() || "";
+  const searchParams = useSearchParams();
   const isDev = useSyncExternalStore(subscribeDev, getIsDev, () => null);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -615,7 +618,7 @@ function AccountMenu({ inline = false }: { guild: ShellGuild | null; guildNav?: 
   /* Premium hub include le tab Crediti / Abbonamento / Vantaggi */
   const items = [
     ACCOUNT_NAV[0],
-    ...(isDev ? [{ href: "/dashboard/sviluppatore/", label: "Sviluppatore", icon: Wrench }] : []),
+    ...(isDev ? [{ id: "sviluppatore" as const, href: dashTabHref("sviluppatore"), label: "Sviluppatore", icon: Wrench }] : []),
     ACCOUNT_NAV[1],
   ];
   const itemClass = (active: boolean) =>
@@ -623,8 +626,9 @@ function AccountMenu({ inline = false }: { guild: ShellGuild | null; guildNav?: 
       "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition",
       active ? "bg-caramel/15 text-ember" : "text-crema/80 hover:bg-crema/[0.06] hover:text-crema",
     );
-  const isActive = (href: string) =>
-    samePath(pathname, href) && !items.some((o) => o.href.length > href.length && samePath(pathname, o.href));
+  const onDashHub = (pathname.replace(/\/+$/, "") || "/") === "/dashboard";
+  const accountTab = onDashHub ? parseDashAccountTab(searchParams.get("t")) : null;
+  const isActive = (id: string) => accountTab === id;
 
   return (
     <div ref={root} className={cn("relative", inline ? "w-full" : "shrink-0")}>
@@ -676,7 +680,7 @@ function AccountMenu({ inline = false }: { guild: ShellGuild | null; guildNav?: 
               {items.map((n) => {
                 const Icon = n.icon;
                 return (
-                  <SmartLink key={n.href} href={page(n.href)} role="menuitem" className={itemClass(isActive(n.href))}>
+                  <SmartLink key={n.id} href={n.href} role="menuitem" className={itemClass(isActive(n.id))}>
                     <Icon className="size-4 shrink-0" aria-hidden />
                     {n.label}
                   </SmartLink>
@@ -718,8 +722,11 @@ function Sidebar({
   onTogglePin?: () => void;
 }) {
   const pathname = useSitePathname() || "/";
+  const searchParams = useSearchParams();
   /* sezioni del server solo con un server aperto (in "I miei server" non si è ancora scelto) */
   const guildId = guild?.id || "";
+  const onDashHub = (pathname.replace(/\/+$/, "") || "/") === "/dashboard";
+  const accountTab = onDashHub ? parseDashAccountTab(searchParams.get("t")) : null;
 
   return (
     <div className="relative flex h-full flex-col gap-5 overflow-y-auto px-3 pb-3 pt-4" onClickCapture={(e) => {
@@ -752,7 +759,13 @@ function Sidebar({
 
       <nav aria-label="Dashboard" className="flex-1 space-y-5">
         <NavGroup title="Generale">
-          <NavItem animated={!onNavigate} href="/dashboard/server/" label="I miei server" icon={LayoutGrid} active={samePath(pathname, "/dashboard/server/", true)} />
+          <NavItem
+            animated={!onNavigate}
+            href={dashTabHref("server")}
+            label="I miei server"
+            icon={LayoutGrid}
+            active={accountTab === "server"}
+          />
         </NavGroup>
 
         {guildId ? (
@@ -844,22 +857,7 @@ function Sidebar({
   );
 }
 
-/**
- * Guscio della dashboard del bot: sidebar fissa (server, sezioni, bot, account) e barra in alto,
- * senza navbar e footer del sito. Su telefono la sidebar si apre dal pulsante menu.
- */
-export function DashboardShell({
-  title,
-  lead,
-  children,
-  bare,
-  guild = null,
-  guildNav,
-  crumb,
-  crumbs,
-  actions,
-  noCrumb,
-}: {
+type DashboardShellProps = {
   title: string;
   lead?: string;
   children: React.ReactNode;
@@ -876,7 +874,24 @@ export function DashboardShell({
   actions?: React.ReactNode;
   /** Pagina d'ingresso: in alto solo "Dashboard", senza voce dopo. */
   noCrumb?: boolean;
-}) {
+};
+
+/**
+ * Guscio della dashboard del bot: sidebar fissa (server, sezioni, bot, account) e barra in alto,
+ * senza navbar e footer del sito. Su telefono la sidebar si apre dal pulsante menu.
+ */
+function DashboardShellInner({
+  title,
+  lead,
+  children,
+  bare,
+  guild = null,
+  guildNav,
+  crumb,
+  crumbs,
+  actions,
+  noCrumb,
+}: DashboardShellProps) {
   const [open, setOpen] = useState(false);
   const pathname = useSitePathname() || "/";
   useBodyScrollLock(open);
@@ -1065,7 +1080,7 @@ export function DashboardShell({
                 const trail = noCrumb && !guild ? [] : ((crumbs && crumbs.length ? crumbs : [crumb || title]).filter(Boolean) as string[]);
                 const head = guild ? (
                   <SmartLink
-                    href={page("/dashboard/server/")}
+                    href={dashTabHref("server")}
                     className="hidden min-w-0 max-w-[10rem] shrink-0 truncate text-crema/60 transition hover:text-crema sm:inline"
                     title={guild.name}
                   >
@@ -1132,5 +1147,13 @@ export function DashboardShell({
         </div>
       </div>
     </SiteShell>
+  );
+}
+
+export function DashboardShell(props: DashboardShellProps) {
+  return (
+    <Suspense fallback={null}>
+      <DashboardShellInner {...props} />
+    </Suspense>
   );
 }

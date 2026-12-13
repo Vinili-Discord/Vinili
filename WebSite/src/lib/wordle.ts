@@ -305,7 +305,8 @@ export function buildShareText(opts: {
       .map((m) => (m === "g" ? "🟩" : m === "y" ? "🟨" : "⬛"))
       .join(" "),
   );
-  const url = opts.playUrl || `${SITE_ORIGIN}/wordle/`;
+  const url = opts.playUrl || `${SITE_ORIGIN}/quiz/?t=wordle`;
+
   return [`Vinili Wordle ${flag} ${score}`, opts.day, "", ...lines, "", url].join("\n");
 }
 
@@ -331,7 +332,8 @@ export async function loadToday(opts: {
       lang: parseLang(j.lang || lockedLang || lang),
       wordLen: Number(j.wordLen) || WORD_LEN,
       maxAttempts: Number(j.maxAttempts) || MAX_ATTEMPTS,
-      playUrl: String(j.playUrl || `${SITE_ORIGIN}/wordle/`),
+      playUrl: String(j.playUrl || `${SITE_ORIGIN}/quiz/?t=wordle`),
+
       game: j.game && typeof j.game === "object" ? (j.game as SavedGame) : null,
       locked: Boolean(j.locked),
       lockedLang,

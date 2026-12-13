@@ -115,7 +115,7 @@ export function MusicQuizCreate() {
     const r = editSlug ? await updateMusicQuizPack(token, editSlug, body) : await createMusicQuizPack(token, body);
     setBusy(false);
     if (!r.ok) return setErr(r.message);
-    router.push(page(`/music-quiz/pack/?slug=${encodeURIComponent(r.data.pack.slug)}`));
+    router.push(page(`/quiz/music-quiz/pack/?slug=${encodeURIComponent(r.data.pack.slug)}`));
   }
 
   /* prima delle domande vanno compilati tutti i dettagli (lingua, categoria, visibilità e creatore hanno già una scelta) */
@@ -160,7 +160,7 @@ export function MusicQuizCreate() {
         {editErr ? (
           <>
             <p className="text-ember">{editErr}</p>
-            <SmartLink href={page("/music-quiz/")} className="mt-4 inline-block text-sm font-semibold text-caramel">
+            <SmartLink href={page("/quiz/?t=music")} className="mt-4 inline-block text-sm font-semibold text-caramel">
               Torna ai quiz
             </SmartLink>
           </>
@@ -173,7 +173,7 @@ export function MusicQuizCreate() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 pb-20 pt-24 sm:pt-28">
-      <SmartLink href={page("/music-quiz/")} className="inline-flex items-center gap-1.5 text-sm text-crema/60 transition hover:text-crema">
+      <SmartLink href={page("/quiz/?t=music")} className="inline-flex items-center gap-1.5 text-sm text-crema/60 transition hover:text-crema">
         <ArrowLeft className="size-4" aria-hidden /> Tutti i quiz
       </SmartLink>
 

@@ -744,10 +744,10 @@ export function PremiumLock({ feature, note, className }: { feature: string; not
         <p className="mt-0.5 text-xs text-crema/65">{note || "Attiva Premium su questo server con i tuoi crediti per usarla."}</p>
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">
-        <SmartLink href={page("/dashboard/premium/")} className={cn(primaryMini, "inline-flex items-center gap-1.5")}>
+        <SmartLink href={page("/dashboard/?t=premium")} className={cn(primaryMini, "inline-flex items-center gap-1.5")}>
           Attiva Premium
         </SmartLink>
-        <SmartLink href={page("/dashboard/premium/?tab=vantaggi")} className={miniBtn}>
+        <SmartLink href={page("/dashboard/?t=premium&s=vantaggi")} className={miniBtn}>
           Cosa include
         </SmartLink>
       </div>

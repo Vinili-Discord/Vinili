@@ -51,7 +51,7 @@ const TENANT_COMMAND_CATALOG = {
   bacheca: [
     { invoke: "+quote", syntax: "(messaggio)", description: "Genera una quote da un messaggio (o rispondendo a uno).", example: "+quote", permissions: null },
     { invoke: "+repost", description: "Condivide un messaggio sulla bacheca (rispondi al messaggio).", example: "+repost", permissions: null },
-    { invoke: "+clip", description: "Pubblica una clip vocale sulla bacheca (allegato o risposta).", example: "+clip", permissions: null },
+    { invoke: "+clip", description: "Pubblica gli ultimi N secondi di vocale sulla bacheca (1–60, default 30).", example: "+clip 30s", permissions: null },
   ],
   utility: [
     { id: "help", invoke: "+help", syntaxKey: "help_cmd_help_syntax", example: "+help setup", permissions: null },

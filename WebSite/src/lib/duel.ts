@@ -80,8 +80,10 @@ export const guessDuel = (id: string, guess: string | number) =>
 
 /** indirizzo della pagina del gioco con la sfida */
 export function duelPath(game: DuelGame, id: string) {
-  const base = game === "angle" ? "/quiz/angle/" : game === "quad" ? "/wordle/quattro/" : "/wordle/";
-  return `${base}?d=${encodeURIComponent(id)}`;
+  const d = encodeURIComponent(id);
+  if (game === "angle") return `/quiz/?t=angle&d=${d}`;
+  if (game === "quad") return `/quiz/?t=quad&d=${d}`;
+  return `/quiz/?t=wordle&d=${d}`;
 }
 
 export const DUEL_LABEL: Record<DuelGame, string> = { wordle: "Wordle", quad: "Quordle", angle: "Angle" };

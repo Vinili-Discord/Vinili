@@ -293,7 +293,7 @@ export function ListingPage() {
   const commands = Array.isArray(l.commands) ? l.commands : [];
   const socials = Object.entries(l.socials || {}).filter(([, v]) => v) as [SocialKey, string][];
   const KindIcon = l.kind === "bot" ? Bot : Server;
-  const voteHref = page(`/vetrina/vota/?slug=${encodeURIComponent(l.slug)}&id=${encodeURIComponent(l.id)}`);
+  const voteHref = page(`/vetrina/?t=vota&slug=${encodeURIComponent(l.slug)}&id=${encodeURIComponent(l.id)}`);
 
   async function ensureTurnstile(title: string, confirmLabel: string) {
     const cfg = await loadBoardsConfig("", token);

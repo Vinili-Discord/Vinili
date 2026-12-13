@@ -4,9 +4,14 @@ import { pageSocialMeta } from "@/lib/og";
 import { SerataBoard } from "@/components/seratafilm/SerataBoard";
 import { SerataSponsorBanner } from "@/components/seratafilm/SerataSponsorBanner";
 import { SerataFilmShell } from "@/components/seratafilm/SerataFilmShell";
+import { SerataFilmTabs } from "@/components/seratafilm/SerataFilmTabs";
 
 export const metadata: Metadata = {
-  ...pageSocialMeta({ path: "/seratafilm/", title: "Serata Film", description: "La serata film di Vinili: si guarda insieme in vocale su Discord. Qui trovi quanto manca alla prossima." }),
+  ...pageSocialMeta({
+    path: "/seratafilm/",
+    title: "Serata Film",
+    description: "La serata film di Vinili: si guarda insieme in vocale su Discord. Qui trovi quanto manca alla prossima.",
+  }),
 };
 
 export default function Page() {
@@ -21,8 +26,14 @@ export default function Page() {
       heroAccent="film"
       heroText="Locandina e countdown: la serata film del sabato sera su Discord."
     >
-      <SerataSponsorBanner />
-      <SerataBoard />
+      <SerataFilmTabs
+        main={
+          <>
+            <SerataSponsorBanner />
+            <SerataBoard />
+          </>
+        }
+      />
     </SerataFilmShell>
   );
 }

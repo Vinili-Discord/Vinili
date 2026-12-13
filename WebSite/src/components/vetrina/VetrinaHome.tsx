@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { Bookmark, Columns2, Disc3, Info, LogIn, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -25,6 +26,7 @@ import { page } from "@/lib/site";
 import { setClientIndexable } from "@/lib/clientSeo";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
 import { showToast } from "@/components/ui";
+import { SmartLink } from "@/components/SmartLink";
 import { ListingCard, ListingCardSkeleton, Spotlight } from "./ListingCard";
 import { VetrinaSearch } from "./VetrinaSearch";
 import { VetrinaHeroBg } from "./VetrinaChrome";
@@ -54,9 +56,10 @@ function readUrlFilters(): Partial<Filters> {
   }
 }
 
-function writeUrlFilters(f: Filters) {
+function writeUrlFilters(f: Filters, kind: BoardKind) {
   try {
     const p = new URLSearchParams();
+    p.set("kind", kind);
     if (f.q) p.set("q", f.q);
     if (f.tag) p.set("tag", f.tag);
     if (f.category) p.set("category", f.category);
@@ -77,10 +80,22 @@ const HERO: Record<string, { accent: string; text: string }> = {
   bot: { accent: "dei bot", text: "Bot per la musica, la moderazione, i giochi e mille piccole utilità, con i voti e le recensioni di chi li usa davvero." },
 };
 
-/** Vetrina: /vetrina/ è l'ingresso con le due porte, /vetrina/server/ e /vetrina/bot/ gli elenchi (mai mischiati). */
+function VetrinaHomeInner({ initialKind = "" }: { initialKind?: BoardKind | "" }) {
+  const searchParams = useSearchParams();
+  const fromUrl = searchParams.get("kind");
+  const kind: BoardKind | "" =
+    initialKind || (fromUrl === "bot" || fromUrl === "server" ? fromUrl : "");
+  if (!kind) return <VetrinaLanding />;
+  return <KindBrowse key={kind} kind={kind} />;
+}
+
+/** Vetrina: /vetrina/ è l'ingresso; con `?kind=server|bot` si apre l'elenco (mai mischiati). */
 export function VetrinaHome({ initialKind = "" }: { initialKind?: BoardKind | "" }) {
-  if (!initialKind) return <VetrinaLanding />;
-  return <KindBrowse kind={initialKind} />;
+  return (
+    <Suspense fallback={null}>
+      <VetrinaHomeInner initialKind={initialKind} />
+    </Suspense>
+  );
 }
 
 function KindBrowse({ kind }: { kind: BoardKind }) {
@@ -126,8 +141,8 @@ function KindBrowse({ kind }: { kind: BoardKind }) {
   }, [ready, token]);
 
   useEffect(() => {
-    if (hydrated) writeUrlFilters(f);
-  }, [f, hydrated]);
+    if (hydrated) writeUrlFilters(f, kind);
+  }, [f, hydrated, kind]);
 
   const fetchPage = useCallback(
     async (n: number, opts?: { quiet?: boolean }) => {
@@ -187,7 +202,7 @@ function KindBrowse({ kind }: { kind: BoardKind }) {
   const spotlight = !filtered && f.sort === "score" ? items.slice(0, 3) : [];
   const grid = spotlight.length === 3 ? items.slice(3) : items;
   const closedGate = !publicOpen && !staff;
-  /* soft-404 GSC su /vetrina/server/ quando anteprima chiusa o elenco vuoto al crawl */
+  /* soft-404 GSC su /vetrina/?kind=… quando anteprima chiusa o elenco vuoto al crawl */
   useEffect(() => {
     if (closedGate || (!loading && !err && items.length === 0 && !filtered)) setClientIndexable(false);
     else if (!loading) setClientIndexable(true);
@@ -413,7 +428,7 @@ function KindBrowse({ kind }: { kind: BoardKind }) {
               type="button"
               disabled={compareIds.length < 2}
               onClick={() => {
-                window.location.href = page(`/vetrina/confronta/?ids=${compareIds.map(encodeURIComponent).join(",")}`);
+                window.location.href = page(`/vetrina/?t=confronta&ids=${compareIds.map(encodeURIComponent).join(",")}`);
               }}
               className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-caramel to-ember px-4 py-2 text-sm font-bold text-ink disabled:opacity-40"
             >

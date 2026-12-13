@@ -13,6 +13,8 @@ export type WarDeployUnit = {
   label: string;
   power: number;
   available: number;
+  hangar?: number;
+  deployed?: number;
 };
 
 type Props = {
@@ -21,6 +23,11 @@ type Props = {
   bactaQty: number;
   factionId?: string | null;
   busy?: boolean;
+  /** Schieramento già dichiarato per quest'ora (modifica truppe). */
+  updating?: boolean;
+  /** Solo consultazione: niente +/- né conferma. */
+  readonly?: boolean;
+  initialDeploy?: Record<string, number>;
   onClose: () => void;
   onConfirm: (payload: { deploy: Record<string, number>; useBacta: boolean }) => void;
 };
@@ -31,21 +38,52 @@ export function EventoWarDeployModal({
   bactaQty,
   factionId = null,
   busy,
+  updating = false,
+  readonly = false,
+  initialDeploy,
   onClose,
   onConfirm,
 }: Props) {
   const attack = mode === "attack";
-  const [qty, setQty] = useState<Record<string, number>>({});
+  const [qty, setQty] = useState<Record<string, number>>(() => {
+    const init: Record<string, number> = {};
+    for (const u of units) {
+      const seed =
+        (updating || readonly) && initialDeploy ? Math.max(0, Math.floor(Number(initialDeploy[u.id]) || 0)) : 0;
+      init[u.id] = Math.min(u.available, seed);
+    }
+    return init;
+  });
   const [useBacta, setUseBacta] = useState(false);
 
   useBodyScrollLock(true);
 
+  /* In sola lettura allinea al poll. In modifica non resettare: il poll altrimenti azzera i cursori. */
   useEffect(() => {
+    if (!readonly) return;
     const init: Record<string, number> = {};
-    for (const u of units) init[u.id] = 0;
+    for (const u of units) {
+      const seed = initialDeploy ? Math.max(0, Math.floor(Number(initialDeploy[u.id]) || 0)) : 0;
+      init[u.id] = Math.min(u.available, seed);
+    }
     setQty(init);
-    setUseBacta(false);
-  }, [units, mode]);
+  }, [readonly, initialDeploy, units]);
+
+  /* Clamp se l'hangar cambia (poll): tieni ciò che hai scelto, senza azzerare. */
+  useEffect(() => {
+    if (!units.length) return;
+    setQty((prev) => {
+      const next: Record<string, number> = { ...prev };
+      let changed = false;
+      for (const u of units) {
+        const cur = Math.max(0, Math.floor(prev[u.id] || 0));
+        const clamped = Math.min(cur, u.available);
+        if (clamped !== cur) changed = true;
+        next[u.id] = clamped;
+      }
+      return changed ? next : prev;
+    });
+  }, [units]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -99,7 +137,7 @@ export function EventoWarDeployModal({
         bar: "from-[#a83a2c] via-[#d4523a] to-[#f0a05a]",
         btn: "from-[#a83a2c] via-[#d4523a] to-[#f0a05a]",
         ring: "ring-rose-400/35",
-        title: "Schiera l'assalto",
+        title: readonly ? "Schieramento" : updating ? "Aggiorna l'assalto" : "Schiera l'assalto",
         Icon: Crosshair,
         iconCls: "text-rose-300",
       }
@@ -108,7 +146,7 @@ export function EventoWarDeployModal({
         bar: "from-sky-600 via-sky-400 to-cyan-300",
         btn: "from-sky-600 via-sky-400 to-cyan-300",
         ring: "ring-sky-400/35",
-        title: "Schiera la difesa",
+        title: readonly ? "Schieramento" : updating ? "Aggiorna la difesa" : "Schiera la difesa",
         Icon: Shield,
         iconCls: "text-sky-300",
       };
@@ -173,7 +211,13 @@ export function EventoWarDeployModal({
                 {accent.title}
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-crema/60">
-                Decidi quante forze rischiare ora. Il resto resta al sicuro nell&apos;hangar.
+                {readonly
+                  ? attack
+                    ? "Forze già lanciate in attacco. Solo consultazione."
+                    : "Forze già messe in difesa. Solo consultazione."
+                  : updating
+                    ? "Puoi cambiare le quantità già in campo e aggiungere truppe ancora in hangar. Quelle che togli tornano subito indietro."
+                    : "Decidi quante forze rischiare ora. Il resto resta al sicuro nell'hangar."}
               </p>
             </div>
             <button
@@ -195,10 +239,12 @@ export function EventoWarDeployModal({
                   <span className="text-base font-medium text-crema/50">potenza</span>
                 </p>
                 <p className="mt-1 text-xs text-crema/50">
-                  {selectedCount.toLocaleString("it-IT")} di {hangarCount.toLocaleString("it-IT")} unità schierate ·
-                  potenza hangar {hangarPower.toLocaleString("it-IT")}
+                  {readonly
+                    ? `${selectedCount.toLocaleString("it-IT")} unità in campo`
+                    : `${selectedCount.toLocaleString("it-IT")} di ${hangarCount.toLocaleString("it-IT")} unità schierate · potenza hangar ${hangarPower.toLocaleString("it-IT")}`}
                 </p>
               </div>
+              {readonly ? null : (
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -217,7 +263,9 @@ export function EventoWarDeployModal({
                   Azzera
                 </button>
               </div>
+              )}
             </div>
+            {readonly ? null : (
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-crema/10">
               <motion.div
                 className={cn("h-full rounded-full bg-gradient-to-r", accent.bar)}
@@ -226,6 +274,7 @@ export function EventoWarDeployModal({
                 transition={{ type: "spring", stiffness: 240, damping: 30 }}
               />
             </div>
+            )}
           </div>
 
           <div className="relative min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
@@ -235,9 +284,11 @@ export function EventoWarDeployModal({
               </p>
             ) : (
               <ul className="grid gap-2.5 sm:grid-cols-2">
-                {units.map((u, i) => {
+                {(readonly ? units.filter((u) => Math.max(0, Math.floor(qty[u.id] || 0)) > 0) : units).map((u, i) => {
                   const n = Math.max(0, Math.floor(qty[u.id] || 0));
                   const active = n > 0;
+                  const hangarN = Math.max(0, Math.floor(Number(u.hangar) || 0));
+                  const deployedN = Math.max(0, Math.floor(Number(u.deployed) || 0));
                   return (
                     <motion.li
                       key={u.id}
@@ -264,8 +315,17 @@ export function EventoWarDeployModal({
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-semibold text-crema">{u.label}</p>
                           <p className="mt-0.5 text-xs text-crema/50">
-                            ×{u.available} · {u.power} pot. / u
+                            {readonly
+                              ? `${u.power} pot. / u`
+                              : updating && hangarN > 0 && deployedN > 0
+                                ? `${u.power} pot. / u · ${deployedN.toLocaleString("it-IT")} in campo · ${hangarN.toLocaleString("it-IT")} in hangar`
+                                : updating && hangarN > 0
+                                  ? `${u.power} pot. / u · ${hangarN.toLocaleString("it-IT")} in hangar, non schierate`
+                                  : `×${u.available.toLocaleString("it-IT")} · ${u.power} pot. / u`}
                           </p>
+                          {readonly ? (
+                            <p className="mt-2 font-sans text-2xl font-semibold tabular-nums text-crema">×{n}</p>
+                          ) : (
                           <div className="mt-3 flex items-center gap-2">
                             <button
                               type="button"
@@ -297,6 +357,7 @@ export function EventoWarDeployModal({
                               Max
                             </button>
                           </div>
+                          )}
                         </div>
                       </div>
                       {active ? (
@@ -310,7 +371,7 @@ export function EventoWarDeployModal({
               </ul>
             )}
 
-            {attack ? (
+            {attack && !updating && !readonly ? (
               <button
                 type="button"
                 disabled={busy || bactaQty < 1}
@@ -357,6 +418,15 @@ export function EventoWarDeployModal({
           </div>
 
           <footer className="relative border-t border-crema/10 bg-black/50 px-5 py-4 sm:px-6">
+            {readonly ? (
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full rounded-full bg-crema/10 py-3.5 text-sm font-bold tracking-wide text-crema ring-1 ring-crema/15 transition hover:bg-crema/15"
+              >
+                Chiudi
+              </button>
+            ) : (
             <button
               type="button"
               disabled={busy || selectedCount < 1}
@@ -369,15 +439,18 @@ export function EventoWarDeployModal({
               <span className="relative z-[1]">
                 {busy
                   ? "Trasmissione…"
-                  : attack
-                    ? `Lancia l'attacco · ${selectedCount} unità`
-                    : `Conferma difesa · ${selectedCount} unità`}
+                  : updating
+                    ? `Aggiorna schieramento · ${selectedCount} unità`
+                    : attack
+                      ? `Lancia l'attacco · ${selectedCount} unità`
+                      : `Conferma difesa · ${selectedCount} unità`}
               </span>
               <span
                 className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-crema/25 to-transparent opacity-60"
                 aria-hidden
               />
             </button>
+            )}
           </footer>
         </motion.div>
       </motion.div>

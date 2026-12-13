@@ -1,0 +1,18 @@
+name = "vinili-ads-txt"
+main = "ads-txt-worker.mjs"
+compatibility_date = "2024-11-01"
+account_id = "63a96b84a8d757e3ce9dcb092b658a7b"
+
+# Route: solo file di verifica crawler (AdSense / SEO) sull'apex.
+# Il redirect apex→www resta per tutto il resto del sito.
+[[routes]]
+pattern = "vinili.xyz/ads.txt"
+zone_name = "vinili.xyz"
+
+[[routes]]
+pattern = "vinili.xyz/app-ads.txt"
+zone_name = "vinili.xyz"
+
+[[routes]]
+pattern = "vinili.xyz/robots.txt"
+zone_name = "vinili.xyz"

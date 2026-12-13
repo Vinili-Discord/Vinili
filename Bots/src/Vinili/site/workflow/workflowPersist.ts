@@ -1,7 +1,7 @@
 /** Workflow staff: salvataggio di candidature, appelli e resoconti appena inviati. */
 const { getGuildMemberCached } = require("../../../shared/discord/interactionEntityCache") as typeof import("../../../shared/discord/interactionEntityCache");
 const { stripDiscordDecorations, weekKeyFromDate, buildWorkflowDedupeKey, normalizeStatus, statusLabelFor, resocontoActionLabelForKey, extractResocontoAzioneText, formatResocontoProposedLabel, buildResocontoInboxPreview, deriveResocontoStatusLabel, resolveResocontoDocStatus, normalizeResocontoActionKey } = require("./workflowLabels") as typeof import("./workflowLabels");
-const { memberToSubjectFields, resolveWorkflowSubject } = require("./workflowSubjects") as typeof import("./workflowSubjects");
+const { memberToSubjectFields, resolveWorkflowSubject, pickSubjectDisplayName } = require("./workflowSubjects") as typeof import("./workflowSubjects");
 const { parseNumberedQaBlocks } = require("./workflowSerialize") as typeof import("./workflowSerialize");
 const { upsertStaffWorkflowItem } = require("./workflowWrites") as typeof import("./workflowWrites");
 
@@ -46,8 +46,25 @@ async function persistCandidatureWorkflowFromPayload(guild?, payload: Record<str
       ? payload.fields
       : fieldsFromBody;
   const member = await getGuildMemberCached(guild, userId).catch(() => null);
-  const subject = await resolveWorkflowSubject(guild?.client, guild, userId);
+  const subject = await resolveWorkflowSubject(guild?.client, guild, userId, {
+    allowFetch: true,
+    fetchTimeoutMs: 2500,
+  });
   const fromMember = memberToSubjectFields(member, userId);
+  const displayName =
+    pickSubjectDisplayName(
+      userId,
+      payload.displayName,
+      payload.subjectName,
+      payload.workflowSubjectName,
+      fromMember.displayName,
+      subject.displayName,
+    ) || "";
+  const avatarUrl =
+    String(payload.avatarUrl || payload.subjectAvatarUrl || "").trim() ||
+    fromMember.avatarUrl ||
+    subject.avatarUrl ||
+    "";
   return upsertStaffWorkflowItem({
     guildId: guild.id,
     queue: "candidature",
@@ -63,8 +80,8 @@ async function persistCandidatureWorkflowFromPayload(guild?, payload: Record<str
     fields,
     workflowFields: fields.length ? fields : null,
     createdAt: payload.createdAt || new Date(),
-    displayName: fromMember.displayName || subject.displayName || "",
-    avatarUrl: fromMember.avatarUrl || subject.avatarUrl || "",
+    displayName,
+    avatarUrl,
   });
 }
 

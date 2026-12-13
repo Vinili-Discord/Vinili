@@ -3124,9 +3124,16 @@ async function grantConquistaWinTroops(client?, { winnerFaction }: { winnerFacti
     const baseUnit = (unitsForEpoch(epoch) || []).find((u?) => Number(u?.tier) === 1) || null;
     const unitId = String(baseUnit?.id || CONQUISTA_WIN_UNIT_ID);
     const bank = await getFactionBank(eventKey, winner);
+    const expectedUpdatedAt = bank.updatedAt || null;
     bank.units = bank.units && typeof bank.units === "object" ? { ...bank.units } : {};
     bank.units[unitId] = Math.max(0, Number(bank.units[unitId]) || 0) + CONQUISTA_WIN_UNIT_QTY;
-    await saveFactionBank(eventKey, winner, bank);
+    const saved = await saveFactionBank(eventKey, winner, bank, { expectedUpdatedAt });
+    if (!saved) {
+      const again = await getFactionBank(eventKey, winner);
+      again.units = again.units && typeof again.units === "object" ? { ...again.units } : {};
+      again.units[unitId] = Math.max(0, Number(again.units[unitId]) || 0) + CONQUISTA_WIN_UNIT_QTY;
+      await saveFactionBank(eventKey, winner, again, { expectedUpdatedAt: again.updatedAt || null });
+    }
     return {
       granted: 1,
       troopLabel: (baseUnit && unitLabelForFaction(baseUnit, winner)) || conquistaTroopLabel(winner),

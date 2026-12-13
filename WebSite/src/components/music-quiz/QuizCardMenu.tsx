@@ -49,7 +49,7 @@ export function QuizCardMenu({
   }, [open]);
 
   async function copy() {
-    const url = `${window.location.origin}${page(`/music-quiz/pack/?slug=${encodeURIComponent(slug)}`)}`;
+    const url = `${window.location.origin}${page(`/quiz/music-quiz/pack/?slug=${encodeURIComponent(slug)}`)}`;
     try {
       await navigator.clipboard.writeText(url);
     } catch {
@@ -125,7 +125,7 @@ export function QuizCardMenu({
               </div>
             ) : (
               <>
-                <SmartLink href={page(`/music-quiz/crea/?edit=${encodeURIComponent(slug)}`)} className={item} role="menuitem">
+                <SmartLink href={page(`/quiz/music-quiz/crea/?edit=${encodeURIComponent(slug)}`)} className={item} role="menuitem">
                   <Pencil className="size-4" aria-hidden /> Modifica
                 </SmartLink>
                 <button type="button" onClick={() => void copy()} className={item} role="menuitem">

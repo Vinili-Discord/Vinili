@@ -101,7 +101,8 @@ function compareOutcome(playerHand?, dealerHand?) {
 
 function payoutMultiplier(outcome?, cfg?) {
   const winPayout = Math.max(1, Number(cfg?.blackjack?.winPayout) || 2);
-    const bjPayout = Math.max(winPayout, Number(cfg?.blackjack?.blackjackPayout) || 2.2);
+  /* Default 2.5 = 3:2 (puntata 1000 → ritorno 2500 / netto +1500) */
+  const bjPayout = Math.max(winPayout, Number(cfg?.blackjack?.blackjackPayout) || 2.5);
   if (outcome === "blackjack") return bjPayout;
   if (outcome === "win") return winPayout;
   if (outcome === "push") return 1;

@@ -28,7 +28,7 @@ const DEFAULT_CONFIG = Object.freeze({
   roulette: { cooldownMs: 5 * 1000, numberPayout: 36, simplePayout: 2 },
   rps: { cooldownMs: 5 * 1000, winPayout: 2 },
   slots: { cooldownMs: 5 * 1000, pairPayout: 3, triplePayout: 12, jackpotPayout: 55 },
-  blackjack: { cooldownMs: 20 * 1000, winPayout: 2, blackjackPayout: 2.2 },
+  blackjack: { cooldownMs: 20 * 1000, winPayout: 2, blackjackPayout: 2.5 },
   coinflip: { cooldownMs: 5 * 1000, winPayout: 2 },
   tris: { enabled: true, cooldownMs: 5 * 1000, winPayout: 2, botRandomPct: 35 },
   scratch: { cooldownMs: 5 * 1000, pairPayout: 0, triplePayout: 2, quadPayout: 3.5, fivePayout: 7, jackpotPayout: 15 },
@@ -124,8 +124,8 @@ function economyConfig(client?) {
     const win = Number(bj.winPayout);
     bj.winPayout = Number.isFinite(win) && win >= 1 ? win : DEFAULT_CONFIG.blackjack.winPayout;
     const bjPay = Number(bj.blackjackPayout);
-    if (!Number.isFinite(bjPay) || bjPay >= 2.5) bj.blackjackPayout = DEFAULT_CONFIG.blackjack.blackjackPayout;
-    else bj.blackjackPayout = Math.max(bj.winPayout, bjPay);
+    if (!Number.isFinite(bjPay) || bjPay < bj.winPayout) bj.blackjackPayout = DEFAULT_CONFIG.blackjack.blackjackPayout;
+    else bj.blackjackPayout = Math.min(5, Math.max(bj.winPayout, bjPay));
   }
   for (const action of GAMBLING_ACTIONS) {
     raw[action].enabled = raw[action].enabled !== false;

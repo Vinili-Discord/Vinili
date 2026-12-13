@@ -236,7 +236,7 @@ export function PauseSheet({ ctx }: { ctx: Ctx }) {
           {q.tradedBonus ? ` · +${q.tradedBonus} da val +` : ""}
         </p>
       )}
-      <a href="/staff/pause/" className="inline-flex items-center gap-2 text-sm font-semibold text-caramel hover:text-ember">
+      <a href="/staff/?t=pause" className="inline-flex items-center gap-2 text-sm font-semibold text-caramel hover:text-ember">
         <CalendarDays className="size-4" /> Calendario pause dello staff
       </a>
 

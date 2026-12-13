@@ -1,6 +1,556 @@
 {
   "redirects": [
     {
+      "source": "/music-quiz",
+      "destination": "/quiz/?t=music",
+      "permanent": true
+    },
+    {
+      "source": "/music-quiz/",
+      "destination": "/quiz/?t=music",
+      "permanent": true
+    },
+    {
+      "source": "/music-quiz/crea",
+      "destination": "/quiz/music-quiz/crea/",
+      "permanent": true
+    },
+    {
+      "source": "/music-quiz/crea/",
+      "destination": "/quiz/music-quiz/crea/",
+      "permanent": true
+    },
+    {
+      "source": "/music-quiz/pack",
+      "destination": "/quiz/music-quiz/pack/",
+      "permanent": true
+    },
+    {
+      "source": "/music-quiz/pack/",
+      "destination": "/quiz/music-quiz/pack/",
+      "permanent": true
+    },
+    {
+      "source": "/music-quiz/party",
+      "destination": "/quiz/music-quiz/party/",
+      "permanent": true
+    },
+    {
+      "source": "/music-quiz/party/",
+      "destination": "/quiz/music-quiz/party/",
+      "permanent": true
+    },
+    {
+      "source": "/quiz/angle",
+      "destination": "/quiz/?t=angle",
+      "permanent": true
+    },
+    {
+      "source": "/quiz/angle/",
+      "destination": "/quiz/?t=angle",
+      "permanent": true
+    },
+    {
+      "source": "/quiz/canzone",
+      "destination": "/quiz/?t=canzone",
+      "permanent": true
+    },
+    {
+      "source": "/quiz/canzone/",
+      "destination": "/quiz/?t=canzone",
+      "permanent": true
+    },
+    {
+      "source": "/quiz/copertina",
+      "destination": "/quiz/?t=copertina",
+      "permanent": true
+    },
+    {
+      "source": "/quiz/copertina/",
+      "destination": "/quiz/?t=copertina",
+      "permanent": true
+    },
+    {
+      "source": "/quiz/numeri",
+      "destination": "/quiz/?t=numeri",
+      "permanent": true
+    },
+    {
+      "source": "/quiz/numeri/",
+      "destination": "/quiz/?t=numeri",
+      "permanent": true
+    },
+    {
+      "source": "/wordle/?g=quad",
+      "destination": "/quiz/?t=quad",
+      "permanent": true
+    },
+    {
+      "source": "/wordle?g=quad",
+      "destination": "/quiz/?t=quad",
+      "permanent": true
+    },
+    {
+      "source": "/wordle",
+      "destination": "/quiz/?t=wordle",
+      "permanent": true
+    },
+    {
+      "source": "/wordle/",
+      "destination": "/quiz/?t=wordle",
+      "permanent": true
+    },
+    {
+      "source": "/wordle/quattro",
+      "destination": "/quiz/?t=quad",
+      "permanent": true
+    },
+    {
+      "source": "/wordle/quattro/",
+      "destination": "/quiz/?t=quad",
+      "permanent": true
+    },
+    {
+      "source": "/wordle/quattro/(.*)",
+      "destination": "/quiz/?t=quad",
+      "permanent": true
+    },
+    {
+      "source": "/evento/smistamento",
+      "destination": "/evento/",
+      "permanent": true
+    },
+    {
+      "source": "/evento/smistamento/",
+      "destination": "/evento/",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/bot",
+      "destination": "/vetrina/?kind=bot",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/bot/",
+      "destination": "/vetrina/?kind=bot",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/server",
+      "destination": "/vetrina/?kind=server",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/server/",
+      "destination": "/vetrina/?kind=server",
+      "permanent": true
+    },
+    {
+      "source": "/chi-siamo",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/chi-siamo/",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/evento/fazione",
+      "destination": "/evento/?t=fazione",
+      "permanent": true
+    },
+    {
+      "source": "/evento/fazione/",
+      "destination": "/evento/?t=fazione",
+      "permanent": true
+    },
+    {
+      "source": "/evento/classifiche",
+      "destination": "/evento/?t=classifiche",
+      "permanent": true
+    },
+    {
+      "source": "/evento/classifiche/",
+      "destination": "/evento/?t=classifiche",
+      "permanent": true
+    },
+    {
+      "source": "/evento/gara",
+      "destination": "/evento/?t=gara",
+      "permanent": true
+    },
+    {
+      "source": "/evento/gara/",
+      "destination": "/evento/?t=gara",
+      "permanent": true
+    },
+    {
+      "source": "/evento/miniera",
+      "destination": "/evento/?t=miniera",
+      "permanent": true
+    },
+    {
+      "source": "/evento/miniera/",
+      "destination": "/evento/?t=miniera",
+      "permanent": true
+    },
+    {
+      "source": "/evento/accademia",
+      "destination": "/evento/?t=accademia",
+      "permanent": true
+    },
+    {
+      "source": "/evento/accademia/",
+      "destination": "/evento/?t=accademia",
+      "permanent": true
+    },
+    {
+      "source": "/puzzle",
+      "destination": "/evento/?t=puzzle",
+      "permanent": true
+    },
+    {
+      "source": "/puzzle/",
+      "destination": "/evento/?t=puzzle",
+      "permanent": true
+    },
+    {
+      "source": "/puzzle/(.*)",
+      "destination": "/evento/?t=puzzle",
+      "permanent": true
+    },
+    {
+      "source": "/staff/guida",
+      "destination": "/staff/?t=guida",
+      "permanent": true
+    },
+    {
+      "source": "/staff/guida/",
+      "destination": "/staff/?t=guida",
+      "permanent": true
+    },
+    {
+      "source": "/staff/gestione",
+      "destination": "/staff/?t=gestione",
+      "permanent": true
+    },
+    {
+      "source": "/staff/gestione/",
+      "destination": "/staff/?t=gestione",
+      "permanent": true
+    },
+    {
+      "source": "/staff/compiti",
+      "destination": "/staff/?t=compiti",
+      "permanent": true
+    },
+    {
+      "source": "/staff/compiti/",
+      "destination": "/staff/?t=compiti",
+      "permanent": true
+    },
+    {
+      "source": "/staff/vendite",
+      "destination": "/staff/?t=vendite",
+      "permanent": true
+    },
+    {
+      "source": "/staff/vendite/",
+      "destination": "/staff/?t=vendite",
+      "permanent": true
+    },
+    {
+      "source": "/staff/pause",
+      "destination": "/staff/?t=pause",
+      "permanent": true
+    },
+    {
+      "source": "/staff/pause/",
+      "destination": "/staff/?t=pause",
+      "permanent": true
+    },
+    {
+      "source": "/staff/pm",
+      "destination": "/staff/?t=pm",
+      "permanent": true
+    },
+    {
+      "source": "/staff/pm/",
+      "destination": "/staff/?t=pm",
+      "permanent": true
+    },
+    {
+      "source": "/staff/punti-tolti",
+      "destination": "/staff/?t=punti-tolti",
+      "permanent": true
+    },
+    {
+      "source": "/staff/punti-tolti/",
+      "destination": "/staff/?t=punti-tolti",
+      "permanent": true
+    },
+    {
+      "source": "/staff/inbox",
+      "destination": "/staff/?t=notifiche",
+      "permanent": true
+    },
+    {
+      "source": "/staff/inbox/",
+      "destination": "/staff/?t=notifiche",
+      "permanent": true
+    },
+    {
+      "source": "/staff/profilo",
+      "destination": "/staff/?t=profilo",
+      "permanent": true
+    },
+    {
+      "source": "/staff/profilo/",
+      "destination": "/staff/?t=profilo",
+      "permanent": true
+    },
+    {
+      "source": "/staff/ordini",
+      "destination": "/staff/?t=vendite&s=ordini",
+      "permanent": true
+    },
+    {
+      "source": "/staff/ordini/",
+      "destination": "/staff/?t=vendite&s=ordini",
+      "permanent": true
+    },
+    {
+      "source": "/staff/referral",
+      "destination": "/staff/?t=vendite",
+      "permanent": true
+    },
+    {
+      "source": "/staff/referral/",
+      "destination": "/staff/?t=vendite",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/profilo",
+      "destination": "/dashboard/?t=profilo",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/profilo/",
+      "destination": "/dashboard/?t=profilo",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/profilo/abbonamento",
+      "destination": "/dashboard/?t=premium&s=abbonamento",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/profilo/abbonamento/",
+      "destination": "/dashboard/?t=premium&s=abbonamento",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/premium",
+      "destination": "/dashboard/?t=premium",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/premium/",
+      "destination": "/dashboard/?t=premium",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/premium/crediti",
+      "destination": "/dashboard/?t=premium&s=crediti",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/premium/crediti/",
+      "destination": "/dashboard/?t=premium&s=crediti",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/premium/vantaggi",
+      "destination": "/dashboard/?t=premium&s=vantaggi",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/premium/vantaggi/",
+      "destination": "/dashboard/?t=premium&s=vantaggi",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/server",
+      "destination": "/dashboard/?t=server",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/server/",
+      "destination": "/dashboard/?t=server",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/sviluppatore",
+      "destination": "/dashboard/?t=sviluppatore",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/sviluppatore/",
+      "destination": "/dashboard/?t=sviluppatore",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/faq",
+      "destination": "/faq/",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/faq/",
+      "destination": "/faq/",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/feedback",
+      "destination": "/feedback/",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/feedback/",
+      "destination": "/feedback/",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/recensioni",
+      "destination": "/recensioni/",
+      "permanent": true
+    },
+    {
+      "source": "/dashboard/recensioni/",
+      "destination": "/recensioni/",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/linee-guida-recensioni",
+      "destination": "/vetrina/?t=linee-guida",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/linee-guida-recensioni/",
+      "destination": "/vetrina/?t=linee-guida",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/linee-guida",
+      "destination": "/vetrina/?t=linee-guida",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/linee-guida/",
+      "destination": "/vetrina/?t=linee-guida",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/le-mie",
+      "destination": "/vetrina/?t=le-mie",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/le-mie/",
+      "destination": "/vetrina/?t=le-mie",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/invia",
+      "destination": "/vetrina/?t=invia",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/invia/",
+      "destination": "/vetrina/?t=invia",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/mod",
+      "destination": "/vetrina/?t=mod",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/mod/",
+      "destination": "/vetrina/?t=mod",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/vota",
+      "destination": "/vetrina/?t=vota",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/vota/",
+      "destination": "/vetrina/?t=vota",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/confronta",
+      "destination": "/vetrina/?t=confronta",
+      "permanent": true
+    },
+    {
+      "source": "/vetrina/confronta/",
+      "destination": "/vetrina/?t=confronta",
+      "permanent": true
+    },
+    {
+      "source": "/en/showcase/review-guidelines",
+      "destination": "/vetrina/?t=linee-guida",
+      "permanent": true
+    },
+    {
+      "source": "/en/showcase/review-guidelines/",
+      "destination": "/vetrina/?t=linee-guida",
+      "permanent": true
+    },
+    {
+      "source": "/es/escaparate/normas-de-resenas",
+      "destination": "/vetrina/?t=linee-guida",
+      "permanent": true
+    },
+    {
+      "source": "/es/escaparate/normas-de-resenas/",
+      "destination": "/vetrina/?t=linee-guida",
+      "permanent": true
+    },
+    {
+      "source": "/fr/vitrine/regles-des-avis",
+      "destination": "/vetrina/?t=linee-guida",
+      "permanent": true
+    },
+    {
+      "source": "/fr/vitrine/regles-des-avis/",
+      "destination": "/vetrina/?t=linee-guida",
+      "permanent": true
+    },
+    {
+      "source": "/seratafilm/accesso-richiesto",
+      "destination": "/seratafilm/",
+      "permanent": true
+    },
+    {
+      "source": "/seratafilm/accesso-richiesto/",
+      "destination": "/seratafilm/",
+      "permanent": true
+    },
+    {
+      "source": "/seratafilm/grazie",
+      "destination": "/seratafilm/?t=grazie",
+      "permanent": true
+    },
+    {
+      "source": "/seratafilm/grazie/",
+      "destination": "/seratafilm/?t=grazie",
+      "permanent": true
+    },
+    {
       "source": "/wrapped",
       "destination": "/rewind/",
       "permanent": true
@@ -222,18 +772,6 @@
   ],
   "rewrites": [
     {
-      "source": "/en/who-we-are/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/en/who-we-are",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/en/who-we-are/:file",
-      "destination": "/chi-siamo/:file"
-    },
-    {
       "source": "/en/rules/",
       "destination": "/regole/index.html"
     },
@@ -402,30 +940,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/en/showcase/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/en/showcase/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/en/showcase/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/en/showcase/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/en/showcase/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/en/showcase/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/en/showcase/listing/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -438,64 +952,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/en/showcase/submit/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/en/showcase/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/en/showcase/submit",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/en/showcase/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/en/showcase/submit/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/en/showcase/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/en/showcase/mine/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/en/showcase/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/en/showcase/mine",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/en/showcase/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/en/showcase/mine/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/en/showcase/vote/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/en/showcase/vote",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/en/showcase/vote/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/en/showcase/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/en/showcase/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/en/showcase/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/en/showcase/review-guidelines/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/en/showcase/review-guidelines",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/en/showcase/review-guidelines/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/en/showcase/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/en/movie-night/",
@@ -510,30 +988,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/en/movie-night/thanks/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/en/movie-night/thanks",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/en/movie-night/thanks/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/en/movie-night/access-required/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/en/movie-night/access-required",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/en/movie-night/access-required/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/en/customize/",
       "destination": "/personalizza/index.html"
     },
@@ -544,66 +998,6 @@
     {
       "source": "/en/customize/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/en/dashboard/reviews/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/en/dashboard/reviews",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/en/dashboard/reviews/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/en/dashboard/profile/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/en/dashboard/profile",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/en/dashboard/profile/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/en/dashboard/profile/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/en/dashboard/profile/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/en/dashboard/profile/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/en/staff/profile/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/en/staff/profile",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/en/staff/profile/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/es/quienes-somos/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/es/quienes-somos",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/es/quienes-somos/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/es/reglas/",
@@ -774,30 +1168,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/es/escaparate/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/es/escaparate/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/es/escaparate/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/es/escaparate/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/es/escaparate/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/es/escaparate/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/es/escaparate/ficha/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -810,64 +1180,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/es/escaparate/enviar/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/es/escaparate/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/es/escaparate/enviar",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/es/escaparate/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/es/escaparate/enviar/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/es/escaparate/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/es/escaparate/mias/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/es/escaparate/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/es/escaparate/mias",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/es/escaparate/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/es/escaparate/mias/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/es/escaparate/votar/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/es/escaparate/votar",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/es/escaparate/votar/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/es/escaparate/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/es/escaparate/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/es/escaparate/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/es/escaparate/normas-de-resenas/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/es/escaparate/normas-de-resenas",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/es/escaparate/normas-de-resenas/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/es/escaparate/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/es/noche-de-cine/",
@@ -882,30 +1216,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/es/noche-de-cine/gracias/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/es/noche-de-cine/gracias",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/es/noche-de-cine/gracias/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/es/noche-de-cine/acceso-requerido/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/es/noche-de-cine/acceso-requerido",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/es/noche-de-cine/acceso-requerido/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/es/personalizar/",
       "destination": "/personalizza/index.html"
     },
@@ -916,66 +1226,6 @@
     {
       "source": "/es/personalizar/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/es/dashboard/resenas/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/es/dashboard/resenas",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/es/dashboard/resenas/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/es/dashboard/perfil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/es/dashboard/perfil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/es/dashboard/perfil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/es/dashboard/perfil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/es/dashboard/perfil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/es/dashboard/perfil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/es/staff/perfil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/es/staff/perfil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/es/staff/perfil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/fr/qui-sommes-nous/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/fr/qui-sommes-nous",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/fr/qui-sommes-nous/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/fr/regles/",
@@ -1146,30 +1396,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/fr/vitrine/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/fr/vitrine/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/fr/vitrine/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/fr/vitrine/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/fr/vitrine/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/fr/vitrine/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/fr/vitrine/fiche/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -1182,64 +1408,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/fr/vitrine/soumettre/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/fr/vitrine/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/fr/vitrine/soumettre",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/fr/vitrine/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/fr/vitrine/soumettre/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/fr/vitrine/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/fr/vitrine/les-miennes/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/fr/vitrine/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/fr/vitrine/les-miennes",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/fr/vitrine/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/fr/vitrine/les-miennes/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/fr/vitrine/voter/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/fr/vitrine/voter",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/fr/vitrine/voter/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/fr/vitrine/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/fr/vitrine/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/fr/vitrine/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/fr/vitrine/regles-des-avis/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/fr/vitrine/regles-des-avis",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/fr/vitrine/regles-des-avis/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/fr/vitrine/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/fr/soiree-cinema/",
@@ -1254,30 +1444,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/fr/soiree-cinema/merci/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/fr/soiree-cinema/merci",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/fr/soiree-cinema/merci/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/fr/soiree-cinema/acces-requis/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/fr/soiree-cinema/acces-requis",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/fr/soiree-cinema/acces-requis/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/fr/personnaliser/",
       "destination": "/personalizza/index.html"
     },
@@ -1288,66 +1454,6 @@
     {
       "source": "/fr/personnaliser/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/fr/dashboard/avis/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/fr/dashboard/avis",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/fr/dashboard/avis/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/fr/dashboard/profil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/fr/dashboard/profil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/fr/dashboard/profil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/fr/dashboard/profil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/fr/dashboard/profil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/fr/dashboard/profil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/fr/staff/profil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/fr/staff/profil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/fr/staff/profil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/de/uber-uns/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/de/uber-uns",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/de/uber-uns/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/de/regeln/",
@@ -1518,30 +1624,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/de/schaufenster/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/de/schaufenster/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/de/schaufenster/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/de/schaufenster/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/de/schaufenster/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/de/schaufenster/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/de/schaufenster/eintrag/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -1554,64 +1636,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/de/schaufenster/einreichen/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/de/schaufenster/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/de/schaufenster/einreichen",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/de/schaufenster/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/de/schaufenster/einreichen/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/de/schaufenster/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/de/schaufenster/meine/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/de/schaufenster/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/de/schaufenster/meine",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/de/schaufenster/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/de/schaufenster/meine/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/de/schaufenster/abstimmen/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/de/schaufenster/abstimmen",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/de/schaufenster/abstimmen/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/de/schaufenster/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/de/schaufenster/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/de/schaufenster/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/de/schaufenster/bewertungsrichtlinien/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/de/schaufenster/bewertungsrichtlinien",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/de/schaufenster/bewertungsrichtlinien/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/de/schaufenster/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/de/filmabend/",
@@ -1626,30 +1672,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/de/filmabend/danke/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/de/filmabend/danke",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/de/filmabend/danke/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/de/filmabend/zugang-erforderlich/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/de/filmabend/zugang-erforderlich",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/de/filmabend/zugang-erforderlich/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/de/anpassen/",
       "destination": "/personalizza/index.html"
     },
@@ -1660,66 +1682,6 @@
     {
       "source": "/de/anpassen/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/de/dashboard/bewertungen/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/de/dashboard/bewertungen",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/de/dashboard/bewertungen/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/de/dashboard/profil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/de/dashboard/profil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/de/dashboard/profil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/de/dashboard/profil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/de/dashboard/profil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/de/dashboard/profil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/de/staff/profil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/de/staff/profil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/de/staff/profil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/pt/quem-somos/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/pt/quem-somos",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/pt/quem-somos/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/pt/regras/",
@@ -1890,30 +1852,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/pt/vitrine/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/pt/vitrine/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/pt/vitrine/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/pt/vitrine/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/pt/vitrine/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/pt/vitrine/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/pt/vitrine/ficha/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -1926,64 +1864,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/pt/vitrine/enviar/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/pt/vitrine/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/pt/vitrine/enviar",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/pt/vitrine/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/pt/vitrine/enviar/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/pt/vitrine/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/pt/vitrine/minhas/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/pt/vitrine/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/pt/vitrine/minhas",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/pt/vitrine/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/pt/vitrine/minhas/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/pt/vitrine/votar/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/pt/vitrine/votar",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/pt/vitrine/votar/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/pt/vitrine/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/pt/vitrine/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/pt/vitrine/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/pt/vitrine/diretrizes-de-avaliacao/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/pt/vitrine/diretrizes-de-avaliacao",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/pt/vitrine/diretrizes-de-avaliacao/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/pt/vitrine/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/pt/noite-de-cinema/",
@@ -1998,30 +1900,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/pt/noite-de-cinema/obrigado/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/pt/noite-de-cinema/obrigado",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/pt/noite-de-cinema/obrigado/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/pt/noite-de-cinema/acesso-necessario/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/pt/noite-de-cinema/acesso-necessario",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/pt/noite-de-cinema/acesso-necessario/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/pt/personalizar/",
       "destination": "/personalizza/index.html"
     },
@@ -2032,66 +1910,6 @@
     {
       "source": "/pt/personalizar/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/pt/dashboard/avaliacoes/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/pt/dashboard/avaliacoes",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/pt/dashboard/avaliacoes/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/pt/dashboard/perfil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/pt/dashboard/perfil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/pt/dashboard/perfil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/pt/dashboard/perfil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/pt/dashboard/perfil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/pt/dashboard/perfil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/pt/staff/perfil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/pt/staff/perfil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/pt/staff/perfil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/ru/o-nas/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/ru/o-nas",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/ru/o-nas/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/ru/pravila/",
@@ -2262,30 +2080,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/ru/vitrina/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/ru/vitrina/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/ru/vitrina/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/ru/vitrina/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/ru/vitrina/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/ru/vitrina/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/ru/vitrina/kartochka/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -2298,64 +2092,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/ru/vitrina/otpravit/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/ru/vitrina/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/ru/vitrina/otpravit",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/ru/vitrina/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/ru/vitrina/otpravit/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/ru/vitrina/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/ru/vitrina/moi/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/ru/vitrina/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/ru/vitrina/moi",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/ru/vitrina/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/ru/vitrina/moi/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/ru/vitrina/golosovat/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/ru/vitrina/golosovat",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/ru/vitrina/golosovat/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/ru/vitrina/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/ru/vitrina/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/ru/vitrina/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/ru/vitrina/pravila-otzyvov/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/ru/vitrina/pravila-otzyvov",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/ru/vitrina/pravila-otzyvov/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/ru/vitrina/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/ru/kinovecher/",
@@ -2370,30 +2128,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/ru/kinovecher/spasibo/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/ru/kinovecher/spasibo",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/ru/kinovecher/spasibo/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/ru/kinovecher/nuzhen-dostup/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/ru/kinovecher/nuzhen-dostup",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/ru/kinovecher/nuzhen-dostup/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/ru/nastroit/",
       "destination": "/personalizza/index.html"
     },
@@ -2404,66 +2138,6 @@
     {
       "source": "/ru/nastroit/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/ru/dashboard/otzyvy/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/ru/dashboard/otzyvy",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/ru/dashboard/otzyvy/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/ru/dashboard/profil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/ru/dashboard/profil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/ru/dashboard/profil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/ru/dashboard/profil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/ru/dashboard/profil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/ru/dashboard/profil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/ru/staff/profil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/ru/staff/profil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/ru/staff/profil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/zh/guanyu-women/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/zh/guanyu-women",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/zh/guanyu-women/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/zh/guize/",
@@ -2634,30 +2308,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/zh/zhanshi/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/zh/zhanshi/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/zh/zhanshi/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/zh/zhanshi/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/zh/zhanshi/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/zh/zhanshi/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/zh/zhanshi/xiangqing/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -2670,64 +2320,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/zh/zhanshi/tijiao/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/zh/zhanshi/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/zh/zhanshi/tijiao",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/zh/zhanshi/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/zh/zhanshi/tijiao/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/zh/zhanshi/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/zh/zhanshi/wode/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/zh/zhanshi/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/zh/zhanshi/wode",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/zh/zhanshi/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/zh/zhanshi/wode/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/zh/zhanshi/toupiao/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/zh/zhanshi/toupiao",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/zh/zhanshi/toupiao/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/zh/zhanshi/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/zh/zhanshi/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/zh/zhanshi/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/zh/zhanshi/pinglun-zhinan/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/zh/zhanshi/pinglun-zhinan",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/zh/zhanshi/pinglun-zhinan/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/zh/zhanshi/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/zh/dianying-zhiye/",
@@ -2742,30 +2356,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/zh/dianying-zhiye/xiexie/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/zh/dianying-zhiye/xiexie",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/zh/dianying-zhiye/xiexie/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/zh/dianying-zhiye/xuyao-denglu/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/zh/dianying-zhiye/xuyao-denglu",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/zh/dianying-zhiye/xuyao-denglu/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/zh/gexinghua/",
       "destination": "/personalizza/index.html"
     },
@@ -2776,66 +2366,6 @@
     {
       "source": "/zh/gexinghua/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/zh/dashboard/pinglun/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/zh/dashboard/pinglun",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/zh/dashboard/pinglun/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/zh/dashboard/geren-ziliao/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/zh/dashboard/geren-ziliao",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/zh/dashboard/geren-ziliao/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/zh/dashboard/geren-ziliao/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/zh/dashboard/geren-ziliao/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/zh/dashboard/geren-ziliao/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/zh/staff/geren-ziliao/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/zh/staff/geren-ziliao",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/zh/staff/geren-ziliao/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/ja/watashitachi-ni-tsuite/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/ja/watashitachi-ni-tsuite",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/ja/watashitachi-ni-tsuite/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/ja/ruru/",
@@ -3006,30 +2536,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/ja/shokesu/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/ja/shokesu/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/ja/shokesu/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/ja/shokesu/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/ja/shokesu/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/ja/shokesu/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/ja/shokesu/shosai/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -3042,64 +2548,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/ja/shokesu/toko/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/ja/shokesu/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/ja/shokesu/toko",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/ja/shokesu/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/ja/shokesu/toko/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/ja/shokesu/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/ja/shokesu/jibun-no/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/ja/shokesu/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/ja/shokesu/jibun-no",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/ja/shokesu/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/ja/shokesu/jibun-no/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/ja/shokesu/tohyo/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/ja/shokesu/tohyo",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/ja/shokesu/tohyo/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/ja/shokesu/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/ja/shokesu/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/ja/shokesu/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/ja/shokesu/rebyu-gaidorain/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/ja/shokesu/rebyu-gaidorain",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/ja/shokesu/rebyu-gaidorain/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/ja/shokesu/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/ja/eiga-no-yoru/",
@@ -3114,30 +2584,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/ja/eiga-no-yoru/arigato/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/ja/eiga-no-yoru/arigato",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/ja/eiga-no-yoru/arigato/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/ja/eiga-no-yoru/akusesu-ga-hitsuyo/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/ja/eiga-no-yoru/akusesu-ga-hitsuyo",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/ja/eiga-no-yoru/akusesu-ga-hitsuyo/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/ja/kasutamaizu/",
       "destination": "/personalizza/index.html"
     },
@@ -3148,66 +2594,6 @@
     {
       "source": "/ja/kasutamaizu/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/ja/dashboard/rebyu/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/ja/dashboard/rebyu",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/ja/dashboard/rebyu/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/ja/dashboard/purofiru/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/ja/dashboard/purofiru",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/ja/dashboard/purofiru/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/ja/dashboard/purofiru/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/ja/dashboard/purofiru/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/ja/dashboard/purofiru/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/ja/staff/purofiru/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/ja/staff/purofiru",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/ja/staff/purofiru/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/ko/uri-sogae/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/ko/uri-sogae",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/ko/uri-sogae/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/ko/gyuchik/",
@@ -3378,30 +2764,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/ko/syokeiseu/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/ko/syokeiseu/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/ko/syokeiseu/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/ko/syokeiseu/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/ko/syokeiseu/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/ko/syokeiseu/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/ko/syokeiseu/sangse/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -3414,64 +2776,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/ko/syokeiseu/jechul/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/ko/syokeiseu/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/ko/syokeiseu/jechul",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/ko/syokeiseu/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/ko/syokeiseu/jechul/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/ko/syokeiseu/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/ko/syokeiseu/nae-mokrok/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/ko/syokeiseu/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/ko/syokeiseu/nae-mokrok",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/ko/syokeiseu/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/ko/syokeiseu/nae-mokrok/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/ko/syokeiseu/tupyo/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/ko/syokeiseu/tupyo",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/ko/syokeiseu/tupyo/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/ko/syokeiseu/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/ko/syokeiseu/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/ko/syokeiseu/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/ko/syokeiseu/ribyu-gaideu/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/ko/syokeiseu/ribyu-gaideu",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/ko/syokeiseu/ribyu-gaideu/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/ko/syokeiseu/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/ko/yeonghwa-ui-bam/",
@@ -3486,30 +2812,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/ko/yeonghwa-ui-bam/gamsahamnida/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/ko/yeonghwa-ui-bam/gamsahamnida",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/ko/yeonghwa-ui-bam/gamsahamnida/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/ko/yeonghwa-ui-bam/jeopgeun-pilyo/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/ko/yeonghwa-ui-bam/jeopgeun-pilyo",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/ko/yeonghwa-ui-bam/jeopgeun-pilyo/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/ko/keoseuteomaijeu/",
       "destination": "/personalizza/index.html"
     },
@@ -3520,66 +2822,6 @@
     {
       "source": "/ko/keoseuteomaijeu/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/ko/dashboard/ribyu/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/ko/dashboard/ribyu",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/ko/dashboard/ribyu/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/ko/dashboard/peurophil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/ko/dashboard/peurophil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/ko/dashboard/peurophil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/ko/dashboard/peurophil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/ko/dashboard/peurophil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/ko/dashboard/peurophil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/ko/staff/peurophil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/ko/staff/peurophil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/ko/staff/peurophil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/ar/man-nahnu/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/ar/man-nahnu",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/ar/man-nahnu/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/ar/qawaid/",
@@ -3750,30 +2992,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/ar/wajiha/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/ar/wajiha/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/ar/wajiha/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/ar/wajiha/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/ar/wajiha/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/ar/wajiha/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/ar/wajiha/safha/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -3786,64 +3004,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/ar/wajiha/irsal/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/ar/wajiha/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/ar/wajiha/irsal",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/ar/wajiha/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/ar/wajiha/irsal/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/ar/wajiha/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/ar/wajiha/khassati/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/ar/wajiha/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/ar/wajiha/khassati",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/ar/wajiha/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/ar/wajiha/khassati/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/ar/wajiha/taswit/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/ar/wajiha/taswit",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/ar/wajiha/taswit/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/ar/wajiha/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/ar/wajiha/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/ar/wajiha/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/ar/wajiha/irshadat-al-murajaat/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/ar/wajiha/irshadat-al-murajaat",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/ar/wajiha/irshadat-al-murajaat/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/ar/wajiha/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/ar/laylat-al-aflam/",
@@ -3858,30 +3040,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/ar/laylat-al-aflam/shukran/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/ar/laylat-al-aflam/shukran",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/ar/laylat-al-aflam/shukran/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/ar/laylat-al-aflam/mutalab-al-dukhul/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/ar/laylat-al-aflam/mutalab-al-dukhul",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/ar/laylat-al-aflam/mutalab-al-dukhul/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/ar/takhsis/",
       "destination": "/personalizza/index.html"
     },
@@ -3892,66 +3050,6 @@
     {
       "source": "/ar/takhsis/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/ar/dashboard/murajaat/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/ar/dashboard/murajaat",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/ar/dashboard/murajaat/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/ar/dashboard/malaf-shakhsi/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/ar/dashboard/malaf-shakhsi",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/ar/dashboard/malaf-shakhsi/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/ar/dashboard/malaf-shakhsi/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/ar/dashboard/malaf-shakhsi/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/ar/dashboard/malaf-shakhsi/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/ar/staff/malaf-shakhsi/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/ar/staff/malaf-shakhsi",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/ar/staff/malaf-shakhsi/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/nl/over-ons/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/nl/over-ons",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/nl/over-ons/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/nl/regels/",
@@ -4122,30 +3220,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/nl/etalage/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/nl/etalage/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/nl/etalage/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/nl/etalage/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/nl/etalage/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/nl/etalage/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/nl/etalage/vermelding/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -4158,64 +3232,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/nl/etalage/indienen/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/nl/etalage/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/nl/etalage/indienen",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/nl/etalage/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/nl/etalage/indienen/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/nl/etalage/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/nl/etalage/mijn/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/nl/etalage/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/nl/etalage/mijn",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/nl/etalage/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/nl/etalage/mijn/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/nl/etalage/stemmen/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/nl/etalage/stemmen",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/nl/etalage/stemmen/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/nl/etalage/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/nl/etalage/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/nl/etalage/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/nl/etalage/beoordelingsrichtlijnen/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/nl/etalage/beoordelingsrichtlijnen",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/nl/etalage/beoordelingsrichtlijnen/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/nl/etalage/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/nl/filmavond/",
@@ -4230,30 +3268,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/nl/filmavond/bedankt/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/nl/filmavond/bedankt",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/nl/filmavond/bedankt/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/nl/filmavond/toegang-vereist/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/nl/filmavond/toegang-vereist",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/nl/filmavond/toegang-vereist/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/nl/aanpassen/",
       "destination": "/personalizza/index.html"
     },
@@ -4264,66 +3278,6 @@
     {
       "source": "/nl/aanpassen/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/nl/dashboard/beoordelingen/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/nl/dashboard/beoordelingen",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/nl/dashboard/beoordelingen/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/nl/dashboard/profiel/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/nl/dashboard/profiel",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/nl/dashboard/profiel/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/nl/dashboard/profiel/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/nl/dashboard/profiel/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/nl/dashboard/profiel/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/nl/staff/profiel/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/nl/staff/profiel",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/nl/staff/profiel/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/pl/o-nas/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/pl/o-nas",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/pl/o-nas/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/pl/zasady/",
@@ -4494,30 +3448,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/pl/witryna/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/pl/witryna/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/pl/witryna/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/pl/witryna/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/pl/witryna/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/pl/witryna/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/pl/witryna/karta/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -4530,64 +3460,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/pl/witryna/dodaj/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/pl/witryna/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/pl/witryna/dodaj",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/pl/witryna/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/pl/witryna/dodaj/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/pl/witryna/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/pl/witryna/moje/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/pl/witryna/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/pl/witryna/moje",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/pl/witryna/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/pl/witryna/moje/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/pl/witryna/glosuj/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/pl/witryna/glosuj",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/pl/witryna/glosuj/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/pl/witryna/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/pl/witryna/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/pl/witryna/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/pl/witryna/zasady-opinii/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/pl/witryna/zasady-opinii",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/pl/witryna/zasady-opinii/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/pl/witryna/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/pl/wieczor-filmowy/",
@@ -4602,30 +3496,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/pl/wieczor-filmowy/dziekujemy/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/pl/wieczor-filmowy/dziekujemy",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/pl/wieczor-filmowy/dziekujemy/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/pl/wieczor-filmowy/wymagany-dostep/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/pl/wieczor-filmowy/wymagany-dostep",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/pl/wieczor-filmowy/wymagany-dostep/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/pl/dostosuj/",
       "destination": "/personalizza/index.html"
     },
@@ -4636,66 +3506,6 @@
     {
       "source": "/pl/dostosuj/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/pl/dashboard/opinie/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/pl/dashboard/opinie",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/pl/dashboard/opinie/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/pl/dashboard/profil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/pl/dashboard/profil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/pl/dashboard/profil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/pl/dashboard/profil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/pl/dashboard/profil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/pl/dashboard/profil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/pl/staff/profil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/pl/staff/profil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/pl/staff/profil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/tr/hakkimizda/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/tr/hakkimizda",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/tr/hakkimizda/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/tr/kurallar/",
@@ -4866,30 +3676,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/tr/vitrin/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/tr/vitrin/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/tr/vitrin/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/tr/vitrin/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/tr/vitrin/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/tr/vitrin/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/tr/vitrin/kart/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -4902,64 +3688,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/tr/vitrin/gonder/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/tr/vitrin/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/tr/vitrin/gonder",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/tr/vitrin/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/tr/vitrin/gonder/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/tr/vitrin/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/tr/vitrin/benimkiler/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/tr/vitrin/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/tr/vitrin/benimkiler",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/tr/vitrin/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/tr/vitrin/benimkiler/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/tr/vitrin/oy-ver/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/tr/vitrin/oy-ver",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/tr/vitrin/oy-ver/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/tr/vitrin/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/tr/vitrin/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/tr/vitrin/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/tr/vitrin/yorum-kurallari/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/tr/vitrin/yorum-kurallari",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/tr/vitrin/yorum-kurallari/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/tr/vitrin/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/tr/film-gecesi/",
@@ -4974,30 +3724,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/tr/film-gecesi/tesekkurler/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/tr/film-gecesi/tesekkurler",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/tr/film-gecesi/tesekkurler/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/tr/film-gecesi/erisim-gerekli/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/tr/film-gecesi/erisim-gerekli",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/tr/film-gecesi/erisim-gerekli/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/tr/ozellestir/",
       "destination": "/personalizza/index.html"
     },
@@ -5008,66 +3734,6 @@
     {
       "source": "/tr/ozellestir/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/tr/dashboard/yorumlar/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/tr/dashboard/yorumlar",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/tr/dashboard/yorumlar/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/tr/dashboard/profil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/tr/dashboard/profil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/tr/dashboard/profil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/tr/dashboard/profil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/tr/dashboard/profil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/tr/dashboard/profil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/tr/staff/profil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/tr/staff/profil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/tr/staff/profil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/hi/hamare-bare-mein/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/hi/hamare-bare-mein",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/hi/hamare-bare-mein/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/hi/niyam/",
@@ -5238,30 +3904,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/hi/pradarshan/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/hi/pradarshan/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/hi/pradarshan/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/hi/pradarshan/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/hi/pradarshan/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/hi/pradarshan/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/hi/pradarshan/listing/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -5274,64 +3916,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/hi/pradarshan/bhejen/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/hi/pradarshan/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/hi/pradarshan/bhejen",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/hi/pradarshan/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/hi/pradarshan/bhejen/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/hi/pradarshan/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/hi/pradarshan/meri/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/hi/pradarshan/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/hi/pradarshan/meri",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/hi/pradarshan/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/hi/pradarshan/meri/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/hi/pradarshan/vot/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/hi/pradarshan/vot",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/hi/pradarshan/vot/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/hi/pradarshan/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/hi/pradarshan/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/hi/pradarshan/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/hi/pradarshan/samiksha-dishanirdesh/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/hi/pradarshan/samiksha-dishanirdesh",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/hi/pradarshan/samiksha-dishanirdesh/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/hi/pradarshan/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/hi/film-raat/",
@@ -5346,30 +3952,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/hi/film-raat/dhanyavaad/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/hi/film-raat/dhanyavaad",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/hi/film-raat/dhanyavaad/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/hi/film-raat/pahunch-avashyak/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/hi/film-raat/pahunch-avashyak",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/hi/film-raat/pahunch-avashyak/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/hi/anukulit/",
       "destination": "/personalizza/index.html"
     },
@@ -5380,66 +3962,6 @@
     {
       "source": "/hi/anukulit/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/hi/dashboard/samiksha/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/hi/dashboard/samiksha",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/hi/dashboard/samiksha/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/hi/dashboard/profile/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/hi/dashboard/profile",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/hi/dashboard/profile/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/hi/dashboard/profile/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/hi/dashboard/profile/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/hi/dashboard/profile/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/hi/staff/profile/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/hi/staff/profile",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/hi/staff/profile/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/id/tentang-kami/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/id/tentang-kami",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/id/tentang-kami/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/id/aturan/",
@@ -5610,30 +4132,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/id/etalase/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/id/etalase/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/id/etalase/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/id/etalase/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/id/etalase/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/id/etalase/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/id/etalase/daftar/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -5646,64 +4144,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/id/etalase/kirim/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/id/etalase/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/id/etalase/kirim",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/id/etalase/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/id/etalase/kirim/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/id/etalase/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/id/etalase/milikku/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/id/etalase/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/id/etalase/milikku",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/id/etalase/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/id/etalase/milikku/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/id/etalase/pilih/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/id/etalase/pilih",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/id/etalase/pilih/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/id/etalase/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/id/etalase/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/id/etalase/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/id/etalase/pedoman-ulasan/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/id/etalase/pedoman-ulasan",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/id/etalase/pedoman-ulasan/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/id/etalase/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/id/malam-film/",
@@ -5718,30 +4180,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/id/malam-film/terima-kasih/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/id/malam-film/terima-kasih",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/id/malam-film/terima-kasih/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/id/malam-film/akses-diperlukan/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/id/malam-film/akses-diperlukan",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/id/malam-film/akses-diperlukan/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/id/sesuaikan/",
       "destination": "/personalizza/index.html"
     },
@@ -5752,66 +4190,6 @@
     {
       "source": "/id/sesuaikan/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/id/dashboard/ulasan/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/id/dashboard/ulasan",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/id/dashboard/ulasan/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/id/dashboard/profil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/id/dashboard/profil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/id/dashboard/profil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/id/dashboard/profil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/id/dashboard/profil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/id/dashboard/profil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/id/staff/profil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/id/staff/profil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/id/staff/profil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/uk/pro-nas/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/uk/pro-nas",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/uk/pro-nas/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/uk/pravyla/",
@@ -5982,30 +4360,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/uk/vitryna/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/uk/vitryna/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/uk/vitryna/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/uk/vitryna/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/uk/vitryna/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/uk/vitryna/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/uk/vitryna/kartka/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -6018,64 +4372,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/uk/vitryna/nadislaty/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/uk/vitryna/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/uk/vitryna/nadislaty",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/uk/vitryna/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/uk/vitryna/nadislaty/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/uk/vitryna/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/uk/vitryna/moi/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/uk/vitryna/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/uk/vitryna/moi",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/uk/vitryna/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/uk/vitryna/moi/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/uk/vitryna/holosuvaty/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/uk/vitryna/holosuvaty",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/uk/vitryna/holosuvaty/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/uk/vitryna/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/uk/vitryna/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/uk/vitryna/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/uk/vitryna/pravyla-vidhukiv/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/uk/vitryna/pravyla-vidhukiv",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/uk/vitryna/pravyla-vidhukiv/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/uk/vitryna/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/uk/kinovechir/",
@@ -6090,30 +4408,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/uk/kinovechir/dyakuyemo/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/uk/kinovechir/dyakuyemo",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/uk/kinovechir/dyakuyemo/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/uk/kinovechir/potriben-dostup/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/uk/kinovechir/potriben-dostup",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/uk/kinovechir/potriben-dostup/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/uk/nalashtuvaty/",
       "destination": "/personalizza/index.html"
     },
@@ -6124,66 +4418,6 @@
     {
       "source": "/uk/nalashtuvaty/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/uk/dashboard/vidhuky/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/uk/dashboard/vidhuky",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/uk/dashboard/vidhuky/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/uk/dashboard/profil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/uk/dashboard/profil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/uk/dashboard/profil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/uk/dashboard/profil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/uk/dashboard/profil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/uk/dashboard/profil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/uk/staff/profil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/uk/staff/profil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/uk/staff/profil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/vi/ve-chung-toi/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/vi/ve-chung-toi",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/vi/ve-chung-toi/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/vi/quy-tac/",
@@ -6354,30 +4588,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/vi/trung-bay/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/vi/trung-bay/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/vi/trung-bay/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/vi/trung-bay/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/vi/trung-bay/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/vi/trung-bay/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/vi/trung-bay/chi-tiet/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -6390,64 +4600,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/vi/trung-bay/gui/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/vi/trung-bay/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/vi/trung-bay/gui",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/vi/trung-bay/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/vi/trung-bay/gui/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/vi/trung-bay/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/vi/trung-bay/cua-toi/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/vi/trung-bay/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/vi/trung-bay/cua-toi",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/vi/trung-bay/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/vi/trung-bay/cua-toi/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/vi/trung-bay/binh-chon/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/vi/trung-bay/binh-chon",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/vi/trung-bay/binh-chon/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/vi/trung-bay/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/vi/trung-bay/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/vi/trung-bay/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/vi/trung-bay/huong-dan-danh-gia/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/vi/trung-bay/huong-dan-danh-gia",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/vi/trung-bay/huong-dan-danh-gia/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/vi/trung-bay/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/vi/dem-phim/",
@@ -6462,30 +4636,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/vi/dem-phim/cam-on/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/vi/dem-phim/cam-on",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/vi/dem-phim/cam-on/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/vi/dem-phim/can-truy-cap/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/vi/dem-phim/can-truy-cap",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/vi/dem-phim/can-truy-cap/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/vi/tuy-chinh/",
       "destination": "/personalizza/index.html"
     },
@@ -6496,66 +4646,6 @@
     {
       "source": "/vi/tuy-chinh/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/vi/dashboard/danh-gia/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/vi/dashboard/danh-gia",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/vi/dashboard/danh-gia/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/vi/dashboard/ho-so/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/vi/dashboard/ho-so",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/vi/dashboard/ho-so/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/vi/dashboard/ho-so/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/vi/dashboard/ho-so/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/vi/dashboard/ho-so/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/vi/staff/ho-so/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/vi/staff/ho-so",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/vi/staff/ho-so/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/ro/despre-noi/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/ro/despre-noi",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/ro/despre-noi/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/ro/reguli/",
@@ -6726,30 +4816,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/ro/vitrina/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/ro/vitrina/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/ro/vitrina/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/ro/vitrina/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/ro/vitrina/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/ro/vitrina/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/ro/vitrina/fisa/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -6762,64 +4828,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/ro/vitrina/trimite/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/ro/vitrina/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/ro/vitrina/trimite",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/ro/vitrina/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/ro/vitrina/trimite/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/ro/vitrina/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/ro/vitrina/ale-mele/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/ro/vitrina/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/ro/vitrina/ale-mele",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/ro/vitrina/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/ro/vitrina/ale-mele/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/ro/vitrina/voteaza/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/ro/vitrina/voteaza",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/ro/vitrina/voteaza/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/ro/vitrina/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/ro/vitrina/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/ro/vitrina/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/ro/vitrina/reguli-recenzii/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/ro/vitrina/reguli-recenzii",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/ro/vitrina/reguli-recenzii/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/ro/vitrina/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/ro/seara-de-film/",
@@ -6834,30 +4864,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/ro/seara-de-film/multumim/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/ro/seara-de-film/multumim",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/ro/seara-de-film/multumim/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/ro/seara-de-film/acces-necesar/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/ro/seara-de-film/acces-necesar",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/ro/seara-de-film/acces-necesar/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/ro/personalizeaza/",
       "destination": "/personalizza/index.html"
     },
@@ -6868,66 +4874,6 @@
     {
       "source": "/ro/personalizeaza/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/ro/dashboard/recenzii/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/ro/dashboard/recenzii",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/ro/dashboard/recenzii/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/ro/dashboard/profil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/ro/dashboard/profil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/ro/dashboard/profil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/ro/dashboard/profil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/ro/dashboard/profil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/ro/dashboard/profil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/ro/staff/profil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/ro/staff/profil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/ro/staff/profil/:file",
-      "destination": "/staff/profilo/:file"
-    },
-    {
-      "source": "/sv/om-oss/",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/sv/om-oss",
-      "destination": "/chi-siamo/index.html"
-    },
-    {
-      "source": "/sv/om-oss/:file",
-      "destination": "/chi-siamo/:file"
     },
     {
       "source": "/sv/regler/",
@@ -7098,30 +5044,6 @@
       "destination": "/vetrina/:file"
     },
     {
-      "source": "/sv/skyltfonster/bot/",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/sv/skyltfonster/bot",
-      "destination": "/vetrina/bot/index.html"
-    },
-    {
-      "source": "/sv/skyltfonster/bot/:file",
-      "destination": "/vetrina/bot/:file"
-    },
-    {
-      "source": "/sv/skyltfonster/server/",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/sv/skyltfonster/server",
-      "destination": "/vetrina/server/index.html"
-    },
-    {
-      "source": "/sv/skyltfonster/server/:file",
-      "destination": "/vetrina/server/:file"
-    },
-    {
       "source": "/sv/skyltfonster/sida/",
       "destination": "/vetrina/scheda/index.html"
     },
@@ -7134,64 +5056,28 @@
       "destination": "/vetrina/scheda/:file"
     },
     {
-      "source": "/sv/skyltfonster/skicka/",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/sv/skyltfonster/modifica/",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/sv/skyltfonster/skicka",
-      "destination": "/vetrina/invia/index.html"
+      "source": "/sv/skyltfonster/modifica",
+      "destination": "/vetrina/modifica/index.html"
     },
     {
-      "source": "/sv/skyltfonster/skicka/:file",
-      "destination": "/vetrina/invia/:file"
+      "source": "/sv/skyltfonster/modifica/:file",
+      "destination": "/vetrina/modifica/:file"
     },
     {
-      "source": "/sv/skyltfonster/mina/",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/sv/skyltfonster/embed/",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/sv/skyltfonster/mina",
-      "destination": "/vetrina/le-mie/index.html"
+      "source": "/sv/skyltfonster/embed",
+      "destination": "/vetrina/embed/index.html"
     },
     {
-      "source": "/sv/skyltfonster/mina/:file",
-      "destination": "/vetrina/le-mie/:file"
-    },
-    {
-      "source": "/sv/skyltfonster/rosta/",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/sv/skyltfonster/rosta",
-      "destination": "/vetrina/vota/index.html"
-    },
-    {
-      "source": "/sv/skyltfonster/rosta/:file",
-      "destination": "/vetrina/vota/:file"
-    },
-    {
-      "source": "/sv/skyltfonster/mod/",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/sv/skyltfonster/mod",
-      "destination": "/vetrina/mod/index.html"
-    },
-    {
-      "source": "/sv/skyltfonster/mod/:file",
-      "destination": "/vetrina/mod/:file"
-    },
-    {
-      "source": "/sv/skyltfonster/recensionsriktlinjer/",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/sv/skyltfonster/recensionsriktlinjer",
-      "destination": "/vetrina/linee-guida-recensioni/index.html"
-    },
-    {
-      "source": "/sv/skyltfonster/recensionsriktlinjer/:file",
-      "destination": "/vetrina/linee-guida-recensioni/:file"
+      "source": "/sv/skyltfonster/embed/:file",
+      "destination": "/vetrina/embed/:file"
     },
     {
       "source": "/sv/filmkvall/",
@@ -7206,30 +5092,6 @@
       "destination": "/seratafilm/:file"
     },
     {
-      "source": "/sv/filmkvall/tack/",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/sv/filmkvall/tack",
-      "destination": "/seratafilm/grazie/index.html"
-    },
-    {
-      "source": "/sv/filmkvall/tack/:file",
-      "destination": "/seratafilm/grazie/:file"
-    },
-    {
-      "source": "/sv/filmkvall/atkomst-kravs/",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/sv/filmkvall/atkomst-kravs",
-      "destination": "/seratafilm/accesso-richiesto/index.html"
-    },
-    {
-      "source": "/sv/filmkvall/atkomst-kravs/:file",
-      "destination": "/seratafilm/accesso-richiesto/:file"
-    },
-    {
       "source": "/sv/anpassa/",
       "destination": "/personalizza/index.html"
     },
@@ -7240,54 +5102,6 @@
     {
       "source": "/sv/anpassa/:file",
       "destination": "/personalizza/:file"
-    },
-    {
-      "source": "/sv/dashboard/recensioner/",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/sv/dashboard/recensioner",
-      "destination": "/dashboard/recensioni/index.html"
-    },
-    {
-      "source": "/sv/dashboard/recensioner/:file",
-      "destination": "/dashboard/recensioni/:file"
-    },
-    {
-      "source": "/sv/dashboard/profil/",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/sv/dashboard/profil",
-      "destination": "/dashboard/profilo/index.html"
-    },
-    {
-      "source": "/sv/dashboard/profil/:file",
-      "destination": "/dashboard/profilo/:file"
-    },
-    {
-      "source": "/sv/dashboard/profil/abbonamento/",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/sv/dashboard/profil/abbonamento",
-      "destination": "/dashboard/profilo/abbonamento/index.html"
-    },
-    {
-      "source": "/sv/dashboard/profil/abbonamento/:file",
-      "destination": "/dashboard/profilo/abbonamento/:file"
-    },
-    {
-      "source": "/sv/staff/profil/",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/sv/staff/profil",
-      "destination": "/staff/profilo/index.html"
-    },
-    {
-      "source": "/sv/staff/profil/:file",
-      "destination": "/staff/profilo/:file"
     },
     {
       "source": "/:lang(it|en|es|fr|de|pt|ru|zh|ja|ko|ar|nl|pl|tr|hi|id|uk|vi|ro|sv)/",

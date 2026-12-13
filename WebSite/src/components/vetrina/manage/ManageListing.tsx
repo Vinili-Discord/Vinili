@@ -160,7 +160,7 @@ export function ManageListing() {
     return (
       <Centered>
         <p className="text-ember">{err}</p>
-        <SmartLink href={page("/vetrina/le-mie/")} className="mt-5 inline-flex rounded-full bg-crema/10 px-5 py-2.5 text-sm font-semibold ring-1 ring-sand/25">
+        <SmartLink href={page("/vetrina/?t=le-mie")} className="mt-5 inline-flex rounded-full bg-crema/10 px-5 py-2.5 text-sm font-semibold ring-1 ring-sand/25">
           Le mie schede
         </SmartLink>
       </Centered>

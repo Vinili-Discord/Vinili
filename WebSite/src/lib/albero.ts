@@ -1,6 +1,26 @@
 import { apiUrl } from "./api";
+import {
+  emptyAlberoDesign,
+  sanitizeAlberoDesign,
+  type AlberoDesign,
+} from "./alberoDesign";
+import { ALBERO_STICKER_IDS } from "./alberoStickerCatalog";
 
 export type AlberoColor = "ruby" | "gold" | "emerald" | "frost" | "amber" | "wine";
+
+export type { AlberoDesign } from "./alberoDesign";
+export {
+  ALBERO_FINISHES,
+  ALBERO_FONTS,
+  ALBERO_PATTERNS,
+  ALBERO_SHAPES,
+  DEFAULT_ALBERO_DESIGN,
+  designHasArt,
+  emptyAlberoDesign,
+  MAX_ALBERO_LABEL,
+  MAX_ALBERO_STICKERS,
+  sanitizeAlberoDesign,
+} from "./alberoDesign";
 
 export type AlberoOrnament = {
   id: string;
@@ -13,14 +33,22 @@ export type AlberoOrnament = {
   y: number;
   anonymous?: boolean;
   mine: boolean;
+  likeCount?: number;
+  likedByMe?: boolean;
   updatedAt: string | null;
+  design?: AlberoDesign | null;
 };
 
 export type AlberoPayload = {
   ok: true;
   season: boolean;
   count: number;
+  maxPerUser?: number;
+  maxLikesGiven?: number;
+  likesGiven?: number;
+  likesLeft?: number;
   mine: AlberoOrnament | null;
+  mineList?: AlberoOrnament[];
   ornaments: AlberoOrnament[];
 };
 
@@ -40,8 +68,11 @@ export const ALBERO_COLORS: { id: AlberoColor; label: string; hex: string; glow:
   { id: "wine", label: "Vinaccia", hex: "#7a2f48", glow: "rgba(122,47,72,0.5)" },
 ];
 
-/** Centro default sull’albero (destra, scena 16:9), sotto la stella. */
-export const TREE_DEFAULT = { x: 0.7, y: 0.4 };
+export const ALBERO_MAX_PER_USER = 2;
+export const ALBERO_MAX_LIKES = 3;
+
+/** Centro default: fronte dell’albero 3D (encoding angolo + altezza). */
+export const TREE_DEFAULT = { x: 0.5, y: 0.38 };
 
 /** Aspect della media salotto (jpg/mp4). */
 export const ALBERO_MEDIA_ASPECT = 16 / 9;
@@ -121,9 +152,20 @@ export async function loadAlbero(token?: string | null): Promise<AlberoResult> {
 
 export async function saveAlberoOrnament(
   token: string,
-  body: { message: string; x: number; y: number; color: AlberoColor; anonymous?: boolean },
+  body: {
+    id?: string | null;
+    message: string;
+    x: number;
+    y: number;
+    color: AlberoColor;
+    anonymous?: boolean;
+    design?: AlberoDesign | null;
+  },
 ): Promise<{ ok: true; ornament: AlberoOrnament } | { ok: false; message: string }> {
   try {
+    const design = body.design
+      ? sanitizeAlberoDesign(body.design, ALBERO_STICKER_IDS) || emptyAlberoDesign()
+      : undefined;
     const r = await fetch(apiUrl("/webhooks/site-albero"), {
       method: "POST",
       headers: {
@@ -131,7 +173,7 @@ export async function saveAlberoOrnament(
         Accept: "application/json",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, design }),
       cache: "no-store",
     });
     const j = await r.json().catch(() => null);
@@ -146,9 +188,11 @@ export async function saveAlberoOrnament(
 
 export async function deleteAlberoOrnament(
   token: string,
+  id?: string | null,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
-    const r = await fetch(apiUrl("/webhooks/site-albero"), {
+    const qs = id ? `?id=${encodeURIComponent(id)}` : "";
+    const r = await fetch(apiUrl(`/webhooks/site-albero${qs}`), {
       method: "DELETE",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -166,36 +210,52 @@ export async function deleteAlberoOrnament(
   }
 }
 
-/**
- * Hit-test chioma stretta (solo verde albero, scena 16:9).
- * Evita stella, regali, caminetto e muro.
- */
+export async function likeAlberoOrnament(
+  token: string,
+  id: string,
+): Promise<
+  | { ok: true; liked: boolean; ornament: AlberoOrnament; likesLeft: number }
+  | { ok: false; message: string; likesLeft?: number }
+> {
+  try {
+    const r = await fetch(apiUrl("/webhooks/site-albero/like"), {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ id }),
+      cache: "no-store",
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.ok || !j?.ornament) {
+      return {
+        ok: false,
+        message: String(j?.message || "Mi piace non riuscito."),
+        likesLeft: typeof j?.likesLeft === "number" ? j.likesLeft : undefined,
+      };
+    }
+    return {
+      ok: true,
+      liked: Boolean(j.liked),
+      ornament: j.ornament as AlberoOrnament,
+      likesLeft: Math.max(0, Math.floor(Number(j.likesLeft) || 0)),
+    };
+  } catch {
+    return { ok: false, message: "Rete non disponibile." };
+  }
+}
+
+/** Chioma 3D: y = altezza, x = angolo intorno al tronco (0–1). */
 export function pointOnTree(x: number, y: number): boolean {
-  if (y < 0.18 || y > 0.68) return false;
-  const t = (y - 0.18) / 0.5;
-  const cx = 0.7 + t * 0.015;
-  const half = 0.04 + t * 0.115;
-  return Math.abs(x - cx) <= half;
+  return y >= 0.16 && y <= 0.72 && x >= 0 && x <= 1;
 }
 
 export function snapToTree(x: number, y: number): { x: number; y: number } {
-  if (pointOnTree(x, y)) return { x, y };
-
-  let best = { ...TREE_DEFAULT };
-  let bestD = Infinity;
-  for (let i = 0; i < 64; i++) {
-    const ty = 0.18 + (i / 63) * 0.5;
-    const t = (ty - 0.18) / 0.5;
-    const cx = 0.7 + t * 0.015;
-    const half = 0.04 + t * 0.115;
-    for (const k of [-0.85, -0.45, 0, 0.45, 0.85]) {
-      const sx = cx + half * k;
-      const d = (sx - x) ** 2 + (ty - y) ** 2;
-      if (d < bestD) {
-        bestD = d;
-        best = { x: sx, y: ty };
-      }
-    }
-  }
-  return best;
+  const yy = Math.min(0.72, Math.max(0.16, y));
+  let xx = x;
+  if (!Number.isFinite(xx)) xx = TREE_DEFAULT.x;
+  xx = ((xx % 1) + 1) % 1;
+  return { x: xx, y: yy };
 }

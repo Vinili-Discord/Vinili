@@ -361,7 +361,7 @@ export function StaffCardView({
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <a href="/staff/guida/" className="inline-flex items-center gap-2 rounded-full bg-crema/8 px-4 py-2 text-sm font-semibold ring-1 ring-sand/20 hover:bg-crema/12">
+          <a href="/staff/?t=guida" className="inline-flex items-center gap-2 rounded-full bg-crema/8 px-4 py-2 text-sm font-semibold ring-1 ring-sand/20 hover:bg-crema/12">
             <BookOpen className="size-4 text-caramel" /> Guida Blogger
           </a>
         </div>
@@ -432,7 +432,7 @@ export function StaffCardView({
       {(access?.canViewResoconti || card.isSelf) && <Resoconto key={userId} token={token} userId={userId} canDecide={Boolean(access?.canViewResoconti && isHS)} onChanged={refresh} />}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Block title="Pause" icon={<CalendarDays />} link={{ href: "/staff/pause/", label: "Calendario" }}>
+        <Block title="Pause" icon={<CalendarDays />} link={{ href: "/staff/?t=pause", label: "Calendario" }}>
           <p className="text-sm text-crema/70">{card.pause?.statusLine || "—"}</p>
           <ul className="mt-3 space-y-2">
             {(card.pause?.history ?? []).slice(0, 4).map((h) => (

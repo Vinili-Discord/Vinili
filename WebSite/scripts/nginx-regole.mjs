@@ -89,6 +89,8 @@ righe.push(
 );
 
 for (const r of cfg.redirects ?? []) {
+  /* Query in source (_redirects Pages): nginx le ignora, non sono path rewrite. */
+  if (String(r.source || "").includes("?")) continue;
   const { re, nomi } = regex(r.source);
   /* :id → $1 anche nei redirect (come nei rewrite), altrimenti nginx lascia ":id" letterale */
   server.push(`rewrite ${q(re)} ${q(destinazione(r.destination, nomi))} ${r.permanent ? "permanent" : "redirect"};`);

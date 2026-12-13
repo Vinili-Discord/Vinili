@@ -245,6 +245,18 @@ async function postCandidatureToVisioneModuli(client?, guild?, user?, type?, ans
   const messageId = newSiteWorkflowMessageId();
   try {
     const { persistCandidatureWorkflowFromPayload } = require("../../workflow/siteStaffWorkflowStore") as typeof import("../../workflow/siteStaffWorkflowStore");
+    const subjectName =
+      String(user?.globalName || user?.username || user?.tag || "").trim() || String(user.id);
+    let avatarUrl = "";
+    try {
+      avatarUrl = String(
+        typeof user?.displayAvatarURL === "function"
+          ? user.displayAvatarURL({ size: 128, extension: "png", forceStatic: false })
+          : user?.avatarUrl || "",
+      ).trim();
+    } catch (_) {
+      avatarUrl = "";
+    }
     await persistCandidatureWorkflowFromPayload(guild, {
       messageId,
       channelId: "site",
@@ -254,6 +266,8 @@ async function postCandidatureToVisioneModuli(client?, guild?, user?, type?, ans
       title: `Candidatura ${cfg.label} (#${applicationNumber})`,
       body: bodyText,
       createdAt: new Date(),
+      displayName: subjectName,
+      avatarUrl,
     });
   } catch (_) {
     return { ok: false, code: "send_failed" };

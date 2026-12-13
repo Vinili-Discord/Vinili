@@ -21,7 +21,7 @@ const AngleGame = dynamic(() => import("@/components/angle/AngleGame").then((m) 
 
 export type ActivityGame = "quiz" | "numeri" | "angolo" | "wordle" | "quad" | "canzone" | "copertina";
 type Game = ActivityGame;
-/** gioco scelto dalla barra mentre si era su un'altra pagina (es. /music-quiz/): la home lo apre */
+/** gioco scelto dalla barra mentre si era su un'altra pagina (es. /quiz/music-quiz/): la home lo apre */
 export const ACTIVITY_GAME_KEY = "vc_activity_game";
 
 const GAMES: { id: Game; label: string; icon: React.ReactNode }[] = [

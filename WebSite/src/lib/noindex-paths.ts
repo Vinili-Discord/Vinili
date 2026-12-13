@@ -7,13 +7,10 @@ export const NOINDEX_PATHS = new Set([
   "/notifications/",
   "/personalizza/",
   "/dati/",
+  "/rewind/",
+  "/evento/",
+  "/r/",
   "/seratafilm/",
-  "/seratafilm/grazie/",
-  "/seratafilm/accesso-richiesto/",
-  "/vetrina/mod/",
-  "/vetrina/invia/",
-  "/vetrina/le-mie/",
-  "/vetrina/vota/",
   "/tickets/",
   "/appelli/",
   "/candidature/",
@@ -21,16 +18,13 @@ export const NOINDEX_PATHS = new Set([
   "/feedback/",
   "/propositi/",
   "/albero/",
-  "/music-quiz/crea/",
-  "/music-quiz/pack/",
-  "/music-quiz/party/",
+  "/quiz/music-quiz/crea/",
+  "/quiz/music-quiz/pack/",
+  "/quiz/music-quiz/party/",
   "/quiz/numeri/gioca/",
   "/vetrina/scheda/",
-  "/puzzle/",
-  "/evento/accademia/",
-  "/evento/gara/",
-  "/evento/miniera/",
 ]);
+
 
 export function isNoindexPath(path: string): boolean {
   let p = String(path || "/").trim() || "/";

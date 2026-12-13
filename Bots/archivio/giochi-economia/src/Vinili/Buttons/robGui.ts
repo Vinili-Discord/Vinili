@@ -8,19 +8,29 @@ function match(interaction?) {
 }
 
 async function replyPrivate(interaction?, content?) {
-  await interaction.reply({ content, flags: PRIVATE_FLAG }).catch(() => {});
+  const payload = { content, flags: PRIVATE_FLAG };
+  if (interaction.deferred || interaction.replied) {
+    await interaction.followUp(payload).catch(() => {});
+    return;
+  }
+  await interaction.reply(payload).catch(() => {});
 }
 
 async function execute(interaction?, client?) {
   const parsed = parseRobGuiCustomId(interaction.customId);
   if (!parsed) return false;
-  if (String(interaction.user?.id || "") !== parsed.ownerId) {
+  const uid = String(interaction.user?.id || "");
+  if (uid !== String(parsed.ownerId || "")) {
     await replyPrivate(interaction, "<a:V_Cross:1482532424570376253> Questo piano non è tuo.");
     return true;
   }
   const session = await getSession(interaction.message?.id, interaction.guild?.id, parsed.ownerId);
   if (!session) {
     await replyPrivate(interaction, "<a:V_Cross:1482532424570376253> Sessione scaduta. Usa di nuovo `+rob`.");
+    return true;
+  }
+  if (uid !== String(session.ownerId || "")) {
+    await replyPrivate(interaction, "<a:V_Cross:1482532424570376253> Questo piano non è tuo.");
     return true;
   }
   const msg = interactionMessageAdapter(interaction);
@@ -62,11 +72,18 @@ async function execute(interaction?, client?) {
   }
 
   if (parsed.action === "hit") {
-    if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
+    if (session.phase === "spinning" || session.panelAnimating) {
+      if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
+      return true;
+    }
     if (session.phase === "done") {
       await replyPrivate(interaction, "<:vegax:1443934876440068179> Hai già tentato il colpo. Usa di nuovo `+rob` quando il cooldown è finito.");
       return true;
     }
+    session.phase = "spinning";
+    session.panelAnimating = true;
+    setSession(interaction.message?.id, session);
+    if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
     if (session.softBlocked) {
       const payload = await buildRobGuiPayload(
         session,

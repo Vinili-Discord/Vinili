@@ -502,7 +502,7 @@ export const LEGAL_TERMS: LegalDoc = {
             "Può mettere in vetrina un server solo chi lo gestisce su Discord; per un bot, chi ne è sviluppatore o è autorizzato a rappresentarlo. Le schede sono controllate dallo staff prima della pubblicazione e possono essere rifiutate, sospese o rimosse in caso di violazioni, anche dopo l’approvazione.",
             "Il proprietario è responsabile dei contenuti della scheda (testi, immagini, link, comandi) e garantisce di avere i diritti necessari; i contenuti per adulti vanno indicati come tali.",
             "Voti, bump e recensioni devono essere genuini: è vietato usarli con bot, multiaccount, scambi organizzati, ricompense condizionate a recensioni positive o altri metodi che alterano la classifica. Il bump è consentito una volta ogni 2 ore per server.",
-            "Le recensioni devono riferirsi a un’esperienza reale e rispettare le [[Linee Guida|/vetrina/linee-guida-recensioni/]]; il proprietario può rispondere ma non può recensire la propria scheda.",
+            "Le recensioni devono riferirsi a un’esperienza reale e rispettare le [[Linee Guida|/vetrina/?t=linee-guida]]; il proprietario può rispondere ma non può recensire la propria scheda.",
             "I premi nel server (messaggi, ruoli a tempo, EXP sul server principale) dipendono dalle impostazioni del proprietario e dal bot presente nel server; possono variare o essere sospesi.",
             "La chiave API dei bot è personale: chi la riceve deve custodirla e rigenerarla se esposta. È vietato inviare dati falsi (numero di server, comandi) tramite l’API.",
             "Il passaggio di una scheda a un altro utente avviene solo con l’accettazione del destinatario; lo staff può annullarlo in caso di abuso.",

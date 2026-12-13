@@ -3,7 +3,7 @@
 // .ts è sostituito dal suo .js nella stessa cartella: dati, log e backup che usano __dirname restano dove sono.
 // Il .js non va mai accanto al .ts: i caricatori di comandi/eventi caricherebbero i file due volte.
 //   node Deploy/compila.mjs                       → tutto Bots/src/ in Bots/build/js/
-//   node Deploy/compila.mjs Vinili/x.ts Caffè/y.ts → solo quei file
+//   node Deploy/compila.mjs Vinili/x.ts Console/y.ts → solo quei file
 // COMPILA_ROOT=/tmp/stage  → usa stage/src e stage/build (pubblica remota)
 // Su VPS: /opt/bot/bots-ts/tools/compila.mjs → ROOT = parent di tools/
 import { createRequire } from "node:module";

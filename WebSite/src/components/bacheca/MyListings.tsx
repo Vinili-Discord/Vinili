@@ -146,7 +146,7 @@ function ClaimableBanner({ token }: { token: string }) {
         ))}
         {extra > 0 ? <li className="self-center text-xs text-crema/45">+{extra} altri</li> : null}
       </ul>
-      <SmartLink href={page("/vetrina/invia/")} className="mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-5 py-2.5 text-sm font-bold text-ink">
+      <SmartLink href={page("/vetrina/?t=invia")} className="mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-5 py-2.5 text-sm font-bold text-ink">
         Metti in vetrina <ArrowRight className="size-4" />
       </SmartLink>
     </div>
@@ -218,7 +218,7 @@ export function MyListings() {
         ) : (
           <span className="h-7 w-48 animate-pulse rounded-full bg-crema/[0.07]" aria-label="Caricamento" />
         )}
-        <SmartLink href={page("/vetrina/invia/")} className="ml-auto inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-4 py-2 text-sm font-bold text-ink">
+        <SmartLink href={page("/vetrina/?t=invia")} className="ml-auto inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-4 py-2 text-sm font-bold text-ink">
           <Plus className="size-4" /> Nuova scheda
         </SmartLink>
       </div>
@@ -249,7 +249,7 @@ export function MyListings() {
         <div className="rounded-3xl border border-dashed border-sand/25 p-10 text-center">
           <p className="font-display text-3xl text-crema/85">Nessuna scheda, per ora</p>
           <p className="mt-2 text-crema/55">Il tuo server o il tuo bot meritano uno spazio sugli scaffali.</p>
-          <SmartLink href={page("/vetrina/invia/")} className="mt-6 inline-flex items-center gap-2 rounded-full bg-crema px-5 py-2.5 font-bold text-ink">
+          <SmartLink href={page("/vetrina/?t=invia")} className="mt-6 inline-flex items-center gap-2 rounded-full bg-crema px-5 py-2.5 font-bold text-ink">
             <Plus className="size-4" /> Metti in vetrina
           </SmartLink>
         </div>

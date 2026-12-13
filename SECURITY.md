@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-Se trovi una vulnerabilità di sicurezza in questo repository, nel sito [vinili.xyz](https://www.vinili.xyz), nell’**app desktop** ufficiale (Microsoft Store) o nei bot Discord **Vinili** / **Caffè** / **Groove**, segnalala in modo **privato**.
+Se trovi una vulnerabilità di sicurezza in questo repository, nel sito [vinili.xyz](https://www.vinili.xyz), nell’**app desktop** ufficiale (Microsoft Store) o nei bot Discord **Vinili** / **Console** / **Groove**, segnalala in modo **privato**.
 
 **Non aprire issue pubbliche** e non pubblicare dettagli, PoC o exploit su Discord, social o forum.
 

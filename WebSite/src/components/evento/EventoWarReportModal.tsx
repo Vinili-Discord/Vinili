@@ -97,23 +97,26 @@ function SideColumn({ side, tone }: { side?: EventoWarSide | null; tone: "sky" |
         <div className="rounded-xl bg-black/40 px-2 py-2 ring-1 ring-white/10">
           <p className="text-[0.55rem] uppercase tracking-wider text-crema/40">Schierate</p>
           <p className="mt-1 font-semibold tabular-nums text-crema">{fmt(side.before?.count ?? side.beforeCount)}</p>
+          <p className="mt-0.5 text-[0.6rem] text-crema/40">pot. {fmt(side.before?.power)}</p>
         </div>
         <div className="rounded-xl bg-rose-500/10 px-2 py-2 ring-1 ring-rose-400/25">
           <p className="text-[0.55rem] uppercase tracking-wider text-rose-200/70">Cadute</p>
           <p className="mt-1 font-semibold tabular-nums text-rose-200">{fmt(side.dead?.count ?? side.deadCount)}</p>
+          <p className="mt-0.5 text-[0.6rem] text-rose-200/55">pot. {fmt(side.dead?.power)}</p>
         </div>
         <div className="rounded-xl bg-emerald-500/10 px-2 py-2 ring-1 ring-emerald-400/25">
           <p className="text-[0.55rem] uppercase tracking-wider text-emerald-200/70">Vive</p>
           <p className="mt-1 font-semibold tabular-nums text-emerald-200">
             {fmt(side.survivors?.count ?? side.survivorsCount)}
           </p>
+          <p className="mt-0.5 text-[0.6rem] text-emerald-200/55">pot. {fmt(side.survivors?.power)}</p>
         </div>
       </div>
 
       <div className="space-y-4">
         <div>
           <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-crema/45">
-            In campo
+            {side.deployed ? "Forze schierate" : "Hangar in campo (passivo)"}
           </p>
           <UnitTable
             rows={side.before?.rows}

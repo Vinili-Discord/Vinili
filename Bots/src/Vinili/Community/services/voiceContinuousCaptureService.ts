@@ -8,7 +8,7 @@ const {
 const prism = require("prism-media") as typeof import("prism-media");
 
 const PCM_SAMPLE_RATE = 48000;
-/* voiceRamLite1: ring mono (½ RAM) + 30s; decode Discord opus stereo → downmix on write */
+/* voiceRamLite1: ring mono (½ RAM) + fino a 60s; decode Discord opus stereo → downmix on write */
 const DECODE_CHANNELS = 2;
 const PCM_CHANNELS = 1;
 const PCM_BYTES_PER_SEC = PCM_SAMPLE_RATE * PCM_CHANNELS * 2;

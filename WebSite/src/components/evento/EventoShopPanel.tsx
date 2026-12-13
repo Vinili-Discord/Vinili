@@ -36,6 +36,11 @@ export function EventoShopPanel({
   const [attackEnabled, setAttackEnabled] = useState(false);
   const [canBuyTroops, setCanBuyTroops] = useState(false);
   const [canWar, setCanWar] = useState(false);
+  const [hourActed, setHourActed] = useState(false);
+  const [hourStance, setHourStance] = useState<"attack" | "defend" | null>(null);
+  const [pendingStance, setPendingStance] = useState(false);
+  const [stanceUnits, setStanceUnits] = useState<Record<string, number>>({});
+  const [deployModalKey, setDeployModalKey] = useState(0);
   const [credits, setCredits] = useState(0);
   const [bactaQty, setBactaQty] = useState(0);
   const [factionId, setFactionId] = useState<string | null>(null);
@@ -43,6 +48,7 @@ export function EventoShopPanel({
   const [busy, setBusy] = useState(false);
   const [battle, setBattle] = useState<BattleFxData | null>(null);
   const [warMode, setWarMode] = useState<"attack" | "defend" | null>(null);
+  const [warViewOnly, setWarViewOnly] = useState(false);
 
   const reload = useCallback(async (opts?: { soft?: boolean }) => {
     if (!ready) return;
@@ -52,14 +58,26 @@ export function EventoShopPanel({
     if (!st?.ok) return;
     setUnits(st.shop?.units || []);
     setBuyEnabled(Boolean(st.buyEnabled));
+    setCanBuyTroops(Boolean(st.canBuyTroops ?? st.buyEnabled));
+    setCanWar(Boolean(st.canWar));
+    const acted = Boolean(st.hourActed || st.stance);
+    const pending = Boolean(st.pendingStance);
+    setHourActed(acted);
+    setPendingStance(pending);
+    setHourStance(st.stance === "attack" || st.stance === "defend" ? st.stance : null);
+    setStanceUnits(
+      st.stanceUnits && typeof st.stanceUnits === "object" ? { ...st.stanceUnits } : {},
+    );
     setAttackEnabled(Boolean(st.attackEnabled));
-    setCanBuyTroops(Boolean((st as { canBuyTroops?: boolean }).canBuyTroops ?? st.buyEnabled));
-    setCanWar(Boolean((st as { canWar?: boolean }).canWar ?? st.attackEnabled));
     /* Shop paga dalla banca fazione, non dai crediti personali. */
     setCredits(Math.max(0, Math.floor(Number(st.bankCredits) || 0)));
-    const armyMap =
-      st.wallet?.army && typeof st.wallet.army === "object" ? { ...st.wallet.army } : {};
-    setArmy(armyMap);
+    const hangar =
+      st.hangarUnits && typeof st.hangarUnits === "object"
+        ? st.hangarUnits
+        : st.wallet?.army && typeof st.wallet.army === "object"
+          ? st.wallet.army
+          : {};
+    setArmy({ ...hangar });
     const bQty = Math.max(0, Math.floor(Number(st.wallet?.items?.bacta) || 0));
     setBactaQty(bQty);
     setFactionId(st.wallet?.factionId || null);
@@ -78,26 +96,41 @@ export function EventoShopPanel({
   }, [refreshKey, softReload]);
 
   /* Promote/demote (anche da altro tab) + poll: shop appare/scompare col rango. */
-  /* Live economy + backup lento per caveau/guerre non riflesse nel solo wallet. */
-  useEventoFactionSync(softReload, { pollMs: 8_000 });
+  /* Live economy + backup lento per caveau/guerre non riflesse nel solo wallet.
+     Non pollare mentre si sta modificando lo schieramento: il refresh riscrive hangar/stance. */
+  useEventoFactionSync(softReload, { pollMs: 8_000, enabled: !warMode || warViewOnly });
 
   const deployUnits: WarDeployUnit[] = useMemo(() => {
     const byId = new Map(units.map((u) => [u.id, u]));
+    const ids = new Set<string>([
+      ...units.map((u) => u.id),
+      ...Object.keys(army || {}),
+      ...Object.keys(stanceUnits || {}),
+    ]);
     const rows: WarDeployUnit[] = [];
-    for (const [id, raw] of Object.entries(army || {})) {
-      const available = Math.max(0, Math.floor(Number(raw) || 0));
+    for (const id of ids) {
+      const hangar = Math.max(0, Math.floor(Number(army?.[id]) || 0));
+      const out = pendingStance ? Math.max(0, Math.floor(Number(stanceUnits[id]) || 0)) : 0;
+      const available = hangar + out;
       if (available < 1) continue;
       const cat = byId.get(id);
       rows.push({
         id,
-        label: cat?.label || id,
+        label: cat?.label || id.replace(/_/g, " "),
         power: Math.max(0, Math.floor(Number(cat?.power) || 0)),
         available,
+        hangar,
+        deployed: out,
       });
     }
-    rows.sort((a, b) => b.power - a.power || a.label.localeCompare(b.label, "it"));
+    rows.sort((a, b) => {
+      const aOut = (a.deployed || 0) > 0 ? 1 : 0;
+      const bOut = (b.deployed || 0) > 0 ? 1 : 0;
+      if (aOut !== bOut) return bOut - aOut;
+      return b.power - a.power || a.label.localeCompare(b.label, "it");
+    });
     return rows;
-  }, [army, units]);
+  }, [army, units, stanceUnits, pendingStance]);
 
   async function buy(unitId: string) {
     if (!token || busy || !buyEnabled) return;
@@ -114,16 +147,48 @@ export function EventoShopPanel({
   }
 
   function openWar(mode: "attack" | "defend") {
-    if (!token || busy || !attackEnabled) return;
+    if (!token || busy) return;
+    if (pendingStance && hourStance && mode !== hourStance) {
+      showToast(
+        hourStance === "attack"
+          ? "Hai già dichiarato attacco: modifica solo le truppe schierate."
+          : "Hai già dichiarato difesa: modifica solo le truppe schierate.",
+        true,
+      );
+      return;
+    }
+    if (!attackEnabled) {
+      if (hourActed && !pendingStance) showToast("La fazione ha già scelto per quest'ora.", true);
+      return;
+    }
     if (!deployUnits.length) {
       showToast("Hangar vuoto: non ci sono truppe da schierare.", true);
       return;
     }
+    setWarViewOnly(false);
+    setDeployModalKey((k) => k + 1);
     setWarMode(mode);
   }
 
+  function openDeployEditor() {
+    if (!hourStance || !pendingStance) return;
+    openWar(hourStance);
+  }
+
+  function openDeployView() {
+    if (!hourStance || !pendingStance) return;
+    setWarViewOnly(true);
+    setDeployModalKey((k) => k + 1);
+    setWarMode(hourStance);
+  }
+
+  useEffect(() => {
+    if (hourActed && !pendingStance && warMode && !busy) setWarMode(null);
+  }, [hourActed, pendingStance, warMode, busy]);
+
   async function confirmWar(payload: { deploy: Record<string, number>; useBacta: boolean }) {
     if (!token || busy || !warMode) return;
+    if (hourActed && !pendingStance) return;
     const defend = warMode === "defend";
     setBusy(true);
     const out = await attackEventoFaction(token, {
@@ -134,8 +199,17 @@ export function EventoShopPanel({
     setBusy(false);
     if (!out?.ok) {
       showToast(out?.message || "Azione non riuscita.", true);
+      if (out?.error === "cooldown" || out?.error === "stance_locked" || out?.error === "bacta_locked") {
+        if (out?.error === "cooldown") setHourActed(true);
+        setWarMode(null);
+        void reload({ soft: true });
+      }
       return;
     }
+    setHourActed(true);
+    setHourStance(defend ? "defend" : "attack");
+    setPendingStance(Boolean(out.pending));
+    setAttackEnabled(Boolean(out.pending));
     setWarMode(null);
     const healed =
       out.bactaUsed && out.bactaHealed && typeof out.bactaHealed === "object" ? out.bactaHealed : null;
@@ -149,9 +223,12 @@ export function EventoShopPanel({
           ? " Bacta iniettato."
           : "";
     if (out.pending) {
-      showToast(
-        `${out.message || (defend ? "Difesa dichiarata." : "Attacco dichiarato: in attesa.")}${bactaBit}`,
-      );
+      const short = out.updated
+        ? "Schieramento aggiornato."
+        : defend
+          ? "Difesa dichiarata."
+          : "Attacco dichiarato.";
+      showToast(bactaBit ? `${short} Bacta usato.` : short);
       void reload({ soft: true });
       notifyEventoFactionSync(out.bactaUsed ? "war_bacta" : "war_pending");
       return;
@@ -190,7 +267,8 @@ export function EventoShopPanel({
   const showShop = canBuyTroops;
   const showWar = canWar;
 
-  if (!showShop && !showWar) {
+  const canViewDeploy = Boolean(pendingStance && hourStance);
+  if (!showShop && !showWar && !canViewDeploy) {
     return (
       <div className={cn(embedded ? "" : "mx-auto mb-12 max-w-4xl px-6", className)}>
         <EventoPanel glow="none">
@@ -216,26 +294,36 @@ export function EventoShopPanel({
               <span className="text-base text-crema/55">crediti banca fazione</span>
             </p>
           </div>
-          {showWar ? (
-            <div className="flex flex-col items-end gap-2">
-              <p className="text-xs text-crema/50">
-                Hangar · {deployUnits.reduce((a, u) => a + u.available, 0).toLocaleString("it-IT")} unità
-                {bactaQty > 0 ? ` · Bacta ×${bactaQty}` : ""}
-              </p>
-              <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            {showWar && !pendingStance && !hourActed ? (
+              <>
                 <EventoBtn variant="danger" disabled={!attackEnabled || busy} onClick={() => openWar("attack")}>
                   Attacca
                 </EventoBtn>
                 <EventoBtn variant="blue" disabled={!attackEnabled || busy} onClick={() => openWar("defend")}>
                   Difendi
                 </EventoBtn>
-              </div>
-            </div>
-          ) : (
-            <p className="max-w-xs text-right text-xs text-crema/45">
-              Attacco/difesa riservati ai ranghi superiori.
-            </p>
-          )}
+              </>
+            ) : null}
+            {pendingStance && hourStance && showWar ? (
+              <EventoBtn
+                variant={hourStance === "attack" ? "danger" : "blue"}
+                disabled={busy}
+                onClick={() => openDeployEditor()}
+              >
+                Modifica
+              </EventoBtn>
+            ) : null}
+            {pendingStance && hourStance && !showWar ? (
+              <EventoBtn
+                variant={hourStance === "attack" ? "danger" : "blue"}
+                disabled={busy}
+                onClick={() => openDeployView()}
+              >
+                Guarda schieramento
+              </EventoBtn>
+            ) : null}
+          </div>
         </div>
 
         {showShop ? (
@@ -287,11 +375,15 @@ export function EventoShopPanel({
       <AnimatePresence>
         {warMode ? (
           <EventoWarDeployModal
+            key={`${warMode}-${deployModalKey}`}
             mode={warMode}
             units={deployUnits}
             bactaQty={bactaQty}
             factionId={factionId}
             busy={busy}
+            updating={pendingStance && !warViewOnly}
+            readonly={warViewOnly}
+            initialDeploy={pendingStance ? stanceUnits : undefined}
             onClose={() => {
               if (!busy) setWarMode(null);
             }}

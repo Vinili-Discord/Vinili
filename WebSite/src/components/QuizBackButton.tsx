@@ -13,9 +13,9 @@ import { stripLocale, useSitePathname } from "@/lib/locale-path";
 function backFor(path: string): { href: string; label: string } | null {
   const p = stripLocale(path).replace(/\/?$/, "/");
   if (p === "/quiz/") return null;
-  if (p.startsWith("/quiz/numeri/") && p !== "/quiz/numeri/") return { href: "/quiz/numeri/", label: "Categorie" };
-  if (p.startsWith("/music-quiz/") && p !== "/music-quiz/") return { href: "/music-quiz/", label: "Music Quiz" };
-  if (p.startsWith("/quiz/") || p.startsWith("/music-quiz/") || p.startsWith("/wordle/")) return { href: "/quiz/", label: "Quiz" };
+  if (p.startsWith("/quiz/numeri/") && p !== "/quiz/numeri/") return { href: "/quiz/?t=numeri", label: "Categorie" };
+  if (p.startsWith("/quiz/music-quiz/") && p !== "/quiz/music-quiz/") return { href: "/quiz/?t=music", label: "Music Quiz" };
+  if (p.startsWith("/quiz/") || p.startsWith("/quiz/music-quiz/") || p.startsWith("/wordle/")) return { href: "/quiz/", label: "Quiz" };
   return null;
 }
 

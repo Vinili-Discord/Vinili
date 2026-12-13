@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { ApiOutageBanner } from "./ApiOutageBanner";
 import { Footer } from "./Footer";
@@ -89,7 +89,9 @@ export function SiteShell({
           <>
             <SkipToContent />
             {!evento ? <SponsorAd /> : null}
-            <Navbar />
+            <Suspense fallback={<div className="h-16" aria-hidden />}>
+              <Navbar />
+            </Suspense>
             <QuizBackButton />
             {/* alto almeno quanto lo schermo: il footer parte sotto e non "salta" mentre la pagina carica (CLS) */}
             <main id="vc-main" className="min-h-dvh">{children}</main>

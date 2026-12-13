@@ -22,8 +22,13 @@ export function SalesHub({ initial = "referral" }: { initial?: Tab }) {
   const [tab, setTab] = useState<Tab>(initial);
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("tab");
-    if (q === "ordini" || q === "referral") setTab(q);
+    setTab(initial);
+  }, [initial]);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const raw = q.get("s") || q.get("tab");
+    if (raw === "ordini" || raw === "referral") setTab(raw);
   }, []);
 
   const shown: Tab = tab === "ordini" && !high ? "referral" : tab;
@@ -36,7 +41,10 @@ export function SalesHub({ initial = "referral" }: { initial?: Tab }) {
     setTab(id);
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set("tab", id);
+      url.searchParams.set("t", "vendite");
+      url.searchParams.delete("tab");
+      if (id === "referral") url.searchParams.delete("s");
+      else url.searchParams.set("s", id);
       window.history.replaceState(null, "", url.toString());
     } catch {
       /* ignore */

@@ -67,7 +67,10 @@ const PROSPECT_PEX_ROLE_BY_ACTION = {
 };
 
 function cleanActionMessage(msg?) {
-  return stripDiscordDecorations(msg) || "Operazione non riuscita.";
+  /* Niente fallback qui: i chiamanti scelgono «completata» vs «non riuscita».
+     runProfileStaffPex (ecc.) torna spesso `{ ok: true }` senza message — prima diventava
+     «Operazione non riuscita.» anche sul successo. */
+  return stripDiscordDecorations(msg);
 }
 
 async function assertManageAccess(client?, req?, { write = false } = {}) {

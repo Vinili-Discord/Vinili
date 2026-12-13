@@ -181,7 +181,8 @@ export function WordleQuadBoard({ initial }: Props) {
           wordLen: WORD_LEN,
           maxAttempts: QUAD_MAX_ATTEMPTS,
           boardCount: QUAD_BOARDS,
-          playUrl: "https://www.vinili.xyz/wordle/quattro/",
+          playUrl: "https://www.vinili.xyz/quiz/?t=quad",
+
         };
       }
       if (today.lockedLang) bootLang = today.lockedLang;

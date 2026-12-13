@@ -77,7 +77,7 @@ export function OwnershipTab({
     setBusy("");
     if (!r.ok) return showToast(r.message, true);
     showToast("Scheda eliminata");
-    window.location.href = page("/vetrina/le-mie/");
+    window.location.href = page("/vetrina/?t=le-mie");
   };
 
   return (

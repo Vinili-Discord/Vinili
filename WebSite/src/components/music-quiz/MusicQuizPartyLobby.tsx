@@ -42,7 +42,7 @@ import {
 import { MusicQuizSearch } from "./MusicQuizSearch";
 import { ChatButton, ChatDrawer, useUnread } from "./PartyChat";
 
-type Act = (action: string, extra?: Record<string, unknown>) => Promise<void>;
+type Act = (action: string, extra?: Record<string, unknown>) => Promise<boolean>;
 
 const DEFAULT_SETTINGS: MusicQuizPartySettings = {
   locked: false,

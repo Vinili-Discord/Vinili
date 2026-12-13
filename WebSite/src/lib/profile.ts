@@ -126,7 +126,7 @@ export function badges(roles: DiscordRole[]) {
   });
 }
 
-/** Ruoli con scheda staff (/staff/?tab=profilo). */
+/** Ruoli con scheda staff (/staff/?t=profilo). */
 const STAFF_PROFILE_ROLE_IDS = new Set([
   "1442568886988963923", // Founder
   "1521562607339704442", // Manager

@@ -2,7 +2,7 @@ function mountProfileWebhookRoutes(app?, client?, ctx: Record<string, any> = {})
   const normalizeHeaderSecret = ctx.normalizeHeaderSecret;
   const { getRankCardCustomization, getServerAvatarOnly, updateRankCardCustomization, getRankCardPreview, getPublicRankCardPreview } = require("../siteRankCardApi") as typeof import("../siteRankCardApi");
   const { getSiteWrapped, completeSiteWrapped } = require("../siteWrappedApi") as typeof import("../siteWrappedApi");
-  const { listAlbero, upsertAlberoOrnament, deleteAlberoOrnament } = require("../siteAlberoApi") as typeof import("../siteAlberoApi");
+  const { listAlbero, upsertAlberoOrnament, deleteAlberoOrnament, toggleAlberoLike } = require("../siteAlberoApi") as typeof import("../siteAlberoApi");
   const { getCustomProfileCustomization, getCustomProfileGuildEmojis, mutateCustomProfile } = require("../siteCustomProfileApi") as typeof import("../siteCustomProfileApi");
   const { getProfileExtras, mutateProfileExtras } = require("../siteProfileExtrasApi") as typeof import("../siteProfileExtrasApi");
   const { getWelcomePronouns } = require("../siteWelcomePronounsApi") as typeof import("../siteWelcomePronounsApi");
@@ -92,11 +92,25 @@ function mountProfileWebhookRoutes(app?, client?, ctx: Record<string, any> = {})
   app.delete("/webhooks/site-albero", async (req?, res?) => {
     try {
       const accessToken = normalizeHeaderSecret(req.headers.authorization);
-      const out = await deleteAlberoOrnament(client, { accessToken });
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const id = String(req.query?.id || body.id || body.ornamentId || "").trim();
+      const out = await deleteAlberoOrnament(client, { accessToken, id });
       res.setHeader("Cache-Control", "no-store");
       return res.status(Number(out.status) || 500).json(out);
     } catch (err) {
       global.logger?.error?.("[WEBHOOK] site-albero delete:", err);
+      return res.status(500).json({ ok: false, error: "internal", message: "Errore interno." });
+    }
+  });
+  app.post("/webhooks/site-albero/like", async (req?, res?) => {
+    try {
+      const accessToken = normalizeHeaderSecret(req.headers.authorization);
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const out = await toggleAlberoLike(client, { accessToken, ...body });
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(Number(out.status) || 500).json(out);
+    } catch (err) {
+      global.logger?.error?.("[WEBHOOK] site-albero like:", err);
       return res.status(500).json({ ok: false, error: "internal", message: "Errore interno." });
     }
   });

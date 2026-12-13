@@ -41,7 +41,7 @@ import {
   type GuildSectionId,
 } from "./guildSections";
 
-const SERVERS_HREF = "/dashboard/server/";
+const SERVERS_HREF = "/dashboard/?t=server";
 const BOT_AVATAR = "/webhooks/site-bot-avatar?size=256";
 const LOGO = cdnUrl("/images/logo-disco.png");
 
@@ -320,7 +320,7 @@ export function BotShowcase() {
                 Riprendi da {resume.name} <ArrowRight className="size-4" aria-hidden />
               </SmartLink>
             ) : (
-              <SmartLink href={page("/dashboard/premium/")} className={cn(dashSecondaryBtn, "px-5 py-2.5")}>
+              <SmartLink href={page("/dashboard/?t=premium")} className={cn(dashSecondaryBtn, "px-5 py-2.5")}>
                 <Diamond className="size-4" aria-hidden /> Scopri Premium
               </SmartLink>
             )}
@@ -385,7 +385,7 @@ export function BotShowcase() {
 
       {/* premium + aiuto */}
       <section className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <LinkCard accent href="/dashboard/premium/" icon={Diamond} title="Vinili Premium" text="Più funzioni e limiti più alti per il tuo server." />
+        <LinkCard accent href="/dashboard/?t=premium" icon={Diamond} title="Vinili Premium" text="Più funzioni e limiti più alti per il tuo server." />
         <LinkCard href="/faq/#bot" icon={MessageCircleQuestion} title="FAQ del bot" text="Le risposte alle domande più comuni." />
         <LinkCard href="/feedback/#bot" icon={Lightbulb} title="Idee e feedback" text="Proponi una funzione o segnala un problema." />
         <LinkCard href="/recensioni/#bot" icon={Star} title="Recensioni" text="Cosa ne pensa chi lo usa già." />

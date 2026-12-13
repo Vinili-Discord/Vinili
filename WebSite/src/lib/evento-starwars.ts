@@ -96,16 +96,26 @@ const FEATURE_WINDOWS: Partial<Record<EventoPageId, FeatureWindow[]>> = {
   classifiche: [{ start: "2026-12-01T00:00", end: "2027-02-28T21:00" }],
   gara: [{ start: "2026-12-04T12:00", end: "2026-12-09T12:00" }],
   miniera: [{ start: "2027-01-03T12:00", end: "2027-01-05T12:00" }],
-  accademia: [{ start: "2027-01-13T12:00", end: "2027-01-22T12:00" }],
+  accademia: [
+    { start: "2026-12-14T12:00", end: "2026-12-20T12:00" },
+    { start: "2027-01-13T12:00", end: "2027-01-22T12:00" },
+  ],
+
   puzzle: [{ start: "2027-02-03T12:00", end: "2027-02-08T12:00" }],
 };
 
-/** Nav hub evento (puzzle solo da qui → `/puzzle/`, non in menu Giochi).
+/** Href tab hub evento (`/evento/` o `/evento/?t=…`). */
+export function eventoTabHref(id: EventoPageId): string {
+  if (id === "hub" || id === "avvento" || id === "smistamento") return page("/evento/");
+  return page(`/evento/?t=${id}`);
+}
+
+/** Nav hub evento (tutto su `/evento/?t=`, puzzle incluso; non in menu Giochi).
  *  Smistamento non è più una voce: obbligatorio all’ingresso hub. */
 export const EVENTO_NAV: EventoNavItem[] = [
   {
     id: "hub",
-    href: page("/evento/"),
+    href: eventoTabHref("hub"),
     label: "Hub",
     teaser:
       "Il ponte della tua nave ammiraglia dove controllare il tuo profilo, inventario, collezioni e il calendario degli eventi.",
@@ -113,14 +123,14 @@ export const EVENTO_NAV: EventoNavItem[] = [
   },
   {
     id: "fazione",
-    href: page("/evento/fazione/"),
+    href: eventoTabHref("fazione"),
     label: "Sala di guerra",
     teaser: "Sala di guerra: caveau, hangar, ranghi e registro battaglie.",
     publicFromOpen: true,
   },
   {
     id: "classifiche",
-    href: page("/evento/classifiche/"),
+    href: eventoTabHref("classifiche"),
     label: "Classifiche",
     teaser: "Ologrammi di tutte le classifiche disponibili dell’evento.",
     publicFromOpen: true,
@@ -128,7 +138,7 @@ export const EVENTO_NAV: EventoNavItem[] = [
   /* Eventi in ordine di sblocco (FEATURE_WINDOWS.start). */
   {
     id: "gara",
-    href: page("/evento/gara/"),
+    href: eventoTabHref("gara"),
     label: "Podracing Championship",
     teaser: "Mos Espa ti aspetta. Scegli il pilota e punta a vincere il Gran Premio di Tatooine.",
     publicFromOpen: true,
@@ -137,7 +147,7 @@ export const EVENTO_NAV: EventoNavItem[] = [
   },
   {
     id: "miniera",
-    href: page("/evento/miniera/"),
+    href: eventoTabHref("miniera"),
     label: "Estrazione Kyber",
     teaser: "Scava nei geodi di Ilum alla ricerca di cristalli Kyber.",
     publicFromOpen: true,
@@ -146,7 +156,7 @@ export const EVENTO_NAV: EventoNavItem[] = [
   },
   {
     id: "accademia",
-    href: page("/evento/accademia/"),
+    href: eventoTabHref("accademia"),
     label: "Accademia militare",
     teaser: "Prova a tempo per allenare mira e reazione in campo. Puoi fare un addestramento ogni 4 ore.",
     publicFromOpen: true,
@@ -155,7 +165,7 @@ export const EVENTO_NAV: EventoNavItem[] = [
   },
   {
     id: "puzzle",
-    href: page("/puzzle/"),
+    href: eventoTabHref("puzzle"),
     label: "Puzzle galattico",
     teaser:
       "Ricomponi le rappresentazioni artistiche galattiche in 6 difficoltà differenti. Meno tempo ci impieghi, maggiore sarà il premio.",
@@ -165,7 +175,8 @@ export const EVENTO_NAV: EventoNavItem[] = [
   },
 ];
 
-export const EVENTO_PATHS = EVENTO_NAV.filter((n) => n.id !== "puzzle").map((n) => n.href);
+export const EVENTO_PATHS = [page("/evento/")];
+
 
 export function eventoPageMeta(id: EventoPageId) {
   const item = EVENTO_NAV.find((n) => n.id === id) || EVENTO_NAV[0]!;

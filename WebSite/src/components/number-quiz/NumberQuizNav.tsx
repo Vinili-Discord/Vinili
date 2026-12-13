@@ -19,7 +19,7 @@ export function NQLink({ to, className, children }: { to: { cat: string } | "lis
       </button>
     );
   }
-  const href = to === "list" ? page("/quiz/numeri/") : page(`/quiz/numeri/gioca/?cat=${encodeURIComponent(to.cat)}`);
+  const href = to === "list" ? page("/quiz/?t=numeri") : page(`/quiz/numeri/gioca/?cat=${encodeURIComponent(to.cat)}`);
   return (
     <SmartLink href={href} className={className}>
       {children}

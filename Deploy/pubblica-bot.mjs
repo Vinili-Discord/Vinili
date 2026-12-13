@@ -62,7 +62,7 @@ if (!files.length) fail("nessun file: indica i file, --modificati oppure --da <c
 for (const f of files) if (!fs.existsSync(path.join(SRC, f))) fail(`file non trovato: Bots/src/${f}`);
 if (!soloProva && !processi) fail('indica --processi "nome1 nome2" (o --prova per la sola compilazione)');
 
-/* pacchetto (tar di npm: nomi con accenti come Caffè/… restano giusti) */
+/* pacchetto (tar di npm: path Unicode ok, es. cartelle bot) */
 function loadTar() {
   try { return require("tar"); } catch {}
   /* tar incluso in npm, accanto a node (Windows) o in lib/node_modules (Linux/Mac) */

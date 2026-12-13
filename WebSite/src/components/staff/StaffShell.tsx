@@ -2,8 +2,18 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import { useSitePathname } from "@/lib/locale-path";
-import { ShieldCheck } from "lucide-react";
+import {
+  BookOpen,
+  CalendarDays,
+  Clapperboard,
+  HandCoins,
+  ListChecks,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { SmartLink } from "@/components/SmartLink";
 import { useAuth } from "@/lib/auth";
@@ -16,8 +26,19 @@ import {
   canAccessPuntiTolti,
   loadStaffAccess,
   staffNavFor,
+  staffTabHref,
   type StaffAccess,
+  type StaffPageId,
 } from "@/lib/staff";
+
+function staffTabIcon(id: string): LucideIcon {
+  if (id === "seratafilm") return Clapperboard;
+  if (id === "gestione") return Users;
+  if (id === "compiti") return ListChecks;
+  if (id === "pause") return CalendarDays;
+  if (id === "vendite") return HandCoins;
+  return BookOpen;
+}
 
 type StaffCtx = {
   token: string;
@@ -36,7 +57,7 @@ export function useStaff(): StaffCtx {
 /** Prima pagina staff consentita (nav), altrimenti guida. */
 function staffFallbackHref(access: StaffAccess): string {
   const nav = staffNavFor(access);
-  return nav[0]?.href || "/staff/guida/";
+  return nav[0]?.href || staffTabHref("guida");
 }
 
 type Props = {
@@ -54,6 +75,8 @@ type Props = {
   requireInbox?: boolean;
   /** Gestione pex/depex (High Staff / gestore PM). */
   requireGestione?: boolean;
+  /** Tab attiva hub (`?t=`): evidenzia la voce nav corrispondente. */
+  activeTab?: StaffPageId;
   children: React.ReactNode;
 };
 
@@ -77,6 +100,7 @@ export function StaffShell({
   requirePuntiTolti,
   requireInbox,
   requireGestione,
+  activeTab,
   children,
 }: Props) {
   const { ready, token } = useAuth();
@@ -143,9 +167,13 @@ export function StaffShell({
   const nav = useMemo(() => (access && !pageBlocked ? staffNavFor(access) : []), [access, pageBlocked]);
 
   const pathNorm = pathname.replace(/\/+$/, "") || "/";
-  const isActive = (href: string) => {
-    const h = href.replace(/\/+$/, "") || "/";
-    if (h === "/staff") return pathNorm === "/staff";
+  const isActive = (item: { id: string; href: string }) => {
+    if (item.id === "seratafilm") {
+      return pathNorm === "/seratafilm" || pathNorm.startsWith("/seratafilm/");
+    }
+    if (activeTab) return item.id === activeTab;
+    const h = item.href.replace(/\/+$/, "") || "/";
+    if (h.startsWith("/staff")) return false;
     return pathNorm === h || pathNorm.startsWith(`${h}/`);
   };
 
@@ -188,33 +216,45 @@ export function StaffShell({
         ) : null}
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[11.5rem_minmax(0,1fr)]">
-        <nav
-          aria-label="Navigazione staff"
-          className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:pb-0"
-        >
-          {nav.map((item) => {
-            const on = isActive(item.href);
-            return (
-              <SmartLink
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "relative shrink-0 rounded-xl px-3 py-2 text-sm font-semibold transition-colors lg:w-full",
-                  on
-                    ? "bg-caramel/20 text-ember ring-1 ring-caramel/30"
-                    : "bg-crema/5 text-crema/65 ring-1 ring-sand/10 hover:bg-crema/8 hover:text-crema",
-                )}
-              >
-                {/* niente badge qui: «Nuova settimana» resta solo nel menu account */}
-                <span className="block truncate">{item.label}</span>
-                <span className="mt-0.5 hidden text-[0.65rem] font-medium text-crema/40 lg:block">{item.hint}</span>
-              </SmartLink>
-            );
-          })}
-        </nav>
-        <div className="min-w-0">{body}</div>
-      </div>
+      {nav.length ? (
+        <div className="mb-6">
+          <nav
+            aria-label="Navigazione staff"
+            role="tablist"
+            className="flex w-full gap-1 rounded-2xl bg-crema/[0.04] p-1.5 ring-1 ring-sand/15"
+          >
+            {nav.map((item) => {
+              const on = isActive(item);
+              const Icon = staffTabIcon(item.id);
+              return (
+                <SmartLink
+                  key={item.id}
+                  href={item.href}
+                  role="tab"
+                  aria-selected={on}
+                  className={cn(
+                    "relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold transition-colors sm:gap-2 sm:px-3 sm:text-sm",
+                    on ? "text-crema" : "text-crema/55 hover:text-crema",
+                  )}
+                >
+                  {on ? (
+                    <motion.span
+                      layoutId="staff-shell-tab"
+                      className="absolute inset-0 rounded-xl bg-gradient-to-br from-caramel/25 to-ember/10 ring-1 ring-caramel/40 shadow-[0_0_28px_-10px_var(--color-caramel)]"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    />
+                  ) : null}
+                  {/* niente badge qui: «Nuova settimana» resta solo nel menu account */}
+                  <Icon className="relative size-4 shrink-0" aria-hidden />
+                  <span className="relative truncate">{item.label}</span>
+                </SmartLink>
+              );
+            })}
+          </nav>
+        </div>
+      ) : null}
+
+      <div className="min-w-0">{body}</div>
     </div>
   );
 }
