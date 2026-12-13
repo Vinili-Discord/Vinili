@@ -14,7 +14,6 @@ import {
   Menu,
   MessageSquareText,
   Sparkles,
-  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -526,7 +525,6 @@ function MobileDrawerAccount({
     );
   }
 
-  const profileHref = page(`/user/${user ? `?id=${user.id}` : ""}`);
   const dashOpen = canOpenDashBacheca(staff, stickyOk);
   const soon = t("auth.comingSoon");
   /* 24 ore dopo la chiusura: il link porta alle classifiche finali. */
@@ -534,7 +532,6 @@ function MobileDrawerAccount({
   const eventoLive = seasonReady && isEventoPublicWindowOpen();
   const eventoOpen = isEventoPublicWindowOpen() || eventoGrace;
   const links = [
-    { href: profileHref, label: t("auth.profile"), icon: <UserRound className="size-4" />, locked: false, live: false },
     {
       href: page(eventoGrace ? "/evento/classifiche/" : "/evento/"),
       label: t("nav.evento"),

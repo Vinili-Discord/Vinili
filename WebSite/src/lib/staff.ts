@@ -44,9 +44,8 @@ export type StaffNavItem = {
   accountMenuOnly?: boolean;
 };
 
-/** Nav area staff (profilo/pm/punti/notifiche = tab su /staff/). */
+/** Nav area staff (strumenti PM/punti/notifiche restano su /staff/ via link diretti, non in sidebar). */
 export const STAFF_NAV: StaffNavItem[] = [
-  { href: "/staff/", label: "Profilo", hint: "Scheda, shop PM, punti e notifiche" },
   { href: "/staff/guida/", label: "Guida", hint: "Manualistica staff" },
   { href: "/staff/gestione/", label: "Gestione", hint: "Pex / depex staff", needAny: ["canManage", "canManagePm"] },
   { href: "/staff/compiti/", label: "Compiti", hint: "Compiti settimanali", need: "canCompiti" },

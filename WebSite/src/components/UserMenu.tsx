@@ -111,7 +111,6 @@ export function UserMenu({ className }: { className?: string }) {
     );
   }
 
-  const profileHref = page(`/user/${user ? `?id=${user.id}` : ""}`);
   const dashOpen = canOpenDashBacheca(staff, stickyOk);
   const soon = t("auth.comingSoon");
   const eventoLive = seasonReady && isEventoPublicWindowOpen();
@@ -171,13 +170,6 @@ export function UserMenu({ className }: { className?: string }) {
               </div>
             )}
 
-            <SmartLink
-              href={profileHref}
-              onClick={() => window.setTimeout(() => setOpen(false), 0)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-crema/80 transition-[transform,background-color,color] duration-150 ease-out hover:bg-crema/8 hover:text-crema active:scale-[0.98]"
-            >
-              <UserRound className="size-4" /> {t("auth.profile")}
-            </SmartLink>
             {eventoOpen ? (
               <SmartLink
                 href={page("/evento/")}
