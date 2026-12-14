@@ -26,6 +26,7 @@ import {
   type SiteNotification,
 } from "@/lib/notifications";
 import { setOsAppBadge } from "@/lib/os-badge";
+import { isDesktopApp } from "@/lib/desktop-app";
 import { subscribeSiteRealtime } from "@/lib/site-realtime";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
 import { SmartLink } from "./SmartLink";
@@ -167,7 +168,16 @@ export function NavNotifBell() {
 
   useCloseOnScroll(open && !narrow, closeMenu, box);
 
+  /* App computer: la campanella è nella chrome bar → apre questo pannello */
+  useEffect(() => {
+    const onChrome = () => setOpen(true);
+    window.addEventListener("vc-open-notifs", onChrome);
+    return () => window.removeEventListener("vc-open-notifs", onChrome);
+  }, []);
+
   if (!ready || !token) return null;
+
+  const desktopChrome = isDesktopApp();
 
   const preview = items.slice(0, 24);
 
@@ -308,49 +318,51 @@ export function NavNotifBell() {
   );
 
   return (
-    <div ref={box} className="relative shrink-0">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="relative inline-flex size-10 items-center justify-center rounded-full bg-crema/8 text-crema ring-1 ring-crema/15 transition-[transform,background-color,box-shadow] duration-200 ease-out hover:bg-crema/15 active:scale-[0.96]"
-        aria-expanded={open}
-        aria-label={unread ? t("notif.unreadAria", { n: unread }) : t("notif.title")}
-      >
-        <motion.span
-          key={ring}
-          className="inline-flex origin-[50%_12%]"
-          initial={false}
-          animate={
-            unread > 0 && !reduceMotion
-              ? { transform: [0, -22, 18, -12, 8, -4, 0].map((d) => `rotate(${d}deg)`) }
-              : { transform: "rotate(0deg)" }
-          }
-          transition={
-            unread > 0 && !reduceMotion
-              ? { duration: 0.9, ease: "easeInOut", repeat: Infinity, repeatDelay: 3.2 }
-              : { duration: 0.2 }
-          }
+    <div ref={box} className={cn("relative shrink-0", desktopChrome && "pointer-events-none h-0 w-0 overflow-visible")}>
+      {!desktopChrome ? (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="relative inline-flex size-10 items-center justify-center rounded-full bg-crema/8 text-crema ring-1 ring-crema/15 transition-[transform,background-color,box-shadow] duration-200 ease-out hover:bg-crema/15 active:scale-[0.96]"
+          aria-expanded={open}
+          aria-label={unread ? t("notif.unreadAria", { n: unread }) : t("notif.title")}
         >
-          <Bell className="size-[1.15rem]" strokeWidth={2.25} />
-        </motion.span>
-        <AnimatePresence>
-          {unread > 0 && (
-            <motion.span
-              key={`b${ring}`}
-              initial={{ scale: 0.4, opacity: 0 }}
-              animate={{ scale: [1.35, 1], opacity: 1 }}
-              exit={{ scale: 0.4, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 520, damping: 18 }}
-              className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-ember px-1 text-center text-[0.65rem] font-bold leading-4 text-ink"
-            >
-              {unread > 99 ? "99+" : unread}
-            </motion.span>
+          <motion.span
+            key={ring}
+            className="inline-flex origin-[50%_12%]"
+            initial={false}
+            animate={
+              unread > 0 && !reduceMotion
+                ? { transform: [0, -22, 18, -12, 8, -4, 0].map((d) => `rotate(${d}deg)`) }
+                : { transform: "rotate(0deg)" }
+            }
+            transition={
+              unread > 0 && !reduceMotion
+                ? { duration: 0.9, ease: "easeInOut", repeat: Infinity, repeatDelay: 3.2 }
+                : { duration: 0.2 }
+            }
+          >
+            <Bell className="size-[1.15rem]" strokeWidth={2.25} />
+          </motion.span>
+          <AnimatePresence>
+            {unread > 0 && (
+              <motion.span
+                key={`b${ring}`}
+                initial={{ scale: 0.4, opacity: 0 }}
+                animate={{ scale: [1.35, 1], opacity: 1 }}
+                exit={{ scale: 0.4, opacity: 0 }}
+                transition={{ type: "spring", stiffness: 520, damping: 18 }}
+                className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-ember px-1 text-center text-[0.65rem] font-bold leading-4 text-ink"
+              >
+                {unread > 99 ? "99+" : unread}
+              </motion.span>
+            )}
+          </AnimatePresence>
+          {unread > 0 && !reduceMotion && (
+            <span aria-hidden className="pointer-events-none absolute inset-0 animate-ping rounded-full ring-2 ring-ember/40 [animation-duration:2.4s]" />
           )}
-        </AnimatePresence>
-        {unread > 0 && !reduceMotion && (
-          <span aria-hidden className="pointer-events-none absolute inset-0 animate-ping rounded-full ring-2 ring-ember/40 [animation-duration:2.4s]" />
-        )}
-      </button>
+        </button>
+      ) : null}
 
       {/* Portal: fuori dallo stacking context della navbar (z-50), altrimenti il contest home (z-56) resta sopra. */}
       {typeof document !== "undefined"
@@ -416,7 +428,12 @@ export function NavNotifBell() {
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ duration: 0.18 }}
             data-lenis-prevent
-            className="absolute right-0 top-full z-[70] mt-2 w-[min(22rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-2xl bg-roast/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.95)] ring-1 ring-sand/15 backdrop-blur-xl"
+            className={cn(
+              "z-[70] w-[min(22rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-2xl bg-roast/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.95)] ring-1 ring-sand/15 backdrop-blur-xl pointer-events-auto",
+              desktopChrome
+                ? "fixed right-3 top-2"
+                : "absolute right-0 top-full mt-2",
+            )}
           >
             <div className="flex items-center justify-between gap-2 border-b border-sand/10 px-3.5 py-2.5">
               <p className="text-sm font-semibold text-crema">{t("notif.title")}</p>

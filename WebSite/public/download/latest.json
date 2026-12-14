@@ -1,11 +1,11 @@
 {
-  "version": "0.6.15",
-  "notes": "0.6.15: PiP stabile, Riporta qui, misure, controlli auto-hide",
-  "pub_date": "2026-12-13T01:18:44.512Z",
+  "version": "0.6.17",
+  "notes": "Schede Discord-like, cerca e notifiche in barra",
+  "pub_date": "2026-12-14T10:36:31.005Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYnoyRS9ZY3VNUVRMalg2clRRbVpSZFBXR0U0YkQvcSthVmkzM3hlTTkvQ3JlQWYveTVuU1krd0Fha2h2akxoWjVFc0NFbjJnandLUnlvamt1Rm5haTNtaytWRFRpY0FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTI0NzE3CWZpbGU6VmluaWxpXzAuNi4xNV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC42LjE1CjgvMStzWnpBV3BnRHlhMGdGcTJMTkQ1bWFNbitGWHp1WkQzU0xJanJRaExlQjBvWGpjOFRURUt1QTJiZW90SDczbHROMUVDVVQ1V0lVUGFvOFZJYkR3PT0K",
-      "url": "https://www.vinili.xyz/download/Vinili_0.6.15_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYnoyRS9ZY3VNUVZtdE8zZzNieEtreWtIbzdzQVNQdU9scTJ5a0dEaEEvMmp3WmlCcTZWcG51Z0srTWRJSVd3WWtycmZkRkphZVVVelVSK0xrdWpkTyt2Z0pLdUdSS1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ0NTgzCWZpbGU6VmluaWxpXzAuNi4xN194NjQtc2V0dXAuZXhlCXZlcnNpb246MC42LjE3CjA0REltZ2VJZTd1QXQ5TjRPN3A0NTk1Z1MrbnJEd3g3RE1QaE1KUFhGM3pkdlZnQlczR1p4V1NkakVMTlFOajVMZ1ExTXhpOUN6d1k2SVNPekg2NEFnPT0K",
+      "url": "https://www.vinili.xyz/download/Vinili_0.6.17_x64-setup.exe"
     }
   }
 }

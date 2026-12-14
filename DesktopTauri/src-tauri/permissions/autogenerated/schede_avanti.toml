@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schede-avanti"
+description = "Enables the schede_avanti command without any pre-configured scope."
+commands.allow = ["schede_avanti"]
+
+[[permission]]
+identifier = "deny-schede-avanti"
+description = "Denies the schede_avanti command without any pre-configured scope."
+commands.deny = ["schede_avanti"]

@@ -6,14 +6,22 @@ import { SmartLink } from "../SmartLink";
  * [[etichetta|/percorso/]] oppure [etichetta](https://… / /percorso/).
  * A capo nel testo → <br />.
  */
-export function LegalProse({ text, className }: { text: string; className?: string }) {
+export function LegalProse({
+  text,
+  className,
+  linkClassName,
+}: {
+  text: string;
+  className?: string;
+  linkClassName?: string;
+}) {
   const lines = text.split("\n");
   return (
     <span className={className}>
       {lines.map((line, li) => (
         <span key={li}>
           {li > 0 && <br />}
-          <Inline text={line} />
+          <Inline text={line} linkClassName={linkClassName} />
         </span>
       ))}
     </span>
@@ -23,17 +31,21 @@ export function LegalProse({ text, className }: { text: string; className?: stri
 const LINK_CLASS =
   "font-medium text-caramel underline decoration-caramel/40 underline-offset-4 transition-colors hover:text-ember";
 
-function ProseLink({ href, label }: { href: string; label: string }) {
+function ProseLink({ href, label, linkClassName }: { href: string; label: string; linkClassName?: string }) {
   const resolved = href.startsWith("/") ? page(href) : href;
   const external = /^https?:/.test(resolved) && !resolved.includes("vinili.xyz");
   return (
-    <SmartLink href={resolved} {...(external ? { target: "_blank", rel: "noopener" } : {})} className={LINK_CLASS}>
+    <SmartLink
+      href={resolved}
+      {...(external ? { target: "_blank", rel: "noopener" } : {})}
+      className={linkClassName || LINK_CLASS}
+    >
       {label}
     </SmartLink>
   );
 }
 
-function Inline({ text }: { text: string }) {
+function Inline({ text, linkClassName }: { text: string; linkClassName?: string }) {
   /* wiki [[a|b]] prima dei markdown [a](b), così non si spezzano */
   const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[\[[^\]]+\]\]|\[[^\]]+\]\([^)]+\))/g);
   return (
@@ -61,9 +73,9 @@ function Inline({ text }: { text: string }) {
           );
         }
         const wiki = p.match(/^\[\[([^|\]]+)\|([^\]]+)\]\]$/);
-        if (wiki) return <ProseLink key={i} label={wiki[1]} href={wiki[2]} />;
+        if (wiki) return <ProseLink key={i} label={wiki[1]} href={wiki[2]} linkClassName={linkClassName} />;
         const md = p.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-        if (md) return <ProseLink key={i} label={md[1]} href={md[2]} />;
+        if (md) return <ProseLink key={i} label={md[1]} href={md[2]} linkClassName={linkClassName} />;
         return <span key={i}>{p}</span>;
       })}
     </>

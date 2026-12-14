@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schede-indietro"
+description = "Enables the schede_indietro command without any pre-configured scope."
+commands.allow = ["schede_indietro"]
+
+[[permission]]
+identifier = "deny-schede-indietro"
+description = "Denies the schede_indietro command without any pre-configured scope."
+commands.deny = ["schede_indietro"]

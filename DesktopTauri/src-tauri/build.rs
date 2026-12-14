@@ -36,6 +36,15 @@ fn main() {
             "menu_chiudi",
             "finestra",
             "finestra_stato",
+            "schede_lista",
+            "schede_attiva",
+            "schede_nuova",
+            "schede_chiudi",
+            "schede_indietro",
+            "schede_avanti",
+            "schede_cerca",
+            "schede_notif",
+            "schede_meta",
         ]),
     ))
     .expect("build di Tauri");

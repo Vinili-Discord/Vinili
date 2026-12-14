@@ -19,6 +19,7 @@ mod preferenze;
 mod presenza;
 mod store;
 mod avvio_windows;
+mod schede;
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -26,8 +27,8 @@ use std::sync::Mutex;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Manager, UserAttentionType, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Manager, UserAttentionType, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    Window, WindowEvent,
 };
 use tauri::webview::PageLoadEvent;
 use tauri_plugin_autostart::MacosLauncher;
@@ -67,6 +68,7 @@ pub(crate) const ARGOMENTI_WEBVIEW: &str =
 /// shadow DOM e imposta --vc-titlebar-h (senza padding-top sull'html: altrimenti il sito scende due volte).
 /// Su Mac i semafori sono quelli veri del sistema: qui solo lo spazio e il titolo. In serata (kiosk) e a
 /// schermo intero HTML non c'è.
+#[allow(dead_code)] // sostituita da avvio/chrome.html (schede); resta per riferimento / kiosk legacy
 const BARRA_JS: &str = r##"
 (function () {
   /* iframe (Windows inietta gli init script anche lì): non toccare */
@@ -422,7 +424,7 @@ fn dominio_nostro(h: &str) -> bool {
         .any(|base| h == *base || h.ends_with(&format!(".{base}")))
 }
 
-fn is_inside(u: &url::Url) -> bool {
+pub(crate) fn is_inside(u: &url::Url) -> bool {
     if u.scheme() == "tauri" || u.host_str() == Some("tauri.localhost") {
         return true;
     }
@@ -440,25 +442,39 @@ fn is_inside(u: &url::Url) -> bool {
     }
 }
 
-fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
+fn main_os_window(app: &AppHandle) -> Option<Window> {
+    app.get_window(schede::WIN)
+}
+
+/// Finestra principale legacy (kiosk) oppure niente — per API che vogliono ancora WebviewWindow.
+fn main_webview_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window("main")
 }
 
 fn riposo(app: &AppHandle, on: bool) {
-    if let Some(w) = main_window(app) {
+    schede::eval_attiva(app, &format!("window.__vcAppRest && window.__vcAppRest({on})"));
+    if let Some(w) = main_webview_window(app) {
         let _ = w.eval(format!("window.__vcAppRest && window.__vcAppRest({on})"));
     }
 }
 
-fn show_main(app: &AppHandle) {
-    if let Some(w) = main_window(app) {
+fn with_main_window(app: &AppHandle, f: impl FnOnce(&WebviewWindow)) {
+    if let Some(w) = main_webview_window(app) {
+        f(&w);
+        return;
+    }
+    /* multiwebview: niente WebviewWindow «main»; usa Window via get_window */
+    let _ = app;
+}
+
+pub(crate) fn show_main(app: &AppHandle) {
+    if let Some(w) = main_os_window(app) {
         if !kiosk_attivo(app) {
             let _ = w.set_fullscreen(false);
         }
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
-        /* dal mini lettore a volte Windows lascia il focus sul pannello: forza la finestra davanti */
         #[cfg(windows)]
         {
             use windows::Win32::UI::WindowsAndMessaging::{BringWindowToTop, SetForegroundWindow};
@@ -469,15 +485,40 @@ fn show_main(app: &AppHandle) {
                 }
             }
         }
+    } else {
+        with_main_window(app, |w| {
+            if !kiosk_attivo(app) {
+                let _ = w.set_fullscreen(false);
+            }
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+        });
     }
     riposo(app, false);
 }
 
 fn hide_main(app: &AppHandle) {
-    if let Some(w) = main_window(app) {
+    if let Some(w) = main_os_window(app) {
         let _ = w.hide();
+    } else {
+        with_main_window(app, |w| {
+            let _ = w.hide();
+        });
     }
     riposo(app, true);
+}
+
+pub(crate) fn unread_count() -> u32 {
+    UNREAD.load(Ordering::Relaxed)
+}
+
+fn eval_main(app: &AppHandle, js: &str) {
+    if schede::attiva_webview(app).is_some() {
+        schede::eval_attiva(app, js);
+    } else if let Some(w) = main_webview_window(app) {
+        let _ = w.eval(js);
+    }
 }
 
 /// Apre una pagina del sito nell'app (usata anche dal clic sulle notifiche).
@@ -492,7 +533,9 @@ pub(crate) fn apri_pagina(app: &AppHandle, path: &str) {
     } else {
         format!("/{}", path)
     };
-    if let (Some(w), Ok(u)) = (main_window(app), url::Url::parse(&format!("{SITE}{clean}"))) {
+    if schede::attiva_webview(app).is_some() {
+        schede::naviga_attiva(app, &clean);
+    } else if let (Some(w), Ok(u)) = (main_webview_window(app), url::Url::parse(&format!("{SITE}{clean}"))) {
         let _ = w.navigate(u);
     }
     show_main(app);
@@ -605,12 +648,11 @@ fn urlencoding_encode(s: &str) -> String {
 
 /// Tasto «Segna come letta» della notifica di Windows: lo fa il sito (che ha l'accesso dell'utente).
 pub(crate) fn segna_letta(app: &AppHandle, id: &str) {
-    if let Some(w) = main_window(app) {
-        let js = serde_json::to_string(id).unwrap_or_else(|_| "\"\"".into());
-        let _ = w.eval(format!(
-            "window.__vcDesktopMarkRead && window.__vcDesktopMarkRead({js})"
-        ));
-    }
+    let js = serde_json::to_string(id).unwrap_or_else(|_| "\"\"".into());
+    eval_main(
+        app,
+        &format!("window.__vcDesktopMarkRead && window.__vcDesktopMarkRead({js})"),
+    );
 }
 
 fn file_ultima(app: &AppHandle) -> Option<std::path::PathBuf> {
@@ -621,7 +663,7 @@ fn file_ultima(app: &AppHandle) -> Option<std::path::PathBuf> {
 }
 
 /// Pagina da cui riaprire l'app: l'ultima vista, tranne accesso e pagine di passaggio.
-fn ultima_pagina(app: &AppHandle) -> String {
+pub(crate) fn ultima_pagina(app: &AppHandle) -> String {
     let p = file_ultima(app)
         .and_then(|f| std::fs::read_to_string(f).ok())
         .unwrap_or_default();
@@ -643,10 +685,10 @@ fn ultima_pagina(app: &AppHandle) -> String {
 
 /// Play/pausa della musica del sito (la barra della musica ascolta questo evento).
 fn musica_play_pausa(app: &AppHandle) {
-    if let Some(w) = main_window(app) {
-        let _ =
-            w.eval("window.dispatchEvent(new CustomEvent('vc-desktop-media',{detail:'toggle'}))");
-    }
+    eval_main(
+        app,
+        "window.dispatchEvent(new CustomEvent('vc-desktop-media',{detail:'toggle'}))",
+    );
 }
 
 /// Volume prima del muto (così funziona anche col sito già online, che capisce solo `volume`).
@@ -661,13 +703,13 @@ fn musica_mute(app: &AppHandle) {
         let v = MUTE_PRIMA.lock().unwrap().take().unwrap_or(0.5).clamp(0.05, 1.0);
         (v, false)
     };
-    if let Some(w) = main_window(app) {
-        /* volume: lo capiscono tutte le versioni del sito; mute: per quando è aggiornato */
-        let _ = w.eval(&format!(
+    eval_main(
+        app,
+        &format!(
             "window.dispatchEvent(new CustomEvent('vc-desktop-media',{{detail:{{type:'volume',value:{nuovo}}}}}));\
              window.dispatchEvent(new CustomEvent('vc-desktop-media',{{detail:{{type:'mute',on:{muto}}}}}));"
-        ));
-    }
+        ),
+    );
 }
 
 fn musica_seek(app: &AppHandle, value: f64) {
@@ -676,14 +718,15 @@ fn musica_seek(app: &AppHandle, value: f64) {
     } else {
         return;
     };
-    if let Some(w) = main_window(app) {
-        let _ = w.eval(&format!(
+    eval_main(
+        app,
+        &format!(
             "window.dispatchEvent(new CustomEvent('vc-desktop-media',{{detail:{{type:'seek',value:{v}}}}}))"
-        ));
-    }
+        ),
+    );
 }
 
-fn kiosk_attivo(app: &AppHandle) -> bool {
+pub(crate) fn kiosk_attivo(app: &AppHandle) -> bool {
     KIOSK.load(Ordering::Relaxed) || preferenze::leggi(app).kiosk || std::env::args().any(|a| a == "--kiosk")
 }
 
@@ -694,22 +737,26 @@ fn attiva_kiosk(app: &AppHandle, on: bool) {
         pr.kiosk = on;
         preferenze::salva(app, &pr);
     }
-    if let Some(w) = main_window(app) {
+    if let Some(w) = main_os_window(app) {
         let _ = w.set_fullscreen(on);
         let _ = w.set_skip_taskbar(on);
-        if on {
-            let path = preferenze::leggi(app).kiosk_path;
-            let path = if path.starts_with('/') { path } else { "/".into() };
-            let url = format!(
-                "{SITE}{}{}",
-                path,
-                if path.contains('?') { "&app=kiosk" } else { "?app=kiosk" }
-            );
-            if let Ok(u) = url::Url::parse(&url) {
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+    if on {
+        let path = preferenze::leggi(app).kiosk_path;
+        let path = if path.starts_with('/') { path } else { "/".into() };
+        let url = format!(
+            "{SITE}{}{}",
+            path,
+            if path.contains('?') { "&app=kiosk" } else { "?app=kiosk" }
+        );
+        if let Ok(u) = url::Url::parse(&url) {
+            if let Some(wv) = schede::attiva_webview(app) {
+                let _ = wv.navigate(u.clone());
+            } else if let Some(w) = main_webview_window(app) {
                 let _ = w.navigate(u);
             }
-            let _ = w.show();
-            let _ = w.set_focus();
         }
     }
     refresh_tray(app);
@@ -718,7 +765,7 @@ fn attiva_kiosk(app: &AppHandle, on: bool) {
 /// Nuova notifica e app non in primo piano: l'icona nella barra delle applicazioni lampeggia
 /// finché non apri l'app, quella vicino all'orologio alterna il pallino rosso per qualche secondo.
 pub(crate) fn lampeggia(app: &AppHandle) {
-    let Some(w) = main_window(app) else { return };
+    let Some(w) = main_os_window(app) else { return };
     if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) {
         return;
     }
@@ -745,12 +792,13 @@ pub(crate) fn lampeggia(app: &AppHandle) {
 
 /// Avvisa il sito (avviso fisso «aggiorna dallo Store») che lo stato dell'aggiornamento è cambiato.
 pub(crate) fn avvisa_sito_aggiornamento(app: &AppHandle) {
-    if let Some(w) = main_window(app) {
-        let _ = w.eval(format!(
+    eval_main(
+        app,
+        &format!(
             "window.dispatchEvent(new CustomEvent('vc-desktop-update',{{detail:{}}}))",
             aggiornamenti::store_nuova()
-        ));
-    }
+        ),
+    );
 }
 
 pub(crate) fn aggiorna_menu(app: &AppHandle) {
@@ -779,8 +827,7 @@ fn refresh_tray(app: &AppHandle) {
 fn set_unread(app: AppHandle, n: u32) {
     let n = n.min(99);
     let before = UNREAD.swap(n, Ordering::Relaxed);
-    if let Some(w) = main_window(&app) {
-        /* sull'icona nella barra: pallino rosso col numero (solo Windows: su Mac e Linux la funzione non esiste) */
+    if let Some(w) = main_os_window(&app) {
         #[cfg(windows)]
         if n != before {
             let _ = w.set_overlay_icon(if n > 0 {
@@ -789,7 +836,6 @@ fn set_unread(app: AppHandle, n: u32) {
                 None
             });
         }
-        /* Mac (icona nel Dock) e Linux: il numero sull'icona */
         #[cfg(not(windows))]
         if n != before {
             let _ = w.set_badge_count(if n > 0 { Some(n as i64) } else { None });
@@ -798,6 +844,7 @@ fn set_unread(app: AppHandle, n: u32) {
     if n > before {
         lampeggia(&app);
     }
+    schede::notify_unread(&app);
     refresh_tray(&app);
 }
 
@@ -882,11 +929,12 @@ pub(crate) fn presenza_musica(app: &AppHandle, s: &media::StatoMusica) {
 #[tauri::command]
 fn media_volume(app: AppHandle, volume: f64) {
     let v = if volume.is_finite() { volume.clamp(0.0, 1.0) } else { return };
-    if let Some(w) = main_window(&app) {
-        let _ = w.eval(&format!(
+    eval_main(
+        &app,
+        &format!(
             "window.dispatchEvent(new CustomEvent('vc-desktop-media',{{detail:{{type:'volume',value:{v}}}}}))"
-        ));
-    }
+        ),
+    );
 }
 
 #[tauri::command]
@@ -927,22 +975,24 @@ fn file_crash(app: &AppHandle) -> Option<std::path::PathBuf> {
 /// In modalità serata (kiosk) non si spegne: Escape/F11 non devono far uscire.
 #[tauri::command]
 fn schermo_intero(app: AppHandle, on: Option<bool>) {
-    if let Some(w) = app.get_webview_window("main") {
+    if let Some(w) = main_os_window(&app) {
         let ora = w.is_fullscreen().unwrap_or(false);
         let voglio = on.unwrap_or(!ora);
         if !voglio && kiosk_attivo(&app) {
             return;
         }
-        /* Con on esplicito: applica sempre (su Win borderless is_fullscreen mente e il FS restava). */
         if on.is_some() || voglio != ora {
             let _ = w.set_fullscreen(voglio);
         }
     }
 }
 
-/// Barra personalizzata (dalla 0.6.1): i tre pulsanti e il trascinamento chiamano questo.
+/// Barra chrome / titoli: i tre pulsanti e il trascinamento.
 #[tauri::command]
-fn finestra(window: WebviewWindow, azione: String) {
+fn finestra(app: AppHandle, azione: String) {
+    let Some(window) = main_os_window(&app) else {
+        return;
+    };
     match azione.as_str() {
         "riduci" => {
             let _ = window.minimize();
@@ -954,7 +1004,6 @@ fn finestra(window: WebviewWindow, azione: String) {
                 let _ = window.maximize();
             }
         }
-        /* come la X di sistema: passa da CloseRequested (si nasconde vicino all'orologio) */
         "chiudi" => {
             let _ = window.close();
         }
@@ -972,11 +1021,57 @@ struct StatoFinestra {
 }
 
 #[tauri::command]
-fn finestra_stato(window: WebviewWindow) -> StatoFinestra {
+fn finestra_stato(app: AppHandle) -> StatoFinestra {
+    let w = main_os_window(&app);
     StatoFinestra {
-        massimizzata: window.is_maximized().unwrap_or(false),
-        schermo_intero: window.is_fullscreen().unwrap_or(false),
+        massimizzata: w.as_ref().and_then(|x| x.is_maximized().ok()).unwrap_or(false),
+        schermo_intero: w.as_ref().and_then(|x| x.is_fullscreen().ok()).unwrap_or(false),
     }
+}
+
+#[tauri::command]
+fn schede_lista(app: AppHandle) -> Vec<schede::SchedaInfo> {
+    schede::lista(&app)
+}
+
+#[tauri::command]
+fn schede_attiva(app: AppHandle, id: String) {
+    schede::attiva(&app, &id);
+}
+
+#[tauri::command]
+async fn schede_nuova(app: AppHandle, path: Option<String>) -> Result<(), String> {
+    schede::nuova(&app, path)
+}
+
+#[tauri::command]
+fn schede_chiudi(app: AppHandle, id: String) {
+    schede::chiudi(&app, &id);
+}
+
+#[tauri::command]
+fn schede_indietro(app: AppHandle) {
+    schede::indietro(&app);
+}
+
+#[tauri::command]
+fn schede_avanti(app: AppHandle) {
+    schede::avanti(&app);
+}
+
+#[tauri::command]
+fn schede_cerca(app: AppHandle) {
+    schede::cerca(&app);
+}
+
+#[tauri::command]
+fn schede_notif(app: AppHandle) {
+    schede::apri_notif(&app);
+}
+
+#[tauri::command]
+fn schede_meta(webview: tauri::Webview, app: AppHandle, title: String, path: String) {
+    schede::aggiorna_meta(&app, webview.label(), &title, &path);
 }
 
 #[tauri::command]
@@ -1128,9 +1223,13 @@ fn open_external(app: AppHandle, url: String) {
 }
 
 #[tauri::command]
-fn set_activity(app: AppHandle, title: String, path: String) {
-    /* ultima pagina vista: l'app si riapre da lì */
-    {
+fn set_activity(webview: tauri::Webview, app: AppHandle, title: String, path: String) {
+    schede::aggiorna_meta(&app, webview.label(), &title, &path);
+    /* ultima pagina vista: l'app si riapre da lì (solo scheda attiva) */
+    let attiva = schede::attiva_webview(&app)
+        .map(|w| w.label().to_string())
+        .unwrap_or_default();
+    if attiva.is_empty() || attiva == webview.label() {
         let mut u = ULTIMA.lock().unwrap();
         if *u != path {
             *u = path.clone();
@@ -1145,11 +1244,13 @@ fn set_activity(app: AppHandle, title: String, path: String) {
     if !preferenze::leggi(&app).discord {
         return;
     }
-    if let Some(p) = app.try_state::<presenza::Presenza>() {
-        let _ = p.0.lock().unwrap().send(presenza::Msg::Pagina {
-            titolo: title,
-            percorso: path,
-        });
+    if attiva.is_empty() || attiva == webview.label() {
+        if let Some(p) = app.try_state::<presenza::Presenza>() {
+            let _ = p.0.lock().unwrap().send(presenza::Msg::Pagina {
+                titolo: title,
+                percorso: path,
+            });
+        }
     }
 }
 
@@ -1349,15 +1450,19 @@ fn on_menu(app: &AppHandle, id: &str) {
         "aggiorna" => aggiornamenti::controlla(app.clone(), true),
         "store_agg" => aggiornamenti::apri_store(app),
         "ricarica" => {
-            if let Some(w) = main_window(app) {
-                let q = if kiosk_attivo(app) { "kiosk" } else { "desktop" };
-                let _ = w.navigate(url::Url::parse(&format!("{SITE}/?app={q}")).unwrap());
+            if kiosk_attivo(app) {
+                let q = "kiosk";
+                if let Some(w) = main_webview_window(app) {
+                    let _ = w.navigate(url::Url::parse(&format!("{SITE}/?app={q}")).unwrap());
+                }
+            } else {
+                schede::ricarica_attiva(app);
             }
         }
         "esci" => {
             if kiosk_attivo(app) {
                 /* in serata: chiudere la finestra la riapre a schermo intero */
-                if let Some(w) = main_window(app) {
+                if let Some(w) = main_os_window(app) {
                     let _ = w.show();
                     let _ = w.set_fullscreen(true);
                     let _ = w.set_focus();
@@ -1454,7 +1559,7 @@ fn gestisci_scorciatoia(app: &AppHandle, sc: &Shortcut) {
     } else if sc.matches(ctrl_alt, Code::KeyM) && pref.sc_musica {
         musica_play_pausa(app);
     } else if sc.matches(ctrl_alt, Code::KeyV) && pref.sc_mostra {
-        let visible = main_window(app).and_then(|w| w.is_visible().ok()).unwrap_or(false);
+        let visible = main_os_window(app).and_then(|w| w.is_visible().ok()).unwrap_or(false);
         if visible {
             if !kiosk_attivo(app) {
                 hide_main(app);
@@ -1470,7 +1575,7 @@ fn gestisci_scorciatoia(app: &AppHandle, sc: &Shortcut) {
 }
 
 /// Prova TCP breve verso il sito: se risponde apriamo subito l'URL remoto (niente splash → hop).
-fn sito_raggiungibile() -> bool {
+pub(crate) fn sito_raggiungibile() -> bool {
     use std::net::{TcpStream, ToSocketAddrs};
     use std::time::Duration;
     let Ok(mut addrs) = ("www.vinili.xyz", 443).to_socket_addrs() else {
@@ -1482,41 +1587,34 @@ fn sito_raggiungibile() -> bool {
     TcpStream::connect_timeout(&addr, Duration::from_millis(450)).is_ok()
 }
 
-fn create_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-    let handle = app.clone();
+/// Kiosk: una sola WebviewWindow classica (senza schede). Normale: Window + chrome + tab.
+fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     let kiosk = kiosk_attivo(app);
     if kiosk {
         KIOSK.store(true, Ordering::Relaxed);
+        create_kiosk_window(app)?;
+        return Ok(());
     }
-    /* online → sito remoto subito; offline → splash locale con «Riprova» */
-    let ultima = if kiosk {
-        let p = preferenze::leggi(app).kiosk_path;
-        if p.starts_with('/') { p } else { "/".into() }
-    } else {
-        ultima_pagina(app)
-    };
-    let flag = if kiosk { "kiosk" } else { "desktop" };
+    schede::crea_finestra(app)
+}
+
+fn create_kiosk_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let handle = app.clone();
+    let p = preferenze::leggi(app).kiosk_path;
+    let ultima = if p.starts_with('/') { p } else { "/".into() };
     let url = if sito_raggiungibile() {
         let path = if ultima == "/" {
-            format!("/?app={flag}")
+            "/?app=kiosk".into()
         } else {
-            format!("{ultima}{}", if ultima.contains('?') { format!("&app={flag}") } else { format!("?app={flag}") })
+            format!("{ultima}{}", if ultima.contains('?') { "&app=kiosk" } else { "?app=kiosk" })
         };
-        /* path già validato in ultima_pagina */
         WebviewUrl::External(format!("{SITE}{path}").parse().expect("url sito"))
     } else {
-        let avvio = if ultima == "/" {
-            "index.html".to_string()
-        } else {
-            format!("index.html?p={ultima}")
-        };
-        WebviewUrl::App(avvio.into())
+        WebviewUrl::App("index.html".into())
     };
     let b = WebviewWindowBuilder::new(app, "main", url);
     #[cfg(windows)]
     let b = b.additional_browser_args(ARGOMENTI_WEBVIEW);
-    /* barra personalizzata (dalla 0.6.1): niente barra di sistema, la disegna BARRA_JS.
-       Su Mac restano i semafori veri sopra il sito (titolo nascosto); su Windows/Linux finestra senza bordi. */
     #[cfg(target_os = "macos")]
     let b = b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
     #[cfg(not(target_os = "macos"))]
@@ -1526,63 +1624,36 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .inner_size(1280.0, 820.0)
         .min_inner_size(900.0, 600.0)
         .background_color(tauri::window::Color(0x0e, 0x09, 0x06, 0xff))
-        .visible(!std::env::args().any(|a| a == "--nascosta") || kiosk)
-        .fullscreen(kiosk)
-        .skip_taskbar(kiosk)
+        .visible(true)
+        .fullscreen(true)
+        .skip_taskbar(true)
         .initialization_script(BRIDGE_JS)
         .initialization_script(format!(
-            "window.__vcDesktopVersion={:?};window.__vcDesktopOs={:?};window.__vcDesktopKiosk={};",
+            "window.__vcDesktopVersion={:?};window.__vcDesktopOs={:?};window.__vcDesktopKiosk=true;",
             app.package_info().version.to_string(),
             std::env::consts::OS,
-            kiosk
         ))
-        .initialization_script(BARRA_JS)
-        /* cintura: su Windows a volte gli init script non restano sulla pagina del sito */
         .on_page_load(|window, payload| {
             if payload.event() != PageLoadEvent::Finished {
                 return;
             }
-            if window.label() != "main" {
-                return;
-            }
             let _ = window.eval(BRIDGE_JS);
-            let _ = window.eval(format!(
-                "window.__vcDesktopVersion=window.__vcDesktopVersion||{:?};window.__vcDesktopOs=window.__vcDesktopOs||{:?};",
-                window.app_handle().package_info().version.to_string(),
-                std::env::consts::OS,
-            ));
-            let _ = window.eval(BARRA_JS);
         })
         .on_navigation(move |u| {
-            if is_inside(u) {
+            if is_inside(&u) {
                 return true;
             }
-            /* file creati dalla pagina (immagini del Rewind, esportazioni): sono download, restano qui
-               e li salva l'app; prima finivano al browser, che non li apre, e non si scaricava niente */
             if u.scheme() == "blob" || u.scheme() == "data" {
                 return true;
             }
-            /* tutto il resto (YouTube, Twitch, social…) nel browser */
             let _ = handle.opener().open_url(u.as_str(), None::<&str>);
             false
         })
         .build()?;
-    /* cintura+bretelle: anche se window-state aveva salvato decorations/fullscreen */
     #[cfg(not(target_os = "macos"))]
     {
         let _ = w.set_decorations(false);
     }
-    if !kiosk {
-        let _ = w.set_fullscreen(false);
-    }
-    /* ripeti la barra per un po' dopo l'avvio: Next può montare dopo Finished */
-    let ripeti = w.clone();
-    tauri::async_runtime::spawn(async move {
-        for _ in 0..20 {
-            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-            let _ = ripeti.eval(BARRA_JS);
-        }
-    });
     Ok(w)
 }
 
@@ -1663,7 +1734,16 @@ pub fn run() {
             menu_misura,
             menu_chiudi,
             finestra,
-            finestra_stato
+            finestra_stato,
+            schede_lista,
+            schede_attiva,
+            schede_nuova,
+            schede_chiudi,
+            schede_indietro,
+            schede_avanti,
+            schede_cerca,
+            schede_notif,
+            schede_meta
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -1782,12 +1862,10 @@ pub fn run() {
             }
             WindowEvent::Destroyed if window.label() == film_pip::ETICHETTA => {
                 FILM_ESCI_ARMATO.store(false, Ordering::Relaxed);
-                /* Avvisa la main: rimonta il film (X del PiP / chiudi OS). */
-                if let Some(main) = window.app_handle().get_webview_window("main") {
-                    let _ = main.eval(
-                        "try{window.dispatchEvent(new CustomEvent('vc-film-pip-closed'))}catch(e){}",
-                    );
-                }
+                eval_main(
+                    window.app_handle(),
+                    "try{window.dispatchEvent(new CustomEvent('vc-film-pip-closed'))}catch(e){}",
+                );
             }
             WindowEvent::Focused(true) if window.label() == "main" => riposo(window.app_handle(), false),
             /* il menu vicino all'orologio si chiude appena clicchi altrove */

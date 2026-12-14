@@ -23,7 +23,8 @@ const EXTRA: Voce[] = [
   { label: "Dashboard", hint: "Gestisci i bot nel tuo server", href: page("/dashboard/"), gruppo: "Principale", chi: "founder" },
   { label: "Vetrina", hint: "Server e bot da scoprire", href: page("/vetrina/"), gruppo: "Principale", chi: "founder" },
   { label: "Serata film", hint: "Vota il film della serata", href: page("/seratafilm/"), gruppo: "Giochi", chi: "staff" },
-  { label: "Wordle", hint: "La parola del giorno", href: page("/wordle/"), gruppo: "Giochi" },
+  { label: "Wordle", hint: "La parola del giorno", href: page("/quiz/?t=wordle"), gruppo: "Giochi" },
+
   { label: "App per computer e telefono", hint: "Scarica l'app", href: page("/app/"), gruppo: "Altro" },
   { label: "Stato dei servizi", hint: "Bot e sito funzionano?", href: page("/status/"), gruppo: "Altro" },
 ];
@@ -108,8 +109,13 @@ export function CommandPalette() {
         setOpen((o) => !o);
       }
     };
+    const onChrome = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("vc-open-command-palette", onChrome);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("vc-open-command-palette", onChrome);
+    };
   }, []);
 
   useEffect(() => {

@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vinili</title>
+    <style>
+      :root {
+        --crema: #f4ecff;
+        --tenue: rgba(244, 236, 255, 0.55);
+        --line: rgba(226, 85, 255, 0.14);
+        --pill: rgba(255, 255, 255, 0.06);
+        --pill-on: rgba(226, 85, 255, 0.22);
+        --ember: #e255ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        background: linear-gradient(180deg, rgba(18, 9, 34, 0.96), rgba(11, 6, 23, 0.9));
+        color: var(--crema);
+        font: 600 12px/1 system-ui, "Segoe UI", sans-serif;
+      }
+      .bar {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 8px 0 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      .bar.mac {
+        padding-left: 78px;
+      }
+      .grp {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        flex-shrink: 0;
+      }
+      .btn {
+        all: unset;
+        box-sizing: border-box;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        color: var(--tenue);
+        cursor: default;
+        position: relative;
+      }
+      .btn:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--crema);
+      }
+      .btn:active {
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .btn svg {
+        width: 15px;
+        height: 15px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .tabs {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        overflow: hidden;
+        padding: 0 4px;
+      }
+      .pill {
+        all: unset;
+        box-sizing: border-box;
+        max-width: 160px;
+        min-width: 72px;
+        height: 26px;
+        padding: 0 8px 0 6px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--pill);
+        color: var(--tenue);
+        cursor: default;
+        flex-shrink: 1;
+      }
+      .pill.on {
+        background: var(--pill-on);
+        color: var(--crema);
+      }
+      .pill:hover {
+        color: var(--crema);
+      }
+      .pill img {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        object-fit: contain;
+        flex-shrink: 0;
+      }
+      .pill span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+        font-size: 11px;
+        letter-spacing: 0.01em;
+      }
+      .pill .x {
+        all: unset;
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        opacity: 0;
+        color: var(--tenue);
+      }
+      .pill:hover .x,
+      .pill.on .x {
+        opacity: 0.85;
+      }
+      .pill .x:hover {
+        background: rgba(255, 255, 255, 0.12);
+        color: var(--crema);
+      }
+      .pill .x svg {
+        width: 10px;
+        height: 10px;
+      }
+      .add {
+        width: 26px;
+        height: 26px;
+        flex-shrink: 0;
+      }
+      .badge {
+        position: absolute;
+        top: 3px;
+        right: 2px;
+        min-width: 14px;
+        height: 14px;
+        padding: 0 3px;
+        border-radius: 99px;
+        background: var(--ember);
+        color: #1a0b2e;
+        font-size: 9px;
+        font-weight: 800;
+        display: none;
+        place-items: center;
+        line-height: 1;
+      }
+      .badge.on {
+        display: grid;
+      }
+      .win {
+        display: flex;
+        gap: 6px;
+        margin-left: 4px;
+        padding: 4px 2px;
+      }
+      .l {
+        all: unset;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      }
+      .l svg {
+        width: 8px;
+        height: 8px;
+        opacity: 0;
+        fill: none;
+        stroke-width: 1.4;
+        stroke-linecap: round;
+      }
+      .win:hover .l svg {
+        opacity: 1;
+      }
+      .chiudi {
+        background: linear-gradient(180deg, #ff746c, #ff5f57);
+      }
+      .chiudi svg {
+        stroke: #4d0000;
+      }
+      .riduci {
+        background: linear-gradient(180deg, #ffd04a, #febc2e);
+      }
+      .riduci svg {
+        stroke: #5c3b00;
+      }
+      .ingrandisci {
+        background: linear-gradient(180deg, #3ddc56, #28c840);
+      }
+      .ingrandisci svg {
+        stroke: #0b3d12;
+      }
+      .bar.off .l {
+        background: rgba(255, 255, 255, 0.16);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar" id="bar">
+      <div class="grp">
+        <button class="btn" id="back" title="Indietro" aria-label="Indietro">
+          <svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8 10 12.5" /></svg>
+        </button>
+        <button class="btn" id="fwd" title="Avanti" aria-label="Avanti">
+          <svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
+        </button>
+        <button class="btn" id="cerca" title="Cerca (Ctrl+K)" aria-label="Cerca">
+          <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2" /><path d="M10.5 10.5L13.5 13.5" /></svg>
+        </button>
+      </div>
+      <div class="tabs" id="tabs"></div>
+      <button class="btn add" id="add" title="Nuova scheda" aria-label="Nuova scheda">
+        <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9" /></svg>
+      </button>
+      <div class="grp">
+        <button class="btn" id="notif" title="Notifiche" aria-label="Notifiche">
+          <svg viewBox="0 0 16 16"><path d="M4 11.5h8M5.2 11.5V7.2a2.8 2.8 0 015.6 0v4.3M6.6 12.6a1.4 1.4 0 002.8 0" /></svg>
+          <span class="badge" id="badge">0</span>
+        </button>
+      </div>
+      <div class="win" id="win">
+        <button class="l chiudi" data-a="chiudi" title="Chiudi" aria-label="Chiudi">
+          <svg viewBox="0 0 12 12"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8" /></svg>
+        </button>
+        <button class="l riduci" data-a="riduci" title="Riduci" aria-label="Riduci">
+          <svg viewBox="0 0 12 12"><path d="M2.5 6h7" /></svg>
+        </button>
+        <button class="l ingrandisci" data-a="ingrandisci" title="Ingrandisci" aria-label="Ingrandisci">
+          <svg viewBox="0 0 12 12"><path d="M6 2.6v6.8M2.6 6h6.8" /></svg>
+        </button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var core = function () {
+          return window.__TAURI__ && window.__TAURI__.core;
+        };
+        var inv = function (cmd, args) {
+          var c = core();
+          return c ? c.invoke(cmd, args || {}).catch(function () { return null; }) : Promise.resolve(null);
+        };
+        var mac = /Mac|iPhone|iPod|iPad/i.test(navigator.platform || navigator.userAgent || "");
+        var bar = document.getElementById("bar");
+        if (mac) {
+          bar.classList.add("mac");
+          document.getElementById("win").style.display = "none";
+        }
+        var LOGO = "https://cdn.vinili.xyz/images/logo-disco.png";
+        var schede = [];
+
+        function render() {
+          var root = document.getElementById("tabs");
+          root.innerHTML = "";
+          schede.forEach(function (s) {
+            var b = document.createElement("button");
+            b.className = "pill" + (s.attiva ? " on" : "");
+            b.title = s.title || s.path || "Vinili";
+            b.innerHTML =
+              '<img alt="" width="14" height="14" src="' +
+              LOGO +
+              '"/><span></span><button class="x" title="Chiudi" aria-label="Chiudi scheda"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3L3 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>';
+            b.querySelector("span").textContent = s.title || "Vinili";
+            b.addEventListener("mousedown", function (e) {
+              e.stopPropagation();
+            });
+            b.addEventListener("click", function (e) {
+              if (e.target.closest(".x")) {
+                inv("schede_chiudi", { id: s.id });
+                return;
+              }
+              inv("schede_attiva", { id: s.id });
+            });
+            root.appendChild(b);
+          });
+        }
+
+        window.__vcChrome = {
+          setSchede: function (list) {
+            schede = Array.isArray(list) ? list : [];
+            render();
+          },
+          setUnread: function (n) {
+            n = Math.max(0, Math.min(99, Number(n) || 0));
+            var badge = document.getElementById("badge");
+            badge.textContent = n > 99 ? "99" : String(n);
+            badge.classList.toggle("on", n > 0);
+          },
+        };
+
+        document.getElementById("back").onclick = function () {
+          inv("schede_indietro");
+        };
+        document.getElementById("fwd").onclick = function () {
+          inv("schede_avanti");
+        };
+        document.getElementById("cerca").onclick = function () {
+          inv("schede_cerca");
+        };
+        document.getElementById("add").onclick = function () {
+          inv("schede_nuova", {});
+        };
+        document.getElementById("notif").onclick = function () {
+          inv("schede_notif");
+        };
+
+        bar.addEventListener("mousedown", function (e) {
+          if (e.button !== 0) return;
+          if (e.target.closest("button")) return;
+          if (e.detail === 2) {
+            inv("finestra", { azione: "ingrandisci" });
+            return;
+          }
+          inv("finestra", { azione: "trascina" });
+        });
+        document.querySelectorAll("#win [data-a]").forEach(function (b) {
+          b.addEventListener("mousedown", function (e) {
+            e.stopPropagation();
+          });
+          b.addEventListener("click", function () {
+            inv("finestra", { azione: b.getAttribute("data-a") });
+          });
+        });
+
+        window.addEventListener("focus", function () {
+          bar.classList.remove("off");
+        });
+        window.addEventListener("blur", function () {
+          bar.classList.add("off");
+        });
+
+        inv("schede_lista").then(function (list) {
+          if (list) window.__vcChrome.setSchede(list);
+        });
+      })();
+    </script>
+  </body>
+</html>
