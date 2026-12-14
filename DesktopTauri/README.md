@@ -27,8 +27,7 @@ link `viniliecaffe://`, pagina senza connessione.
 4. Pubblica il sito (`WebSite`: `node scripts/pubblica-sito.mjs --build`): il tasto «Scarica per Windows» della pagina `/app/` dà la versione nuova e le
    app installate si aggiornano da sole (controllano all'avvio e ogni 6 ore, o dal menu «Controlla aggiornamenti»).
 
-Nota: dalla cartella «Vinili & Caffè Bots» `npx`/`npm run` non funzionano per via della `&` nel nome: si chiama
-la CLI con `node` come sopra.
+Nota: se la cartella repo ha ancora una `&` nel nome, `npx`/`npm run` possono fallire: usa `node` come sopra.
 
 ## Dalla 0.6.0: nome «Vinili»
 
