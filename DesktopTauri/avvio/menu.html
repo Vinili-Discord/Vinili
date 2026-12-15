@@ -436,12 +436,12 @@
         display: block;
       }
       .azioni-rapide {
-        display: flex;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
         gap: 6px;
         margin-bottom: 8px;
       }
       .azioni-rapide button {
-        flex: 1;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -452,6 +452,7 @@
         background: rgba(226, 215, 245, 0.045);
         color: var(--tenue);
         font-size: 12px;
+        white-space: nowrap;
       }
       .azioni-rapide button:hover {
         background: rgba(211, 73, 235, 0.16);
@@ -460,7 +461,39 @@
       .azioni-rapide svg {
         width: 15px;
         height: 15px;
+        flex-shrink: 0;
         color: var(--sabbia);
+      }
+      .zoom-riga {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 4px 0 10px;
+      }
+      .zoom-riga .zoom-val {
+        flex: 1;
+        text-align: center;
+        font-size: 13px;
+        color: var(--crema);
+        font-variant-numeric: tabular-nums;
+      }
+      .zoom-riga button {
+        width: 36px;
+        height: 32px;
+        border-radius: 10px;
+        background: rgba(226, 215, 245, 0.06);
+        color: var(--crema);
+        font-size: 16px;
+        line-height: 1;
+      }
+      .zoom-riga button:hover {
+        background: rgba(211, 73, 235, 0.2);
+      }
+      .zoom-riga .zoom-reset {
+        width: auto;
+        padding: 0 10px;
+        font-size: 11px;
+        color: var(--tenue);
       }
     </style>
   </head>
@@ -480,17 +513,6 @@
         <button class="tondo play" data-a="musica" id="play" title="Play / pausa (Ctrl+Alt+M)"></button>
         <button class="tondo" data-a="lettore" title="Pannello in ascolto">
           <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><rect x="12" y="12" width="6" height="4" rx="1" fill="currentColor" /></svg>
-        </button>
-      </div>
-
-      <div class="azioni-rapide">
-        <button data-a="discord" title="Entra nel server Discord">
-          <svg viewBox="0 0 24 24"><path d="M8 10h.01M16 10h.01M7 15c1.5 1 3.2 1.5 5 1.5s3.5-.5 5-1.5M6 7l1-2c2 .7 4 .7 6 0l1 2c2.4.6 3.8 1.7 4.5 2.5-.4 3.3-1.8 5.7-2.5 6.5-1.5.4-3 .7-4.5.7s-3-.3-4.5-.7C7.3 15.2 5.9 12.8 5.5 9.5 6.2 8.7 7.6 7.6 10 7z" /></svg>
-          Discord
-        </button>
-        <button data-a="download_cartella" title="Cartella download">
-          <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
-          Download
         </button>
       </div>
 
@@ -521,24 +543,14 @@
 
       <div class="linea"></div>
 
-      <button class="riga imp" id="apriImp">
+      <button class="riga" data-a="impostazioni" type="button" title="Apre le impostazioni nell'app">
         <svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></svg>
-        Impostazioni
-        <svg class="freccia" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>
+        Impostazioni app
       </button>
-      <div class="imposta">
-        <div class="titoletto">Notifiche che ricevi</div>
-        <div id="gruppi"></div>
-        <button class="interr" data-a="pref:suoni" id="suoni">Suoni delle notifiche <span class="lev"></span></button>
-        <div class="titoletto">Non disturbare (senza suoni)</div>
-        <div class="scelte" id="orari"></div>
-        <div class="titoletto">Scorciatoie</div>
-        <div id="scorciatoie"></div>
-        <div class="titoletto">Altro</div>
-        <button class="interr" data-a="pref:discord" id="discord">Mostra il tuo stato su Discord <span class="lev"></span></button>
-        <button class="interr" data-a="kiosk" id="kiosk">Modalità serata (schermo intero) <span class="lev"></span></button>
-        <button class="interr" data-a="avvio" id="avvio">Avvia con Windows <span class="lev"></span></button>
-      </div>
+      <button class="riga" data-a="segna_lette" type="button">
+        <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
+        Segna tutte lette
+      </button>
 
       <div class="linea"></div>
 
@@ -612,45 +624,9 @@
         $("cop").style.backgroundImage = `url("${cop || logo}")`;
         $("cop").style.backgroundSize = cop ? "cover" : "68%";
         $("play").innerHTML = m.suona ? PAUSA : PLAY;
-        $("gruppi").innerHTML = "";
-        for (const g of s.gruppi) {
-          const b = document.createElement("button");
-          b.className = "interr" + (g.on ? " on" : "");
-          b.dataset.a = `pref:${g.id}`;
-          b.innerHTML = `<span></span><span class="lev"></span>`;
-          b.firstChild.textContent = g.label;
-          $("gruppi").appendChild(b);
-        }
-        interr($("suoni"), s.suoni);
-        interr($("discord"), s.discord);
-        interr($("kiosk"), s.kiosk);
-        interr($("avvio"), s.avvio);
-        $("orari").innerHTML = "";
-        s.orari.forEach((label, i) => {
-          const b = document.createElement("button");
-          b.className = "chip" + (s.silenzio === i ? " on" : "");
-          b.dataset.a = `silenzio:${i}`;
-          b.textContent = label;
-          $("orari").appendChild(b);
-        });
-        $("scorciatoie").innerHTML = "";
-        for (const sc of s.scorciatoie || []) {
-          const b = document.createElement("button");
-          b.className = "interr" + (sc.on ? " on" : "");
-          b.dataset.a = `sc:${sc.id}`;
-          b.innerHTML = `<span></span><span class="lev"></span>`;
-          const tasti = String(sc.sc || "")
-            .replace(/Key/g, "")
-            .replace(/ctrl/gi, "Ctrl")
-            .replace(/alt/gi, "Alt")
-            .replace(/shift/gi, "Shift");
-          b.innerHTML = `<span><small style="display:block;color:var(--tenue);font-size:10px;letter-spacing:.04em">${tasti}</small></span><span class="lev"></span>`;
-          b.firstChild.insertAdjacentText("afterbegin", sc.label + " ");
-          $("scorciatoie").appendChild(b);
-        }
         const att = $("attivita");
         att.innerHTML = "";
-        const voci = Array.isArray(s.attivita) ? s.attivita.slice(0, 8) : [];
+        const voci = Array.isArray(s.attivita) ? s.attivita.slice(0, 3) : [];
         if (!voci.length) {
           const vuoto = document.createElement("div");
           vuoto.className = "att";
@@ -679,25 +655,9 @@
       document.addEventListener("click", (e) => {
         const b = e.target.closest("[data-a]");
         if (!b) return;
-        /* avvio: feedback subito, poi lo stato vero arriva dal backend */
-        if (b.dataset.a === "avvio") interr(b, !b.classList.contains("on"));
         inv("menu_azione", { id: b.dataset.a }).then(() => {
-          /* la musica cambia stato un attimo dopo: si riguarda */
           if (b.dataset.a === "musica") setTimeout(aggiorna, 400);
-          if (b.dataset.a === "avvio") {
-            setTimeout(aggiorna, 400);
-            setTimeout(aggiorna, 1200);
-          }
         });
-      });
-      $("apriImp").addEventListener("click", () => {
-        document.body.classList.toggle("aperte");
-        misura();
-        if (document.body.classList.contains("aperte")) {
-          requestAnimationFrame(() => {
-            $("apriImp").scrollIntoView({ block: "nearest", behavior: "smooth" });
-          });
-        }
       });
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") inv("menu_chiudi");
@@ -715,7 +675,6 @@
         },
         apri() {
           avviaGiro();
-          document.body.classList.remove("aperte");
           const c = $("card");
           c.style.animation = "none";
           void c.offsetWidth;

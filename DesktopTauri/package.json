@@ -1,12 +1,14 @@
 {
   "name": "vinili-tauri",
   "private": true,
-  "version": "0.6.17",
+  "version": "0.6.18",
   "description": "App per computer di Vinili (Tauri): il sito in una finestra sua, icona vicino all'orologio e notifiche di Windows.",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
-    "build": "tauri build"
+    "build": "tauri build",
+    "build:fast": "node scripts/build-rapido.mjs",
+    "build:fast:run": "node scripts/build-rapido.mjs --run"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

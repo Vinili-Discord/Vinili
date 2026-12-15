@@ -14,6 +14,7 @@
     "allow-lettore-chiudi",
     "allow-media-volume",
     "allow-media-mute",
-    "allow-media-seek"
+    "allow-media-seek",
+    "allow-schede-nuova"
   ]
 }

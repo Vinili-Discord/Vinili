@@ -25,23 +25,60 @@
         background: linear-gradient(180deg, rgba(18, 9, 34, 0.96), rgba(11, 6, 23, 0.9));
         color: var(--crema);
         font: 600 12px/1 system-ui, "Segoe UI", sans-serif;
+        display: flex;
+        flex-direction: column;
       }
       .bar {
-        height: 100%;
+        height: 36px;
+        flex-shrink: 0;
         display: flex;
         align-items: center;
         gap: 6px;
         padding: 0 8px 0 10px;
         border-bottom: 1px solid var(--line);
+        background: linear-gradient(180deg, rgba(18, 9, 34, 0.98), rgba(11, 6, 23, 0.94));
       }
       .bar.mac {
         padding-left: 78px;
+      }
+      .bar.compatta {
+        height: 28px;
+        padding: 0 6px 0 8px;
+        gap: 4px;
+      }
+      .bar.compatta .btn {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+      }
+      .bar.compatta .btn svg {
+        width: 13px;
+        height: 13px;
+      }
+      .bar.compatta .pill {
+        height: 22px;
+        min-width: 64px;
+      }
+      .bar.compatta .zoom-grp {
+        gap: 0;
+      }
+      .bar.compatta .zoom-val {
+        min-width: 2.4rem;
+        font-size: 10px;
+      }
+      .bar.tema-chiaro {
+        background: linear-gradient(180deg, rgba(244, 240, 252, 0.98), rgba(230, 224, 245, 0.94));
+        color: #1a1228;
+        --crema: #1a1228;
+        --tenue: rgba(26, 18, 40, 0.55);
+        --line: rgba(120, 70, 160, 0.18);
       }
       .grp {
         display: flex;
         align-items: center;
         gap: 2px;
         flex-shrink: 0;
+        position: relative;
       }
       .btn {
         all: unset;
@@ -51,16 +88,49 @@
         border-radius: 8px;
         display: grid;
         place-items: center;
-        color: var(--tenue);
-        cursor: default;
+        color: var(--crema);
+        opacity: 0.78;
+        cursor: pointer;
         position: relative;
       }
       .btn:hover {
         background: rgba(255, 255, 255, 0.08);
-        color: var(--crema);
+        opacity: 1;
       }
       .btn:active {
         background: rgba(255, 255, 255, 0.12);
+      }
+      .btn.is-off {
+        opacity: 0.28;
+        pointer-events: none;
+      }
+      .btn.is-on {
+        opacity: 1;
+        background: rgba(226, 85, 255, 0.18);
+      }
+      .btn-text {
+        width: auto;
+        min-width: 28px;
+        padding: 0 8px;
+        gap: 5px;
+        display: none;
+        grid-auto-flow: column;
+        align-items: center;
+        font: 650 11px/1 system-ui, "Segoe UI", sans-serif;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+      .btn-text.on {
+        display: inline-grid;
+      }
+      .btn-text svg {
+        width: 14px;
+        height: 14px;
+      }
+      .bar.compatta .btn-text {
+        padding: 0 6px;
+        font-size: 10px;
+        gap: 4px;
       }
       .btn svg {
         width: 15px;
@@ -71,14 +141,20 @@
         stroke-linecap: round;
         stroke-linejoin: round;
       }
-      .tabs {
+      .tabs-row {
         flex: 1;
         min-width: 0;
         display: flex;
         align-items: center;
         gap: 4px;
+      }
+      .tabs {
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 4px;
         overflow: hidden;
-        padding: 0 4px;
+        flex-wrap: nowrap;
       }
       .pill {
         all: unset;
@@ -93,7 +169,7 @@
         gap: 6px;
         background: var(--pill);
         color: var(--tenue);
-        cursor: default;
+        cursor: grab;
         flex-shrink: 1;
       }
       .pill.on {
@@ -103,12 +179,19 @@
       .pill:hover {
         color: var(--crema);
       }
+      .pill.drag {
+        opacity: 0.45;
+      }
+      .pill.drop {
+        box-shadow: inset 2px 0 0 var(--ember);
+      }
       .pill img {
         width: 14px;
         height: 14px;
         border-radius: 50%;
         object-fit: contain;
         flex-shrink: 0;
+        pointer-events: none;
       }
       .pill span {
         overflow: hidden;
@@ -117,6 +200,7 @@
         font-weight: 600;
         font-size: 11px;
         letter-spacing: 0.01em;
+        pointer-events: none;
       }
       .pill .x {
         all: unset;
@@ -128,6 +212,7 @@
         flex-shrink: 0;
         opacity: 0;
         color: var(--tenue);
+        cursor: pointer;
       }
       .pill:hover .x,
       .pill.on .x {
@@ -145,6 +230,46 @@
         width: 26px;
         height: 26px;
         flex-shrink: 0;
+      }
+      .zoom-grp {
+        display: flex;
+        align-items: center;
+        gap: 1px;
+        flex-shrink: 0;
+        margin: 0 2px;
+        padding: 0 2px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--line);
+      }
+      .bar.tema-chiaro .zoom-grp {
+        background: rgba(26, 18, 40, 0.06);
+      }
+      .zoom-val {
+        all: unset;
+        box-sizing: border-box;
+        min-width: 2.75rem;
+        height: 26px;
+        padding: 0 2px;
+        border-radius: 6px;
+        display: grid;
+        place-items: center;
+        color: var(--crema);
+        opacity: 0.85;
+        cursor: pointer;
+        font: 700 11px/1 "Segoe UI", system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+      }
+      .zoom-val:hover {
+        background: rgba(226, 85, 255, 0.16);
+        opacity: 1;
+        color: var(--ember);
+      }
+      .zoom-grp .btn {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
       }
       .badge {
         position: absolute;
@@ -209,9 +334,6 @@
       .ingrandisci svg {
         stroke: #0b3d12;
       }
-      .bar.off .l {
-        background: rgba(255, 255, 255, 0.16);
-      }
     </style>
   </head>
   <body>
@@ -223,15 +345,53 @@
         <button class="btn" id="fwd" title="Avanti" aria-label="Avanti">
           <svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5" /></svg>
         </button>
+        <button class="btn" id="home" title="Home" aria-label="Home">
+          <svg viewBox="0 0 16 16"><path d="M2.5 7.2L8 2.8l5.5 4.4V13a1 1 0 01-1 1H3.5a1 1 0 01-1-1V7.2z" /><path d="M6.2 14V9.2h3.6V14" /></svg>
+        </button>
+        <button class="btn" id="reload" title="Ricarica (Ctrl+R)" aria-label="Ricarica">
+          <svg viewBox="0 0 16 16"><path d="M13.2 8a5.2 5.2 0 11-1.4-3.5" /><path d="M13.2 3.2v3.2h-3.2" /></svg>
+        </button>
         <button class="btn" id="cerca" title="Cerca (Ctrl+K)" aria-label="Cerca">
           <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2" /><path d="M10.5 10.5L13.5 13.5" /></svg>
         </button>
       </div>
-      <div class="tabs" id="tabs"></div>
-      <button class="btn add" id="add" title="Nuova scheda" aria-label="Nuova scheda">
-        <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9" /></svg>
-      </button>
+      <div class="tabs-row">
+        <div class="tabs" id="tabs"></div>
+        <button class="btn add" id="add" title="Nuova scheda (Ctrl+T)" aria-label="Nuova scheda">
+          <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9" /></svg>
+        </button>
+      </div>
+      <div class="zoom-grp" id="zoom" title="Zoom pagine (Ctrl ± · Ctrl 0)">
+        <button class="btn" id="zoom-out" title="Riduci zoom (Ctrl −)" aria-label="Riduci zoom">
+          <svg viewBox="0 0 16 16"><path d="M3.5 8h9" /></svg>
+        </button>
+        <button class="zoom-val" id="zoom-val" title="Ripristina 100% (Ctrl 0)" aria-label="Zoom attuale, clic per 100%">100%</button>
+        <button class="btn" id="zoom-in" title="Aumenta zoom (Ctrl +)" aria-label="Aumenta zoom">
+          <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9" /></svg>
+        </button>
+      </div>
       <div class="grp">
+        <button class="btn" id="help" title="Scorciatoie (Ctrl+/)" aria-label="Scorciatoie da tastiera">
+          <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.2" /><path d="M6.6 6.2a1.4 1.4 0 012.5.9c0 .9-.7 1.2-1.1 1.5-.3.2-.5.4-.5.8M8 11.2h.01" /></svg>
+        </button>
+        <button class="btn" id="share" title="Copia link pagina" aria-label="Copia link pagina">
+          <svg viewBox="0 0 16 16"><path d="M6.8 9.2a2.4 2.4 0 010-3.4l1.6-1.6a2.4 2.4 0 013.4 3.4L10.6 8.8" /><path d="M9.2 6.8a2.4 2.4 0 010 3.4L7.6 11.8a2.4 2.4 0 01-3.4-3.4L5.4 7.2" /></svg>
+        </button>
+        <button class="btn" id="downloads" title="Cartella download" aria-label="Cartella download">
+          <svg viewBox="0 0 16 16"><path d="M8 3.2v6.4M5.2 7.2L8 10l2.8-2.8" /><path d="M3.2 12.5h9.6" /></svg>
+        </button>
+        <button class="btn" id="discord" title="Invito Discord" aria-label="Invito Discord">
+          <svg viewBox="0 0 16 16"><path d="M5.5 10.8l-.8 2.2c1.1.4 2.2.6 3.3.6s2.2-.2 3.3-.6l-.8-2.2" /><path d="M4.2 4.8C3.4 5.9 3 7.1 3 8.4c0 1.2.3 2.2.8 3.1h8.4c.5-.9.8-1.9.8-3.1 0-1.3-.4-2.5-1.2-3.6C10.8 3.8 9.4 3.2 8 3.2s-2.8.6-3.8 1.6z" /><circle cx="6.1" cy="7.6" r="0.7" fill="currentColor" stroke="none" /><circle cx="9.9" cy="7.6" r="0.7" fill="currentColor" stroke="none" /></svg>
+        </button>
+        <button class="btn" id="crash" title="Segnala crash precedente" aria-label="Segnala crash precedente">
+          <svg viewBox="0 0 16 16"><path d="M8 2.8L13.2 12H2.8L8 2.8z" /><path d="M8 6.2v2.8M8 11h.01" /></svg>
+        </button>
+        <button class="btn" id="prefs" title="Impostazioni app" aria-label="Impostazioni app">
+          <svg viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" /><circle cx="5.2" cy="4.5" r="1.2" fill="currentColor" stroke="none" /><circle cx="10.2" cy="8" r="1.2" fill="currentColor" stroke="none" /><circle cx="6.5" cy="11.5" r="1.2" fill="currentColor" stroke="none" /></svg>
+        </button>
+        <button class="btn" id="viewas" title="Anteprima come… (solo Founder)" aria-label="Anteprima come" hidden>
+          <svg viewBox="0 0 16 16"><path d="M1.8 8s2.4-4.2 6.2-4.2S14.2 8 14.2 8s-2.4 4.2-6.2 4.2S1.8 8 1.8 8z" /><circle cx="8" cy="8" r="1.8" /></svg>
+        </button>
         <button class="btn" id="notif" title="Notifiche" aria-label="Notifiche">
           <svg viewBox="0 0 16 16"><path d="M4 11.5h8M5.2 11.5V7.2a2.8 2.8 0 015.6 0v4.3M6.6 12.6a1.4 1.4 0 002.8 0" /></svg>
           <span class="badge" id="badge">0</span>
@@ -266,6 +426,8 @@
         }
         var LOGO = "https://cdn.vinili.xyz/images/logo-disco.png";
         var schede = [];
+        var dragId = null;
+        var zoomCur = 1;
 
         function render() {
           var root = document.getElementById("tabs");
@@ -274,6 +436,8 @@
             var b = document.createElement("button");
             b.className = "pill" + (s.attiva ? " on" : "");
             b.title = s.title || s.path || "Vinili";
+            b.dataset.id = s.id;
+            b.draggable = true;
             b.innerHTML =
               '<img alt="" width="14" height="14" src="' +
               LOGO +
@@ -281,6 +445,16 @@
             b.querySelector("span").textContent = s.title || "Vinili";
             b.addEventListener("mousedown", function (e) {
               e.stopPropagation();
+              if (e.button === 1) {
+                e.preventDefault();
+                inv("schede_chiudi", { id: s.id });
+              }
+            });
+            b.addEventListener("auxclick", function (e) {
+              if (e.button === 1) {
+                e.preventDefault();
+                inv("schede_chiudi", { id: s.id });
+              }
             });
             b.addEventListener("click", function (e) {
               if (e.target.closest(".x")) {
@@ -288,6 +462,49 @@
                 return;
               }
               inv("schede_attiva", { id: s.id });
+            });
+            b.addEventListener("dragstart", function (e) {
+              dragId = s.id;
+              b.classList.add("drag");
+              try {
+                e.dataTransfer.setData("text/plain", s.id);
+                e.dataTransfer.effectAllowed = "move";
+              } catch (err) {}
+            });
+            b.addEventListener("dragend", function () {
+              dragId = null;
+              root.querySelectorAll(".pill").forEach(function (p) {
+                p.classList.remove("drag", "drop");
+              });
+            });
+            b.addEventListener("dragover", function (e) {
+              e.preventDefault();
+              b.classList.add("drop");
+            });
+            b.addEventListener("dragleave", function () {
+              b.classList.remove("drop");
+            });
+            b.addEventListener("drop", function (e) {
+              e.preventDefault();
+              b.classList.remove("drop");
+              var from = dragId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
+              var to = s.id;
+              if (!from || from === to) return;
+              var ids = schede.map(function (x) {
+                return x.id;
+              });
+              var i = ids.indexOf(from);
+              var j = ids.indexOf(to);
+              if (i < 0 || j < 0) return;
+              ids.splice(i, 1);
+              ids.splice(j, 0, from);
+              schede = ids.map(function (id) {
+                return schede.find(function (x) {
+                  return x.id === id;
+                });
+              }).filter(Boolean);
+              render();
+              inv("schede_riordina", { ids: ids });
             });
             root.appendChild(b);
           });
@@ -304,7 +521,52 @@
             badge.textContent = n > 99 ? "99" : String(n);
             badge.classList.toggle("on", n > 0);
           },
+          setViewAs: function (on) {
+            var b = document.getElementById("viewas");
+            if (!b) return;
+            var show = !!on;
+            b.hidden = !show;
+            b.classList.toggle("on", show);
+          },
+          setNav: function (nav) {
+            var back = !!(nav && nav.back);
+            var fwd = !!(nav && nav.fwd);
+            var b = document.getElementById("back");
+            var f = document.getElementById("fwd");
+            b.classList.toggle("is-off", !back);
+            f.classList.toggle("is-off", !fwd);
+            b.setAttribute("aria-disabled", back ? "false" : "true");
+            f.setAttribute("aria-disabled", fwd ? "false" : "true");
+          },
+          setPrefs: function (p) {
+            p = p || {};
+            var bar = document.querySelector(".bar");
+            if (!bar) return;
+            bar.classList.toggle("compatta", !!p.compatto);
+            bar.classList.toggle("tema-chiaro", String(p.tema || "") === "light");
+            if (p.zoom != null && !isNaN(Number(p.zoom))) {
+              zoomCur = Math.max(0.75, Math.min(1.5, Number(p.zoom)));
+              paintZoom();
+            }
+          },
         };
+        window.__vcChrome.setNav({ back: false, fwd: false });
+
+        function paintZoom() {
+          var el = document.getElementById("zoom-val");
+          if (el) el.textContent = Math.round(zoomCur * 100) + "%";
+        }
+        function setZoom(next) {
+          var z = Math.round(Math.max(0.75, Math.min(1.5, next)) * 100) / 100;
+          zoomCur = z;
+          paintZoom();
+          inv("set_zoom", { zoom: z }).then(function (r) {
+            if (typeof r === "number" && isFinite(r)) {
+              zoomCur = r;
+              paintZoom();
+            }
+          });
+        }
 
         document.getElementById("back").onclick = function () {
           inv("schede_indietro");
@@ -312,15 +574,93 @@
         document.getElementById("fwd").onclick = function () {
           inv("schede_avanti");
         };
+        document.getElementById("home").onclick = function () {
+          inv("schede_home");
+        };
+        document.getElementById("reload").onclick = function () {
+          inv("schede_ricarica");
+        };
         document.getElementById("cerca").onclick = function () {
           inv("schede_cerca");
         };
         document.getElementById("add").onclick = function () {
           inv("schede_nuova", {});
         };
+        document.getElementById("zoom-out").onclick = function () {
+          setZoom(zoomCur - 0.1);
+        };
+        document.getElementById("zoom-in").onclick = function () {
+          setZoom(zoomCur + 0.1);
+        };
+        document.getElementById("zoom-val").onclick = function () {
+          setZoom(1);
+        };
+        document.getElementById("help").onclick = function () {
+          inv("schede_scorciatoie");
+        };
+        document.getElementById("share").onclick = function () {
+          inv("prefs_azione", { id: "condividi" });
+        };
+        document.getElementById("downloads").onclick = function () {
+          inv("prefs_azione", { id: "download_cartella" });
+        };
+        document.getElementById("discord").onclick = function () {
+          inv("prefs_azione", { id: "discord" });
+        };
+        document.getElementById("crash").onclick = function () {
+          inv("prefs_azione", { id: "crash" });
+        };
         document.getElementById("notif").onclick = function () {
           inv("schede_notif");
         };
+        document.getElementById("prefs").onclick = function () {
+          inv("schede_impostazioni");
+        };
+        document.getElementById("viewas").onclick = function () {
+          inv("schede_view_as");
+        };
+        /* niente menù contestuale nativo sulla barra */
+        document.addEventListener(
+          "contextmenu",
+          function (e) {
+            e.preventDefault();
+          },
+          true,
+        );
+
+        window.addEventListener("keydown", function (e) {
+          var mod = e.ctrlKey || e.metaKey;
+          if (!mod) return;
+          var k = e.key.toLowerCase();
+          if (k === "t") {
+            e.preventDefault();
+            inv("schede_nuova", {});
+          } else if (k === "w") {
+            e.preventDefault();
+            inv("schede_chiudi_attiva");
+          } else if (k === "r") {
+            e.preventDefault();
+            inv("schede_ricarica");
+          } else if (k === "tab") {
+            e.preventDefault();
+            inv(e.shiftKey ? "schede_prec" : "schede_succ");
+          } else if (k === "k") {
+            e.preventDefault();
+            inv("schede_cerca");
+          } else if (k === "/") {
+            e.preventDefault();
+            inv("schede_scorciatoie");
+          } else if (k === "=" || k === "+") {
+            e.preventDefault();
+            setZoom(zoomCur + 0.1);
+          } else if (k === "-" || k === "_") {
+            e.preventDefault();
+            setZoom(zoomCur - 0.1);
+          } else if (k === "0") {
+            e.preventDefault();
+            setZoom(1);
+          }
+        });
 
         bar.addEventListener("mousedown", function (e) {
           if (e.button !== 0) return;
@@ -340,16 +680,25 @@
           });
         });
 
-        window.addEventListener("focus", function () {
-          bar.classList.remove("off");
-        });
-        window.addEventListener("blur", function () {
-          bar.classList.add("off");
-        });
-
-        inv("schede_lista").then(function (list) {
-          if (list) window.__vcChrome.setSchede(list);
-        });
+        function bootLista() {
+          inv("schede_lista").then(function (list) {
+            if (list) window.__vcChrome.setSchede(list);
+          });
+        }
+        function bootPrefs() {
+          inv("get_chrome_prefs").then(function (p) {
+            if (p) window.__vcChrome.setPrefs({
+              compatto: !!p.chrome_compatto,
+              tema: p.tema,
+              zoom: p.zoom,
+            });
+          });
+        }
+        bootLista();
+        bootPrefs();
+        setTimeout(bootLista, 500);
+        setTimeout(bootLista, 1500);
+        setTimeout(bootPrefs, 400);
       })();
     </script>
   </body>

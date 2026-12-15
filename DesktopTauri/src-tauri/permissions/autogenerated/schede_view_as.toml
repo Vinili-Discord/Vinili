@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schede-view-as"
+description = "Enables the schede_view_as command without any pre-configured scope."
+commands.allow = ["schede_view_as"]
+
+[[permission]]
+identifier = "deny-schede-view-as"
+description = "Denies the schede_view_as command without any pre-configured scope."
+commands.deny = ["schede_view_as"]

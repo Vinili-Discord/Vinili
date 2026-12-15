@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chrome-set-view-as"
+description = "Enables the chrome_set_view_as command without any pre-configured scope."
+commands.allow = ["chrome_set_view_as"]
+
+[[permission]]
+identifier = "deny-chrome-set-view-as"
+description = "Denies the chrome_set_view_as command without any pre-configured scope."
+commands.deny = ["chrome_set_view_as"]

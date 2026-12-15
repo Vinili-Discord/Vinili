@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-condividi-pagina"
+description = "Enables the condividi_pagina command without any pre-configured scope."
+commands.allow = ["condividi_pagina"]
+
+[[permission]]
+identifier = "deny-condividi-pagina"
+description = "Denies the condividi_pagina command without any pre-configured scope."
+commands.deny = ["condividi_pagina"]

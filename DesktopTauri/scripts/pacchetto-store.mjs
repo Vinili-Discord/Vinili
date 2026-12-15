@@ -67,8 +67,9 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap desktop rescap">
+  IgnorableNamespaces="uap uap3 desktop rescap">
   <Identity Name="${esc(id.name)}" Publisher="${esc(id.publisher)}" Version="${version}" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Vinili</DisplayName>
@@ -97,6 +98,17 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
             <uap:DisplayName>Vinili</uap:DisplayName>
           </uap:Protocol>
         </uap:Extension>
+        <uap3:Extension Category="windows.appUriHandler">
+          <uap3:AppUriHandler>
+            <uap3:Host Name="vinili.xyz" />
+            <uap3:Host Name="www.vinili.xyz" />
+            <uap3:Host Name="beta.vinili.xyz" />
+            <uap3:Host Name="vinili.it" />
+            <uap3:Host Name="www.vinili.it" />
+            <uap3:Host Name="viniliecaffe.it" />
+            <uap3:Host Name="www.viniliecaffe.it" />
+          </uap3:AppUriHandler>
+        </uap3:Extension>
         <uap:Extension Category="windows.shareTarget">
           <uap:ShareTarget>
             <uap:SupportedFileTypes>

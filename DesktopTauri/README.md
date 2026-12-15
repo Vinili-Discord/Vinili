@@ -10,6 +10,16 @@ modalità serata a schermo intero, condivisione OS (`viniliecaffe://share…` e 
 Target nello Store), avvio con Windows, aggiornamenti automatici (dallo Store: avviso fisso finché non aggiorni),
 link `viniliecaffe://`, pagina senza connessione.
 
+## Build veloce (iterazione) vs build Store
+
+| Cosa stai facendo | Comando | Tempo tipico |
+| --- | --- | --- |
+| Provare UI / menu / chrome | `npm run dev` | secondi dopo la prima |
+| Exe locale senza installer | `npm run build:fast` (o `build:fast:run`) | pochi minuti, niente LTO/NSIS |
+| Store + download pubblico | `tauri build` (sotto) | lento: LTO + NSIS |
+
+Non rifare la build Store a ogni fix del menu: `dev` o `build:fast` bastano finché non pubblichi.
+
 ## Nuova versione per Windows
 
 1. Alza `version` in `src-tauri/tauri.conf.json` (e in `package.json`, `src-tauri/Cargo.toml`).

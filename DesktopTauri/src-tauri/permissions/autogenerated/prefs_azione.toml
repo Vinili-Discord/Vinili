@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prefs-azione"
+description = "Enables the prefs_azione command without any pre-configured scope."
+commands.allow = ["prefs_azione"]
+
+[[permission]]
+identifier = "deny-prefs-azione"
+description = "Denies the prefs_azione command without any pre-configured scope."
+commands.deny = ["prefs_azione"]

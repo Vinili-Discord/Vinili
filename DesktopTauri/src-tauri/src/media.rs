@@ -20,6 +20,8 @@ pub struct StatoMusica {
     pub avanzamento: f64,
     /// secondi
     pub durata: f64,
+    /// Path del sito (es. /music-quiz/).
+    pub path: String,
 }
 
 static STATO: Mutex<Option<StatoMusica>> = Mutex::new(None);

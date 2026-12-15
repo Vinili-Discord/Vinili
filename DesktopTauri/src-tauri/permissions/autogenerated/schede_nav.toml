@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schede-nav"
+description = "Enables the schede_nav command without any pre-configured scope."
+commands.allow = ["schede_nav"]
+
+[[permission]]
+identifier = "deny-schede-nav"
+description = "Denies the schede_nav command without any pre-configured scope."
+commands.deny = ["schede_nav"]

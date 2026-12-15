@@ -23,18 +23,46 @@ pub fn mostra(app: &AppHandle, title: &str, body: &str, path: &str, kind: &str, 
     if utente_occupato() {
         return;
     }
+    if pref.mute_gruppo_attivo(gruppo) {
+        return;
+    }
+    if pref.toast_solo_sfondo && finestra_in_primo_piano(app) {
+        return;
+    }
+    mostra_toast(app, &title, &body, path, gruppo, pref.suoni && !pref.in_silenzio(), id);
+}
+
+fn finestra_in_primo_piano(app: &AppHandle) -> bool {
+    crate::main_os_window(app)
+        .map(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false))
+        .unwrap_or(false)
+}
+
+/// Toast di sistema (crash, conferma azioni): ignora mute gruppi / «altro» spento.
+pub fn avviso(app: &AppHandle, title: &str, body: &str) {
+    let title: String = title.chars().take(120).collect();
+    let body: String = body.chars().take(300).collect();
+    crate::attivita::registra(app, &title, &body, "/", "sistema");
+    mostra_toast(app, &title, &body, "/", "altro", false, "");
+}
+
+fn mostra_toast(app: &AppHandle, title: &str, body: &str, path: &str, gruppo: &str, suoni: bool, id: &str) {
     crate::lampeggia(app);
 
     #[cfg(windows)]
     {
-        let suoni = pref.suoni && !pref.in_silenzio();
-        if mostra_windows(app, &title, &body, path, gruppo, suoni, id).is_ok() {
+        if mostra_windows(app, title, body, path, gruppo, suoni, id).is_ok() {
             return;
         }
     }
-    let _ = (path, id);
+    let _ = (path, id, gruppo, suoni);
     use tauri_plugin_notification::NotificationExt;
-    let _ = app.notification().builder().title(title).body(body).show();
+    let _ = app
+        .notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show();
 }
 
 /// «Tra un'ora»: la notifica torna dopo un'ora (se stai giocando o presentando, appena finisci).
@@ -70,15 +98,71 @@ fn utente_occupato() -> bool {
 }
 
 #[cfg(windows)]
-fn suono(gruppo: &str) -> tauri_winrt_notification::Sound {
+fn suono_da_id(id: &str) -> tauri_winrt_notification::Sound {
+    use std::str::FromStr;
     use tauri_winrt_notification::Sound;
-    match gruppo {
-        "ticket" => Sound::Reminder,
-        "menzioni" => Sound::IM,
-        "voti" => Sound::SMS,
-        "eventi" => Sound::Reminder,
-        _ => Sound::Default,
+    Sound::from_str(id).unwrap_or(Sound::Default)
+}
+
+#[cfg(windows)]
+fn suono_gruppo(app: &AppHandle, gruppo: &str) -> tauri_winrt_notification::Sound {
+    let id = preferenze::leggi(app).suono_di(gruppo);
+    suono_da_id(&id)
+}
+
+/// Prova il suono toast (globale o di un gruppo) con una notifica breve.
+pub fn prova(app: &AppHandle, gruppo: Option<&str>) {
+    let pref = preferenze::leggi(app);
+    let g = gruppo
+        .filter(|x| preferenze::GRUPPI.iter().any(|(id, _)| id == x))
+        .unwrap_or("altro");
+    let label = preferenze::GRUPPI
+        .iter()
+        .find(|(id, _)| *id == g)
+        .map(|(_, l)| *l)
+        .unwrap_or("Notifica");
+    let nome_suono = preferenze::SUONI
+        .iter()
+        .find(|(id, _)| *id == pref.suono_di(g))
+        .map(|(_, l)| *l)
+        .unwrap_or("Classico");
+
+    #[cfg(windows)]
+    {
+        if prova_windows(app, label, nome_suono, g).is_ok() {
+            return;
+        }
     }
+    let _ = (label, nome_suono, g);
+    use tauri_plugin_notification::NotificationExt;
+    let _ = app
+        .notification()
+        .builder()
+        .title("Prova suono")
+        .body(format!("{label} · {nome_suono}"))
+        .show();
+}
+
+#[cfg(windows)]
+fn prova_windows(app: &AppHandle, label: &str, nome_suono: &str, gruppo: &str) -> Result<(), ()> {
+    use tauri_winrt_notification::Toast;
+    let id = crate::store::id_notifiche().unwrap_or_else(|| app.config().identifier.clone());
+    let sound = suono_gruppo(app, gruppo);
+    let body = format!("{label} · {nome_suono}");
+    let t = Toast::new(&id)
+        .title("Prova suono Vinili")
+        .text1(&body)
+        .sound(Some(sound));
+    if t.show().is_ok() {
+        return Ok(());
+    }
+    Toast::new(Toast::POWERSHELL_APP_ID)
+        .title("Prova suono Vinili")
+        .text1(&body)
+        .sound(Some(suono_gruppo(app, gruppo)))
+        .show()
+        .map_err(|_| ())?;
+    Ok(())
 }
 
 #[cfg(windows)]
@@ -127,7 +211,7 @@ fn mostra_windows(
         let mut t = Toast::new(app_id)
             .title(title)
             .text1(body)
-            .sound(if suoni { Some(suono(gruppo)) } else { None })
+            .sound(if suoni { Some(suono_gruppo(&app2, gruppo)) } else { None })
             .add_button("Apri", "apri");
         if !nid.is_empty() {
             t = t.add_button("Segna come letta", &format!("letta:{nid}"));

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-chrome-prefs"
+description = "Enables the get_chrome_prefs command without any pre-configured scope."
+commands.allow = ["get_chrome_prefs"]
+
+[[permission]]
+identifier = "deny-get-chrome-prefs"
+description = "Denies the get_chrome_prefs command without any pre-configured scope."
+commands.deny = ["get_chrome_prefs"]

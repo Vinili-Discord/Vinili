@@ -1,6 +1,7 @@
 //! Preferenze dell'app (scelte dal menu dell'icona vicino all'orologio), salvate in preferenze.json.
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
@@ -14,6 +15,27 @@ pub const GRUPPI: [(&str, &str); 6] = [
     ("eventi", "Eventi e serate"),
     ("altro", "Altre notifiche"),
 ];
+
+/// Suoni toast Windows selezionabili (id API → etichetta IT).
+pub const SUONI: [(&str, &str); 5] = [
+    ("Default", "Classico"),
+    ("IM", "Messaggio"),
+    ("Mail", "Posta"),
+    ("Reminder", "Promemoria"),
+    ("SMS", "SMS"),
+];
+
+/// Default distinti per gruppo (così ogni tipo suona diverso).
+pub fn suono_default(gruppo: &str) -> &'static str {
+    match gruppo {
+        "ticket" => "Reminder",
+        "menzioni" => "IM",
+        "bacheca" => "Mail",
+        "voti" => "SMS",
+        "eventi" => "Default",
+        _ => "Default",
+    }
+}
 
 /// Scorciatoie globali: (id, etichetta, shortcut default).
 pub const SCORCIATOIE: [(&str, &str, &str); 5] = [
@@ -34,6 +56,9 @@ pub struct Preferenze {
     pub eventi: bool,
     pub altro: bool,
     pub suoni: bool,
+    /// Suono toast per gruppo (`ticket` → `Reminder`, …). Vuoto = default del gruppo.
+    #[serde(default)]
+    pub suoni_gruppo: HashMap<String, String>,
     pub discord: bool,
     /// Orario silenzioso (notifiche senza suono): indice di SILENZIO, 0 = spento.
     pub silenzio: u8,
@@ -47,14 +72,73 @@ pub struct Preferenze {
     pub sc_lettore: bool,
     pub sc_mute: bool,
     pub sc_notifiche: bool,
+    /// Zoom pagina (0.75…1.5).
+    pub zoom: f64,
+    /// Barra chrome più bassa.
+    pub chrome_compatto: bool,
+    /// `dark` o `light`.
+    pub tema: String,
+    /// Gruppo notifiche → unix sec fino a cui non mostrare toast.
+    pub mute_fino: HashMap<String, i64>,
+    /// Pagina se non ripristini le schede: `home` | `ultima` | `quiz` | `evento`.
+    #[serde(default = "default_avvio_pagina")]
+    pub avvio_pagina: String,
+    /// Riapri le schede dell’ultima sessione.
+    #[serde(default = "default_true")]
+    pub ripristina_schede: bool,
+    /// `tray` = nascondi; `esci` = chiudi l’app.
+    #[serde(default = "default_chiudi")]
+    pub chiudi_finestra: String,
+    /// Toast Windows solo se la finestra non è in primo piano.
+    #[serde(default)]
+    pub toast_solo_sfondo: bool,
+    /// Con `silenzio == 4`: ora inizio (0–23).
+    #[serde(default = "default_silenzio_da")]
+    pub silenzio_da: u8,
+    /// Con `silenzio == 4`: ora fine (0–23).
+    #[serde(default = "default_silenzio_a")]
+    pub silenzio_a: u8,
+    /// Cartella download (vuota = Downloads/Vinili).
+    #[serde(default)]
+    pub download_dir: String,
+    /// Badge numerico sulla taskbar.
+    #[serde(default = "default_true")]
+    pub badge_taskbar: bool,
+    /// Badge campanella sulla barra schede.
+    #[serde(default = "default_true")]
+    pub badge_chrome: bool,
+    /// Lampeggio icona tray / attenzione taskbar.
+    #[serde(default = "default_true")]
+    pub badge_lampeggio: bool,
+    /// `_blank` / Ctrl+click → nuova scheda (false = stessa scheda).
+    #[serde(default = "default_true")]
+    pub link_nuova_scheda: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+fn default_avvio_pagina() -> String {
+    "home".into()
+}
+fn default_chiudi() -> String {
+    "tray".into()
+}
+fn default_silenzio_da() -> u8 {
+    22
+}
+fn default_silenzio_a() -> u8 {
+    7
 }
 
 /// Orari silenziosi tra cui scegliere: (etichetta, ora d'inizio, ora di fine).
-pub const SILENZIO: [(&str, u8, u8); 4] = [
+/// Indice 4 = personalizzato (`silenzio_da` / `silenzio_a`).
+pub const SILENZIO: [(&str, u8, u8); 5] = [
     ("Mai", 0, 0),
     ("Dalle 22 alle 7", 22, 7),
     ("Dalle 23 alle 8", 23, 8),
     ("Da mezzanotte alle 9", 0, 9),
+    ("Personalizzato", 0, 0),
 ];
 
 impl Default for Preferenze {
@@ -67,6 +151,7 @@ impl Default for Preferenze {
             eventi: true,
             altro: true,
             suoni: true,
+            suoni_gruppo: HashMap::new(),
             discord: true,
             silenzio: 0,
             kiosk: false,
@@ -76,17 +161,69 @@ impl Default for Preferenze {
             sc_lettore: true,
             sc_mute: true,
             sc_notifiche: true,
+            zoom: 1.0,
+            chrome_compatto: false,
+            tema: "dark".into(),
+            mute_fino: HashMap::new(),
+            avvio_pagina: default_avvio_pagina(),
+            ripristina_schede: true,
+            chiudi_finestra: default_chiudi(),
+            toast_solo_sfondo: false,
+            silenzio_da: default_silenzio_da(),
+            silenzio_a: default_silenzio_a(),
+            download_dir: String::new(),
+            badge_taskbar: true,
+            badge_chrome: true,
+            badge_lampeggio: true,
+            link_nuova_scheda: true,
         }
     }
 }
 
+pub fn unix_ora() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
 impl Preferenze {
+    /// Path iniziale se non ripristini le schede (`ultima` la risolve il chiamante).
+    pub fn path_avvio_fisso(&self) -> Option<&'static str> {
+        match self.avvio_pagina.as_str() {
+            "quiz" => Some("/quiz/"),
+            "evento" => Some("/evento/"),
+            "home" => Some("/"),
+            _ => None,
+        }
+    }
+
+    pub fn set_avvio_pagina(&mut self, v: &str) {
+        if matches!(v, "home" | "ultima" | "quiz" | "evento") {
+            self.avvio_pagina = v.to_string();
+        }
+    }
+
+    pub fn set_chiudi_finestra(&mut self, v: &str) {
+        if v == "tray" || v == "esci" {
+            self.chiudi_finestra = v.to_string();
+        }
+    }
+
     /// Adesso siamo nell'orario silenzioso scelto?
     pub fn in_silenzio(&self) -> bool {
-        let Some(&(_, da, a)) = SILENZIO.get(self.silenzio as usize) else {
-            return false;
-        };
         if self.silenzio == 0 {
+            return false;
+        }
+        let (da, a) = if self.silenzio == 4 {
+            (self.silenzio_da.min(23), self.silenzio_a.min(23))
+        } else {
+            let Some(&(_, da, a)) = SILENZIO.get(self.silenzio as usize) else {
+                return false;
+            };
+            (da, a)
+        };
+        if self.silenzio == 4 && da == a {
             return false;
         }
         let ora = ora_locale();
@@ -132,12 +269,116 @@ impl Preferenze {
             "sc_lettore" => self.sc_lettore = !self.sc_lettore,
             "sc_mute" => self.sc_mute = !self.sc_mute,
             "sc_notifiche" => self.sc_notifiche = !self.sc_notifiche,
+            "chrome_compatto" => self.chrome_compatto = !self.chrome_compatto,
             _ => {}
         }
+    }
+
+    pub fn clamp_zoom(z: f64) -> f64 {
+        if z.is_finite() {
+            z.clamp(0.75, 1.5)
+        } else {
+            1.0
+        }
+    }
+
+    pub fn mute_gruppo_attivo(&self, id: &str) -> bool {
+        self.mute_fino
+            .get(id)
+            .is_some_and(|&fino| fino > unix_ora())
+    }
+
+    pub fn muta_gruppo_1h(&mut self, id: &str) {
+        /* secondo tap = ripristina subito */
+        if self.mute_gruppo_attivo(id) {
+            self.mute_fino.remove(id);
+        } else {
+            self.mute_fino
+                .insert(id.to_string(), unix_ora() + 3600);
+        }
+    }
+
+    /// `sec` > 0 = muto fino a ora+sec; `sec` == 0 = togli mute.
+    pub fn muta_gruppo_sec(&mut self, id: &str, sec: i64) {
+        if !GRUPPI.iter().any(|(g, _)| *g == id) {
+            return;
+        }
+        if sec <= 0 {
+            self.mute_fino.remove(id);
+        } else {
+            self.mute_fino
+                .insert(id.to_string(), unix_ora().saturating_add(sec));
+        }
+    }
+
+    pub fn muta_gruppo_domani(&mut self, id: &str) {
+        if !GRUPPI.iter().any(|(g, _)| *g == id) {
+            return;
+        }
+        self.mute_fino
+            .insert(id.to_string(), unix_fino_mezzanotte());
+    }
+
+    pub fn set_download_dir(&mut self, path: &str) {
+        let t = path.trim();
+        if t.is_empty() {
+            self.download_dir.clear();
+            return;
+        }
+        /* solo path assoluti ragionevoli */
+        if t.len() < 400 && (t.contains(':') || t.starts_with('/')) {
+            self.download_dir = t.to_string();
+        }
+    }
+
+    pub fn set_tema(&mut self, tema: &str) {
+        if tema == "light" || tema == "dark" {
+            self.tema = tema.to_string();
+        }
+    }
+
+    /// Id suono Windows per un gruppo (scelta utente o default).
+    pub fn suono_di(&self, gruppo: &str) -> String {
+        if let Some(s) = self.suoni_gruppo.get(gruppo) {
+            let t = s.trim();
+            if SUONI.iter().any(|(id, _)| *id == t) {
+                return t.to_string();
+            }
+        }
+        suono_default(gruppo).to_string()
+    }
+
+    pub fn set_suono_gruppo(&mut self, gruppo: &str, suono: &str) {
+        if !GRUPPI.iter().any(|(id, _)| *id == gruppo) {
+            return;
+        }
+        if !SUONI.iter().any(|(id, _)| *id == suono) {
+            return;
+        }
+        self.suoni_gruppo.insert(gruppo.to_string(), suono.to_string());
     }
 }
 
 pub struct StatoPreferenze(pub Mutex<Preferenze>);
+
+/// Unix sec della prossima mezzanotte locale (mute «fino a domani»).
+pub fn unix_fino_mezzanotte() -> i64 {
+    let ora = unix_ora();
+    #[cfg(windows)]
+    {
+        let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+        let rest = (23i64 - i64::from(t.wHour)) * 3600
+            + (59i64 - i64::from(t.wMinute)) * 60
+            + (60i64 - i64::from(t.wSecond));
+        return ora + rest.max(1);
+    }
+    #[cfg(not(windows))]
+    {
+        let s = ora;
+        let in_day = s.rem_euclid(86_400);
+        ora + (86_400 - in_day).max(1)
+    }
+}
 
 /// Ora del computer (0–23).
 fn ora_locale() -> u8 {

@@ -43,6 +43,8 @@ const INVITO_DISCORD: &str = "https://discord.gg/vinili";
 const TRAY_ID: &str = "vc-tray";
 
 static UNREAD: AtomicU32 = AtomicU32::new(0);
+/// Founder: mostra «Anteprima come…» sulla barra chrome (lo setta il sito dopo il gate).
+static VIEW_AS_CHROME: AtomicBool = AtomicBool::new(false);
 static HIDE_HINT_SHOWN: AtomicBool = AtomicBool::new(false);
 /// Dopo «Esci» con il PiP film aperto: il secondo Esci spegne tutto.
 static FILM_ESCI_ARMATO: AtomicBool = AtomicBool::new(false);
@@ -313,7 +315,21 @@ pub(crate) const BRIDGE_JS: &str = r#"
     storeUpdate: function () { var c = core(); return c ? c.invoke("stato_aggiornamento").catch(function () { return false; }) : Promise.resolve(false); },
     openStoreUpdate: function () { call("apri_store"); },
     /* errore grave dell'app dall'ultima volta (testo o null): il sito lo manda nel log */
-    takeCrash: function () { var c = core(); return c ? c.invoke("crash_precedente").catch(function () { return null; }) : Promise.resolve(null); }
+    takeCrash: function () { var c = core(); return c ? c.invoke("crash_precedente").catch(function () { return null; }) : Promise.resolve(null); },
+    sharePage: function () {
+      var c = core();
+      return c ? c.invoke("condividi_pagina").catch(function () { return false; }) : Promise.resolve(false);
+    },
+    setVoicePresence: function (on, label) {
+      call("presenza_voce", { on: !!on, label: String(label || "") });
+    },
+    setMusicPath: function (path) {
+      window.__vcMusicPath = String(path || "");
+    },
+    /** Founder: mostra/nasconde «Anteprima come…» sulla barra schede. */
+    setViewAsAllowed: function (on) {
+      call("chrome_set_view_as", { allowed: !!on });
+    }
   };
   /* schermo intero: F11 per tutta l'app; Escape lo toglie (come nel browser).
      Un video a schermo intero (player del sito) porta a schermo intero anche la finestra. */
@@ -331,39 +347,139 @@ pub(crate) const BRIDGE_JS: &str = r#"
     if (e.key === "Escape" && !document.fullscreenElement && !isKiosk()) {
       call("schermo_intero", { on: false });
     }
+    if (isKiosk()) return;
+    /* Scorciatoie schede (come browser / Discord) */
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "Home" || e.key.toLowerCase() === "home")) {
+      e.preventDefault();
+      call("schede_home");
+      return;
+    }
+    var mod = e.ctrlKey || e.metaKey;
+    if (!mod) return;
+    var k = e.key.toLowerCase();
+    if (k === "t" && !e.altKey) { e.preventDefault(); call("schede_nuova", {}); return; }
+    if (k === "w" && !e.altKey) { e.preventDefault(); call("schede_chiudi_attiva"); return; }
+    if (k === "r" && !e.altKey) { e.preventDefault(); call("schede_ricarica"); return; }
+    if (k === "k" && !e.altKey) { e.preventDefault(); call("schede_cerca"); return; }
+    if (k === "/" && !e.altKey) { e.preventDefault(); call("schede_scorciatoie"); return; }
+    if (k === "tab") { e.preventDefault(); call(e.shiftKey ? "schede_prec" : "schede_succ"); return; }
+    var curZ = function () { var z = Number(window.__vcDesktopZoom); return z > 0 ? z : 1; };
+    if (k === "=" || k === "+") { e.preventDefault(); call("set_zoom", { zoom: Math.min(1.5, Math.round((curZ() + 0.1) * 100) / 100) }); return; }
+    if (k === "-" || k === "_") { e.preventDefault(); call("set_zoom", { zoom: Math.max(0.75, Math.round((curZ() - 0.1) * 100) / 100) }); return; }
+    if (k === "0") { e.preventDefault(); call("set_zoom", { zoom: 1 }); }
   }, true);
+  /* niente menù contestuale nativo WebView (Indietro/Stampa/…) — app, non browser */
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); }, true);
+  var wantNewTab = function () { return window.__vcLinkNewTab !== false; };
   /* link con target=_blank e window.open: il sito resta qui, il resto si apre nel browser */
   document.addEventListener("click", function (e) {
     var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
     if (!a) return;
     var href = a.href;
     if (!/^https?:/i.test(href)) return;
-    if (inside(href)) { if (a.target === "_blank") { e.preventDefault(); location.href = href; } return; }
+    if (inside(href)) {
+      /* _blank / Ctrl+click → nuova scheda (o stessa, se preferenza spenta) */
+      if (a.target === "_blank" || e.ctrlKey || e.metaKey || e.button === 1) {
+        e.preventDefault();
+        try {
+          var u = new URL(href);
+          var path = u.pathname + (u.search || "") + (u.hash || "");
+          if (wantNewTab()) call("schede_nuova", { path: path });
+          else location.href = href;
+        } catch (err) { location.href = href; }
+      }
+      return;
+    }
     e.preventDefault();
     call("open_external", { url: href });
   }, true);
   var nativeOpen = window.open;
   window.open = function (url) {
     if (url && !inside(String(url))) { call("open_external", { url: String(new URL(String(url), location.href)) }); return null; }
-    if (url) { location.href = String(new URL(String(url), location.href)); return null; }
+    if (url) {
+      try {
+        var u2 = new URL(String(url), location.href);
+        if (inside(String(u2))) {
+          var path2 = u2.pathname + (u2.search || "") + (u2.hash || "");
+          if (wantNewTab()) call("schede_nuova", { path: path2 });
+          else location.href = String(u2);
+          return null;
+        }
+      } catch (err) {}
+      location.href = String(new URL(String(url), location.href));
+      return null;
+    }
     return nativeOpen.apply(window, arguments);
   };
-  /* Discord: la pagina in cui sei (titolo e percorso), solo sul sito */
+  /* Discord + titolo scheda chrome: titolo/path solo sul sito (anche navigazione SPA) */
   var lastSent = "";
   var sendPage = function () {
     if (!/(^|\.)(vinili|viniliecaffe)\.(?:it|xyz)$/.test(location.hostname)) return;
-    var key = document.title + "|" + location.pathname;
+    var title = document.title || "";
+    var path = location.pathname || "/";
+    var key = title + "|" + path;
     if (key === lastSent) return;
     lastSent = key;
-    call("set_activity", { title: document.title || "", path: location.pathname || "/" });
+    call("set_activity", { title: title, path: path });
+    call("schede_meta", { title: title, path: path });
   };
+  /* Storia scheda → frecce chrome abilitate solo se si può andare */
+  var histI = 0, histN = Math.max(1, Number(history.length) || 1);
+  if (histN > 1) { histI = histN - 1; }
+  var reportNav = function () {
+    call("schede_nav", { back: histI > 0, fwd: histI < histN - 1 });
+  };
+  window.__vcHist = {
+    report: reportNav,
+    back: function () {
+      if (histI <= 0) { reportNav(); return; }
+      histI -= 1;
+      reportNav();
+      history.back();
+    },
+    forward: function () {
+      if (histI >= histN - 1) { reportNav(); return; }
+      histI += 1;
+      reportNav();
+      history.forward();
+    }
+  };
+  var wrapHist = function (name) {
+    var orig = history[name];
+    if (typeof orig !== "function") return;
+    history[name] = function () {
+      var r = orig.apply(this, arguments);
+      try {
+        if (name === "pushState") {
+          histI += 1;
+          histN = histI + 1;
+          reportNav();
+        }
+        sendPage();
+      } catch (e) {}
+      return r;
+    };
+  };
+  wrapHist("pushState");
+  wrapHist("replaceState");
   var startObs = function () {
     var t = document.querySelector("title");
     if (t) new MutationObserver(sendPage).observe(t, { childList: true, characterData: true, subtree: true });
     sendPage();
-    setInterval(sendPage, 5000);
+    reportNav();
+    setInterval(sendPage, 400);
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startObs); else startObs();
+  window.addEventListener("popstate", function () {
+    sendPage();
+    reportNav();
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) sendPage(); });
+  /* titolo SPA a volte arriva dopo il paint: ritenta subito */
+  setTimeout(sendPage, 50);
+  setTimeout(sendPage, 250);
+  setTimeout(sendPage, 800);
+  setTimeout(reportNav, 100);
   /* musica del sito: titolo, play/pausa e copertina all'app (controlli di Windows, barra, mini lettore) */
   var lastMedia = "";
   var sendMedia = function () {
@@ -374,7 +490,8 @@ pub(crate) const BRIDGE_JS: &str = r#"
     var art = "";
     try { if (m && m.artwork && m.artwork.length) art = String(m.artwork[0].src || ""); } catch (e) {}
     var vm = window.__vcMusic || {};
-    var p = { title: m ? String(m.title || "") : "", artist: m ? String(m.artist || "") : "", playing: ms.playbackState === "playing", artwork: art,
+    var path = String(window.__vcMusicPath || location.pathname || "/");
+    var p = { title: m ? String(m.title || "") : "", artist: m ? String(m.artist || "") : "", playing: ms.playbackState === "playing", artwork: art, path: path,
       volume: Math.round((Number(vm.volume) || 0) * 100) / 100, seek: Math.round((Number(vm.seek) || 0) * 1000) / 1000, duration: Math.round(Number(vm.duration) || 0) };
     var key = JSON.stringify(p);
     if (key === lastMedia) return;
@@ -382,6 +499,41 @@ pub(crate) const BRIDGE_JS: &str = r#"
     call("media_state", p);
   };
   setInterval(sendMedia, 1000);
+  /* Presence «In vocale»: pagine del sito che implicano vocale/live (senza musica attiva) */
+  var lastVoce = "";
+  var sendVoce = function () {
+    try {
+      if (!/(^|\.)(vinili|viniliecaffe)\.(?:it|xyz)$/.test(location.hostname)) return;
+      var p = String(location.pathname || "/").toLowerCase();
+      var on = p.indexOf("/seratafilm") === 0 || p.indexOf("/live") === 0 || p.indexOf("/radio") === 0;
+      var label = on ? (document.title || "Vinili").replace(/\s*[·|].*$/, "").trim().slice(0, 80) : "";
+      var key = on ? ("1:" + label) : "0";
+      if (key === lastVoce) return;
+      lastVoce = key;
+      call("presenza_voce", { on: on, label: label || "In vocale" });
+    } catch (e) {}
+  };
+  setInterval(sendVoce, 2500);
+  window.addEventListener("popstate", sendVoce);
+  setTimeout(sendVoce, 800);
+  try { document.documentElement.style.zoom = ""; } catch (e) {}
+  (function () {
+    var id = "vc-offline-banner";
+    var show = function (on) {
+      var el = document.getElementById(id);
+      if (!on) { if (el) el.remove(); return; }
+      if (el) return;
+      el = document.createElement("div");
+      el.id = id;
+      el.setAttribute("role", "status");
+      el.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483646;padding:8px 12px;text-align:center;font:600 12px system-ui,sans-serif;background:#4a1020;color:#ffe8f0;border-bottom:1px solid rgba(255,255,255,.15)";
+      el.textContent = "Sei offline: alcune funzioni potrebbero non funzionare.";
+      (document.body || document.documentElement).appendChild(el);
+    };
+    window.addEventListener("online", function () { show(false); });
+    window.addEventListener("offline", function () { show(true); });
+    if (typeof navigator !== "undefined" && navigator.onLine === false) show(true);
+  })();
   /* riposo da nascosta: CSS + canvas RAF (data-vc-app-rest → perf-pause) + video/YT fermi */
   window.__vcAppRest = function (on) {
     var root = document.documentElement;
@@ -442,12 +594,12 @@ pub(crate) fn is_inside(u: &url::Url) -> bool {
     }
 }
 
-fn main_os_window(app: &AppHandle) -> Option<Window> {
+pub(crate) fn main_os_window(app: &AppHandle) -> Option<Window> {
     app.get_window(schede::WIN)
 }
 
 /// Finestra principale legacy (kiosk) oppure niente — per API che vogliono ancora WebviewWindow.
-fn main_webview_window(app: &AppHandle) -> Option<WebviewWindow> {
+pub(crate) fn main_webview_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window("main")
 }
 
@@ -498,7 +650,7 @@ pub(crate) fn show_main(app: &AppHandle) {
     riposo(app, false);
 }
 
-fn hide_main(app: &AppHandle) {
+pub(crate) fn hide_main(app: &AppHandle) {
     if let Some(w) = main_os_window(app) {
         let _ = w.hide();
     } else {
@@ -541,10 +693,49 @@ pub(crate) fn apri_pagina(app: &AppHandle, path: &str) {
     show_main(app);
 }
 
-/// viniliecaffe://rewind → https://www.vinili.xyz/rewind/
-/// viniliecaffe://azione/musica e azione/lettore: le azioni del menu col tasto destro sulla barra.
-/// viniliecaffe://share?url=…&text=… · viniliecaffe://kiosk
+/// Path (+ query/hash) da un URL https del sito.
+fn path_da_url_sito(u: &url::Url) -> String {
+    let mut path = u.path().to_string();
+    if path.is_empty() {
+        path = "/".into();
+    }
+    if let Some(q) = u.query() {
+        path.push('?');
+        path.push_str(q);
+    }
+    if let Some(f) = u.fragment() {
+        path.push('#');
+        path.push_str(f);
+    }
+    path
+}
+
+/// True se la stringa è un link nostro (https sito oppure viniliecaffe://).
+fn link_nostro(s: &str) -> bool {
+    let t = s.trim();
+    if t.starts_with("viniliecaffe://") {
+        return true;
+    }
+    url::Url::parse(t).ok().is_some_and(|u| is_inside(&u))
+}
+
+/// viniliecaffe://rewind · https://www.vinili.xyz/… (Apps for websites / «Apri con»)
+/// viniliecaffe://azione/musica · share · kiosk
 fn open_deep_link(app: &AppHandle, link: &str) {
+    let link = link.trim();
+    /* https://vinili.xyz/... → scheda in app */
+    if let Ok(u) = url::Url::parse(link) {
+        if is_inside(&u) {
+            let path = path_da_url_sito(&u);
+            if schede::attiva_webview(app).is_some() {
+                let _ = schede::nuova(app, Some(path));
+            } else {
+                apri_pagina(app, &path);
+            }
+            show_main(app);
+            return;
+        }
+    }
     if let Some(rest) = link.strip_prefix("viniliecaffe://") {
         let rest = rest.trim_start_matches('/');
         if rest == "kiosk" || rest.starts_with("kiosk?") {
@@ -556,6 +747,14 @@ fn open_deep_link(app: &AppHandle, link: &str) {
             return;
         }
         match rest.trim_matches('/') {
+            "home" => {
+                schede::home_attiva(app);
+                show_main(app);
+            }
+            "azione/nuova" => {
+                let _ = schede::nuova(app, None);
+                show_main(app);
+            }
             "azione/musica" => musica_play_pausa(app),
             "azione/lettore" => lettore::apri(app),
             "azione/mute" => musica_mute(app),
@@ -646,6 +845,47 @@ fn urlencoding_encode(s: &str) -> String {
     out
 }
 
+fn copia_appunti(testo: &str) -> Result<(), String> {
+    if testo.is_empty() {
+        return Err("niente da copiare".into());
+    }
+    #[cfg(windows)]
+    {
+        use std::ffi::c_void;
+        use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND};
+        use windows::Win32::System::DataExchange::{
+            CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+        };
+        use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+        const CF_UNICODETEXT: u32 = 13;
+        unsafe {
+            OpenClipboard(Some(HWND::default())).map_err(|e| e.to_string())?;
+            let _ = EmptyClipboard();
+            let wide: Vec<u16> = testo.encode_utf16().chain(std::iter::once(0)).collect();
+            let bytes = wide.len() * 2;
+            let h: HGLOBAL = GlobalAlloc(GMEM_MOVEABLE, bytes)
+                .map_err(|e| e.to_string())?
+                .into();
+            let ptr = GlobalLock(h);
+            if ptr.is_null() {
+                let _ = CloseClipboard();
+                return Err("clipboard lock".into());
+            }
+            std::ptr::copy_nonoverlapping(wide.as_ptr() as *const u8, ptr as *mut u8, bytes);
+            let _ = GlobalUnlock(h);
+            SetClipboardData(CF_UNICODETEXT, Some(HANDLE(h.0 as *mut c_void)))
+                .map_err(|e| e.to_string())?;
+            CloseClipboard().map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = testo;
+        Err("non supportato".into())
+    }
+}
+
 /// Tasto «Segna come letta» della notifica di Windows: lo fa il sito (che ha l'accesso dell'utente).
 pub(crate) fn segna_letta(app: &AppHandle, id: &str) {
     let js = serde_json::to_string(id).unwrap_or_else(|_| "\"\"".into());
@@ -660,6 +900,27 @@ fn file_ultima(app: &AppHandle) -> Option<std::path::PathBuf> {
         .app_config_dir()
         .ok()
         .map(|d| d.join("ultima-pagina.txt"))
+}
+
+/// Salva la pagina da cui ripartire (file + memoria). Usata anche quando si chiude l'ultima scheda → Home.
+pub(crate) fn memorizza_ultima(app: &AppHandle, path: &str) {
+    let path = path.trim();
+    if path.is_empty() {
+        return;
+    }
+    {
+        let mut u = ULTIMA.lock().unwrap();
+        if *u == path {
+            return;
+        }
+        *u = path.to_string();
+    }
+    if let Some(f) = file_ultima(app) {
+        if let Some(d) = f.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let _ = std::fs::write(f, path);
+    }
 }
 
 /// Pagina da cui riaprire l'app: l'ultima vista, tranne accesso e pagine di passaggio.
@@ -765,6 +1026,9 @@ fn attiva_kiosk(app: &AppHandle, on: bool) {
 /// Nuova notifica e app non in primo piano: l'icona nella barra delle applicazioni lampeggia
 /// finché non apri l'app, quella vicino all'orologio alterna il pallino rosso per qualche secondo.
 pub(crate) fn lampeggia(app: &AppHandle) {
+    if !preferenze::leggi(app).badge_lampeggio {
+        return;
+    }
     let Some(w) = main_os_window(app) else { return };
     if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) {
         return;
@@ -827,18 +1091,23 @@ fn refresh_tray(app: &AppHandle) {
 fn set_unread(app: AppHandle, n: u32) {
     let n = n.min(99);
     let before = UNREAD.swap(n, Ordering::Relaxed);
+    let badge_on = preferenze::leggi(&app).badge_taskbar;
     if let Some(w) = main_os_window(&app) {
         #[cfg(windows)]
-        if n != before {
-            let _ = w.set_overlay_icon(if n > 0 {
+        if n != before || !badge_on {
+            let _ = w.set_overlay_icon(if badge_on && n > 0 {
                 Some(barra::icona_numero(n))
             } else {
                 None
             });
         }
         #[cfg(not(windows))]
-        if n != before {
-            let _ = w.set_badge_count(if n > 0 { Some(n as i64) } else { None });
+        if n != before || !badge_on {
+            let _ = w.set_badge_count(if badge_on && n > 0 {
+                Some(n as i64)
+            } else {
+                None
+            });
         }
     }
     if n > before {
@@ -878,6 +1147,7 @@ fn media_state(
     volume: Option<f64>,
     seek: Option<f64>,
     duration: Option<f64>,
+    path: Option<String>,
 ) {
     let t: String = title.chars().take(200).collect();
     let a: String = artist.chars().take(200).collect();
@@ -896,6 +1166,11 @@ fn media_state(
             volume: volume.unwrap_or(0.0).clamp(0.0, 1.0),
             avanzamento: seek.unwrap_or(0.0).clamp(0.0, 1.0),
             durata: duration.unwrap_or(0.0).max(0.0),
+            path: path
+                .as_ref()
+                .map(|p| p.chars().take(200).collect::<String>())
+                .filter(|p| p.starts_with('/'))
+                .unwrap_or_else(|| "/".into()),
         },
     );
 }
@@ -1070,8 +1345,131 @@ fn schede_notif(app: AppHandle) {
 }
 
 #[tauri::command]
+fn schede_nav(webview: tauri::Webview, app: AppHandle, back: bool, fwd: bool) {
+    schede::aggiorna_nav(&app, webview.label(), back, fwd);
+}
+
+#[tauri::command]
 fn schede_meta(webview: tauri::Webview, app: AppHandle, title: String, path: String) {
     schede::aggiorna_meta(&app, webview.label(), &title, &path);
+}
+
+#[tauri::command]
+fn schede_home(app: AppHandle) {
+    schede::home_attiva(&app);
+}
+
+#[tauri::command]
+fn schede_ricarica(app: AppHandle) {
+    schede::ricarica_attiva(&app);
+}
+
+#[tauri::command]
+fn schede_riordina(app: AppHandle, ids: Vec<String>) {
+    schede::riordina(&app, ids);
+}
+
+#[tauri::command]
+fn schede_succ(app: AppHandle) {
+    schede::scheda_succ(&app);
+}
+
+#[tauri::command]
+fn schede_prec(app: AppHandle) {
+    schede::scheda_prec(&app);
+}
+
+#[tauri::command]
+fn schede_chiudi_attiva(app: AppHandle) {
+    schede::chiudi_attiva(&app);
+}
+
+#[tauri::command]
+fn schede_esterno(app: AppHandle) {
+    schede::apri_esterno(&app);
+}
+
+#[tauri::command]
+fn schede_url(app: AppHandle) -> String {
+    schede::url_attiva(&app)
+}
+
+#[tauri::command]
+fn schede_chrome_menu(app: AppHandle, open: bool) {
+    schede::set_chrome_menu(&app, open);
+}
+
+#[tauri::command]
+fn schede_impostazioni(app: AppHandle) {
+    show_main(&app);
+    schede::apri_impostazioni(&app);
+}
+
+#[tauri::command]
+fn schede_scorciatoie(app: AppHandle) {
+    schede::apri_scorciatoie(&app);
+}
+
+#[tauri::command]
+fn chrome_set_view_as(app: AppHandle, allowed: bool) {
+    VIEW_AS_CHROME.store(allowed, Ordering::Relaxed);
+    if let Some(chrome) = app.get_webview(schede::CHROME) {
+        let _ = chrome.eval(format!(
+            "window.__vcChrome&&window.__vcChrome.setViewAs({})",
+            if allowed { "true" } else { "false" }
+        ));
+    }
+}
+
+/// Apre il selettore «Anteprima come…» nella scheda attiva (solo se il gate Founder è ok).
+#[tauri::command]
+fn schede_view_as(app: AppHandle) {
+    if !VIEW_AS_CHROME.load(Ordering::Relaxed) {
+        return;
+    }
+    show_main(&app);
+    schede::eval_attiva(
+        &app,
+        r#"(function(){try{window.dispatchEvent(new Event("vc-view-as-open-menu"));}catch(e){}})();"#,
+    );
+}
+
+#[tauri::command]
+fn set_zoom(app: AppHandle, zoom: f64) -> f64 {
+    let z = Preferenze::clamp_zoom(zoom);
+    if let Some(state) = app.try_state::<StatoPreferenze>() {
+        let mut pr = state.0.lock().unwrap();
+        pr.zoom = z;
+        preferenze::salva(&app, &pr);
+    }
+    schede::applica_zoom(&app, z);
+    schede::refresh_chrome_zoom(&app, z);
+    z
+}
+
+#[tauri::command]
+fn get_chrome_prefs(app: AppHandle) -> serde_json::Value {
+    let p = preferenze::leggi(&app);
+    serde_json::json!({
+        "zoom": p.zoom,
+        "chrome_compatto": p.chrome_compatto,
+        "tema": p.tema,
+    })
+}
+
+#[tauri::command]
+fn condividi_pagina(app: AppHandle) -> Result<(), String> {
+    copia_appunti(&schede::url_attiva(&app))
+}
+
+#[tauri::command]
+fn presenza_voce(app: AppHandle, on: bool, label: String) {
+    if !preferenze::leggi(&app).discord {
+        return;
+    }
+    if let Some(p) = app.try_state::<presenza::Presenza>() {
+        let _ = p.0.lock().unwrap().send(presenza::Msg::Voce { on, label });
+    }
 }
 
 #[tauri::command]
@@ -1103,6 +1501,13 @@ fn menu_stato(app: AppHandle) -> serde_json::Value {
     let pref = preferenze::leggi(&app);
     let m = media::stato();
     let dl = download::leggi(&app);
+    let ora = preferenze::unix_ora();
+    let mute_fino_attivi: std::collections::HashMap<String, i64> = pref
+        .mute_fino
+        .iter()
+        .filter(|(_, &fino)| fino > ora)
+        .map(|(k, v)| (k.clone(), *v))
+        .collect();
     serde_json::json!({
         "nonLette": UNREAD.load(Ordering::Relaxed),
         "store": store::da_store(),
@@ -1110,6 +1515,8 @@ fn menu_stato(app: AppHandle) -> serde_json::Value {
         "avvio": avvio_windows::attivo(),
         "gruppi": GRUPPI.iter().map(|(id, label)| serde_json::json!({ "id": id, "label": label, "on": pref.gruppo(id) })).collect::<Vec<_>>(),
         "suoni": pref.suoni,
+        "suoniDisponibili": preferenze::SUONI.iter().map(|(id, label)| serde_json::json!({ "id": id, "label": label })).collect::<Vec<_>>(),
+        "suoniGruppo": preferenze::GRUPPI.iter().map(|(id, _)| serde_json::json!({ "id": id, "suono": pref.suono_di(id) })).collect::<Vec<_>>(),
         "silenzio": pref.silenzio,
         "orari": SILENZIO.iter().map(|(l, _, _)| *l).collect::<Vec<_>>(),
         "discord": pref.discord,
@@ -1119,26 +1526,92 @@ fn menu_stato(app: AppHandle) -> serde_json::Value {
         })).collect::<Vec<_>>(),
         "attivita": attivita::carica(&app),
         "download": { "percentuale": dl.percentuale, "messaggio": dl.messaggio, "percorso": dl.percorso },
-        "musica": { "titolo": m.titolo, "artista": m.artista, "suona": m.suona, "copertina": m.copertina },
+        "musica": { "titolo": m.titolo, "artista": m.artista, "suona": m.suona, "copertina": m.copertina, "path": m.path },
+        "tema": pref.tema,
+        "chrome_compatto": pref.chrome_compatto,
+        "zoom": pref.zoom,
+        "muteFino": mute_fino_attivi,
+        "avvioPagina": pref.avvio_pagina,
+        "ripristinaSchede": pref.ripristina_schede,
+        "chiudiFinestra": pref.chiudi_finestra,
+        "toastSoloSfondo": pref.toast_solo_sfondo,
+        "silenzioDa": pref.silenzio_da,
+        "silenzioA": pref.silenzio_a,
+        "downloadDir": download::percorso_cartella(&app),
+        "downloadDirCustom": !pref.download_dir.trim().is_empty(),
+        "badgeTaskbar": pref.badge_taskbar,
+        "badgeChrome": pref.badge_chrome,
+        "badgeLampeggio": pref.badge_lampeggio,
+        "linkNuovaScheda": pref.link_nuova_scheda,
         "versione": app.package_info().version.to_string(),
     })
+}
+
+fn bool_on_off(id: &str, key: &str) -> Option<bool> {
+    let on = format!("{key}:on");
+    let off = format!("{key}:off");
+    if id == on {
+        Some(true)
+    } else if id == off {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn prefs_resta(id: &str) -> bool {
+    id.starts_with("pref:")
+        || id.starts_with("silenzio:")
+        || id.starts_with("silenzio_custom:")
+        || id.starts_with("sc:")
+        || id.starts_with("mute1h:")
+        || id.starts_with("mute:")
+        || id.starts_with("tema:")
+        || id.starts_with("zoom:")
+        || id.starts_with("suono:")
+        || id.starts_with("avvio_pagina:")
+        || id.starts_with("chiudi_finestra:")
+        || id.starts_with("test_suono")
+        || id == "avvio"
+        || id == "musica"
+        || id == "kiosk"
+        || id == "ripristina_schede:on"
+        || id == "ripristina_schede:off"
+        || id == "toast_solo_sfondo:on"
+        || id == "toast_solo_sfondo:off"
+        || id == "badge_taskbar:on"
+        || id == "badge_taskbar:off"
+        || id == "badge_chrome:on"
+        || id == "badge_chrome:off"
+        || id == "badge_lampeggio:on"
+        || id == "badge_lampeggio:off"
+        || id == "link_nuova_scheda:on"
+        || id == "link_nuova_scheda:off"
+        || id == "download_cartella_scegli"
+        || id == "download_cartella_reset"
+        || id == "cache_svuota"
+        || id == "prefs_reset"
 }
 
 /// Un clic nel menu: interruttori e scelte restano col menu aperto, il resto lo chiude e fa la cosa.
 #[tauri::command]
 fn menu_azione(app: AppHandle, id: String) {
-    let resta = id.starts_with("pref:")
-        || id.starts_with("silenzio:")
-        || id.starts_with("sc:")
-        || id == "avvio"
-        || id == "musica"
-        || id == "kiosk";
+    let resta = prefs_resta(&id);
     if !resta {
         menu::chiudi(&app);
     }
     on_menu(&app, &id);
     /* avvio: aggiorna il menu a fine thread (dopo registro/StartupTask), non subito */
     if resta && id != "avvio" {
+        menu::aggiorna(&app);
+    }
+}
+
+/// Stesse azioni del menu, ma dalla scheda Impostazioni in-app (non chiude il tray).
+#[tauri::command]
+fn prefs_azione(app: AppHandle, id: String) {
+    on_menu(&app, &id);
+    if prefs_resta(&id) && id != "avvio" {
         menu::aggiorna(&app);
     }
 }
@@ -1230,16 +1703,7 @@ fn set_activity(webview: tauri::Webview, app: AppHandle, title: String, path: St
         .map(|w| w.label().to_string())
         .unwrap_or_default();
     if attiva.is_empty() || attiva == webview.label() {
-        let mut u = ULTIMA.lock().unwrap();
-        if *u != path {
-            *u = path.clone();
-            if let Some(f) = file_ultima(&app) {
-                if let Some(d) = f.parent() {
-                    let _ = std::fs::create_dir_all(d);
-                }
-                let _ = std::fs::write(f, &path);
-            }
-        }
+        memorizza_ultima(&app, &path);
     }
     if !preferenze::leggi(&app).discord {
         return;
@@ -1429,6 +1893,84 @@ fn on_menu(app: &AppHandle, id: &str) {
             attiva_kiosk(app, on);
         }
         "download_cartella" => download::apri_cartella(app),
+        "download_cartella_scegli" => {
+            let _ = download::scegli_cartella(app);
+            refresh_tray(app);
+        }
+        "download_cartella_reset" => {
+            download::reset_cartella(app);
+            refresh_tray(app);
+        }
+        "cache_svuota" => {
+            schede::svuota_cache(app);
+            notifiche::avviso(
+                app,
+                "Cache svuotata",
+                "Cookie e dati di navigazione delle schede sono stati cancellati.",
+            );
+        }
+        "prefs_reset" => {
+            if let Some(state) = app.try_state::<StatoPreferenze>() {
+                let mut pr = state.0.lock().unwrap();
+                *pr = preferenze::Preferenze::default();
+                preferenze::salva(app, &pr);
+            }
+            schede::aggiorna_prefs_chrome(app);
+            schede::applica_link_nuova_scheda(app);
+            set_unread(app.clone(), UNREAD.load(Ordering::Relaxed));
+            refresh_tray(app);
+            notifiche::avviso(app, "Preferenze azzerate", "Tornate ai valori di default.");
+        }
+        "impostazioni" => {
+            show_main(app);
+            schede::apri_impostazioni(app);
+        }
+        "segna_lette" => {
+            eval_main(
+                app,
+                "window.__vcDesktopMarkAllRead&&window.__vcDesktopMarkAllRead()",
+            );
+            set_unread(app.clone(), 0);
+        }
+        "condividi" => {
+            let url = schede::url_attiva(app);
+            let _ = copia_appunti(&url);
+            notifiche::mostra(
+                app,
+                "Link copiato",
+                &url.chars().take(120).collect::<String>(),
+                "/",
+                "sistema",
+                "",
+            );
+        }
+        "crash" => {
+            let testo = file_crash(app)
+                .and_then(|f| std::fs::read_to_string(f).ok())
+                .map(|t| t.trim().to_string())
+                .filter(|t| !t.is_empty());
+            if let Some(breve) = testo {
+                let _ = copia_appunti(&breve.chars().take(1500).collect::<String>());
+                if let Some(f) = file_crash(app) {
+                    let _ = std::fs::remove_file(f);
+                }
+                notifiche::avviso(
+                    app,
+                    "Crash copiato negli appunti",
+                    &breve.chars().take(200).collect::<String>(),
+                );
+                refresh_tray(app);
+                show_main(app);
+                apri_pagina(app, "/tickets/");
+            } else {
+                notifiche::avviso(
+                    app,
+                    "Nessun crash da segnalare",
+                    "L'app non ha registrato errori gravi dall'ultima apertura.",
+                );
+                refresh_tray(app);
+            }
+        }
         "att_svuota" => {
             attivita::svuota(app);
             refresh_tray(app);
@@ -1525,6 +2067,12 @@ fn on_menu(app: &AppHandle, id: &str) {
                             let _ = ps.0.lock().unwrap().send(presenza::Msg::Spegni);
                         }
                     }
+                    if p == "chrome_compatto" {
+                        drop(pr);
+                        schede::aggiorna_prefs_chrome(app);
+                        refresh_tray(app);
+                        return;
+                    }
                     if p == "kiosk" {
                         drop(pr);
                         attiva_kiosk(app, preferenze::leggi(app).kiosk);
@@ -1532,6 +2080,140 @@ fn on_menu(app: &AppHandle, id: &str) {
                     }
                 }
                 refresh_tray(app);
+            } else if let Some(gr) = other.strip_prefix("mute1h:") {
+                if let Some(state) = app.try_state::<StatoPreferenze>() {
+                    let mut pr = state.0.lock().unwrap();
+                    pr.muta_gruppo_1h(gr);
+                    preferenze::salva(app, &pr);
+                }
+                refresh_tray(app);
+            } else if let Some(rest) = other.strip_prefix("mute:") {
+                /* mute:<gruppo>:<900|3600|domani|0> */
+                let mut parts = rest.splitn(2, ':');
+                if let (Some(gruppo), Some(quanto)) = (parts.next(), parts.next()) {
+                    if let Some(state) = app.try_state::<StatoPreferenze>() {
+                        let mut pr = state.0.lock().unwrap();
+                        match quanto {
+                            "0" | "off" | "clear" => pr.muta_gruppo_sec(gruppo, 0),
+                            "900" | "15m" => pr.muta_gruppo_sec(gruppo, 900),
+                            "3600" | "1h" => pr.muta_gruppo_sec(gruppo, 3600),
+                            "domani" => pr.muta_gruppo_domani(gruppo),
+                            _ => {}
+                        }
+                        preferenze::salva(app, &pr);
+                    }
+                    refresh_tray(app);
+                }
+            } else if let Some(rest) = other.strip_prefix("silenzio_custom:") {
+                /* silenzio_custom:<da>:<a>  e attiva indice 4 */
+                let mut parts = rest.splitn(2, ':');
+                if let (Some(da_s), Some(a_s)) = (parts.next(), parts.next()) {
+                    if let (Ok(da), Ok(a)) = (da_s.parse::<u8>(), a_s.parse::<u8>()) {
+                        if let Some(state) = app.try_state::<StatoPreferenze>() {
+                            let mut pr = state.0.lock().unwrap();
+                            pr.silenzio = 4;
+                            pr.silenzio_da = da.min(23);
+                            pr.silenzio_a = a.min(23);
+                            preferenze::salva(app, &pr);
+                        }
+                        refresh_tray(app);
+                    }
+                }
+            } else if let Some(v) = other.strip_prefix("avvio_pagina:") {
+                if let Some(state) = app.try_state::<StatoPreferenze>() {
+                    let mut pr = state.0.lock().unwrap();
+                    pr.set_avvio_pagina(v);
+                    preferenze::salva(app, &pr);
+                }
+                refresh_tray(app);
+            } else if let Some(v) = other.strip_prefix("chiudi_finestra:") {
+                if let Some(state) = app.try_state::<StatoPreferenze>() {
+                    let mut pr = state.0.lock().unwrap();
+                    pr.set_chiudi_finestra(v);
+                    preferenze::salva(app, &pr);
+                }
+                refresh_tray(app);
+            } else if let Some(on) = bool_on_off(other, "ripristina_schede") {
+                if let Some(state) = app.try_state::<StatoPreferenze>() {
+                    let mut pr = state.0.lock().unwrap();
+                    pr.ripristina_schede = on;
+                    preferenze::salva(app, &pr);
+                }
+                refresh_tray(app);
+            } else if let Some(on) = bool_on_off(other, "toast_solo_sfondo") {
+                if let Some(state) = app.try_state::<StatoPreferenze>() {
+                    let mut pr = state.0.lock().unwrap();
+                    pr.toast_solo_sfondo = on;
+                    preferenze::salva(app, &pr);
+                }
+                refresh_tray(app);
+            } else if let Some(on) = bool_on_off(other, "badge_taskbar") {
+                if let Some(state) = app.try_state::<StatoPreferenze>() {
+                    let mut pr = state.0.lock().unwrap();
+                    pr.badge_taskbar = on;
+                    preferenze::salva(app, &pr);
+                }
+                set_unread(app.clone(), UNREAD.load(Ordering::Relaxed));
+                refresh_tray(app);
+            } else if let Some(on) = bool_on_off(other, "badge_chrome") {
+                if let Some(state) = app.try_state::<StatoPreferenze>() {
+                    let mut pr = state.0.lock().unwrap();
+                    pr.badge_chrome = on;
+                    preferenze::salva(app, &pr);
+                }
+                schede::notify_unread(app);
+                refresh_tray(app);
+            } else if let Some(on) = bool_on_off(other, "badge_lampeggio") {
+                if let Some(state) = app.try_state::<StatoPreferenze>() {
+                    let mut pr = state.0.lock().unwrap();
+                    pr.badge_lampeggio = on;
+                    preferenze::salva(app, &pr);
+                }
+                refresh_tray(app);
+            } else if let Some(on) = bool_on_off(other, "link_nuova_scheda") {
+                if let Some(state) = app.try_state::<StatoPreferenze>() {
+                    let mut pr = state.0.lock().unwrap();
+                    pr.link_nuova_scheda = on;
+                    preferenze::salva(app, &pr);
+                }
+                schede::applica_link_nuova_scheda(app);
+                refresh_tray(app);
+            } else if let Some(tm) = other.strip_prefix("tema:") {
+                let cur = preferenze::leggi(app).tema;
+                if tm == "light" || tm == "dark" {
+                    if cur != tm {
+                        if let Some(state) = app.try_state::<StatoPreferenze>() {
+                            let mut pr = state.0.lock().unwrap();
+                            pr.set_tema(tm);
+                            preferenze::salva(app, &pr);
+                        }
+                        schede::aggiorna_prefs_chrome(app);
+                        refresh_tray(app);
+                    }
+                }
+            } else if let Some(z) = other.strip_prefix("zoom:") {
+                let cur = preferenze::leggi(app).zoom;
+                let next = match z {
+                    "+" => cur + 0.1,
+                    "-" => cur - 0.1,
+                    "0" | "reset" => 1.0,
+                    _ => cur,
+                };
+                set_zoom(app.clone(), next);
+                refresh_tray(app);
+            } else if other == "test_suono" || other.starts_with("test_suono:") {
+                let g = other.strip_prefix("test_suono:").filter(|s| !s.is_empty());
+                notifiche::prova(app, g);
+            } else if let Some(rest) = other.strip_prefix("suono:") {
+                /* suono:<gruppo>:<SoundId>  es. suono:ticket:IM */
+                let mut parts = rest.splitn(2, ':');
+                if let (Some(gruppo), Some(suono)) = (parts.next(), parts.next()) {
+                    if let Some(state) = app.try_state::<StatoPreferenze>() {
+                        let mut pr = state.0.lock().unwrap();
+                        pr.set_suono_gruppo(gruppo, suono);
+                        preferenze::salva(app, &pr);
+                    }
+                }
             }
         }
     }
@@ -1663,7 +2345,7 @@ pub fn run() {
         /* una sola app aperta: riaprirla porta davanti quella che c'è (e passa i link viniliecaffe://) */
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             show_main(app);
-            if let Some(link) = argv.iter().find(|a| a.starts_with("viniliecaffe://")) {
+            if let Some(link) = argv.iter().find(|a| link_nostro(a)) {
                 open_deep_link(app, link);
             }
         }))
@@ -1731,8 +2413,13 @@ pub fn run() {
             apri_store,
             menu_stato,
             menu_azione,
+            prefs_azione,
             menu_misura,
             menu_chiudi,
+            schede_impostazioni,
+            schede_scorciatoie,
+            chrome_set_view_as,
+            schede_view_as,
             finestra,
             finestra_stato,
             schede_lista,
@@ -1743,7 +2430,21 @@ pub fn run() {
             schede_avanti,
             schede_cerca,
             schede_notif,
-            schede_meta
+            schede_nav,
+            schede_meta,
+            schede_home,
+            schede_ricarica,
+            schede_riordina,
+            schede_succ,
+            schede_prec,
+            schede_chiudi_attiva,
+            schede_esterno,
+            schede_url,
+            schede_chrome_menu,
+            set_zoom,
+            get_chrome_prefs,
+            condividi_pagina,
+            presenza_voce
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -1770,8 +2471,8 @@ pub fn run() {
             create_main_window(&handle)?;
             /* barra delle applicazioni: tasti sotto l'anteprima e menu col tasto destro */
             barra::installa(&handle);
-            /* aperta da un link viniliecaffe:// o dal menu della barra ad app chiusa */
-            if let Some(link) = std::env::args().find(|a| a.starts_with("viniliecaffe://")) {
+            /* aperta da viniliecaffe://, https://vinili.xyz/… o menu barra */
+            if let Some(link) = std::env::args().find(|a| link_nostro(&a)) {
                 open_deep_link(&handle, &link);
             }
 
@@ -1834,14 +2535,27 @@ pub fn run() {
         .on_window_event(|window, event| match event {
             /* chiudere la finestra la nasconde: l'app resta vicino all'orologio per le notifiche */
             WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
-                api.prevent_close();
                 let app = window.app_handle();
                 if kiosk_attivo(app) {
+                    api.prevent_close();
                     let _ = window.set_fullscreen(true);
                     let _ = window.show();
                     let _ = window.set_focus();
                     return;
                 }
+                let esci = preferenze::leggi(app).chiudi_finestra == "esci";
+                if esci {
+                    api.prevent_close();
+                    if film_pip::aperta(app) {
+                        /* stesso flusso del tray «Esci»: primo click nasconde, secondo spegne */
+                        on_menu(app, "esci");
+                    } else {
+                        FILM_ESCI_ARMATO.store(false, Ordering::Relaxed);
+                        app.exit(0);
+                    }
+                    return;
+                }
+                api.prevent_close();
                 hide_main(app);
                 /* con «Vinili Film» aperto non chiudiamo il film: serve a Discord */
                 if !HIDE_HINT_SHOWN.swap(true, Ordering::Relaxed) {

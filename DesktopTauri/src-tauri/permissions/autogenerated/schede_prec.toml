@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schede-prec"
+description = "Enables the schede_prec command without any pre-configured scope."
+commands.allow = ["schede_prec"]
+
+[[permission]]
+identifier = "deny-schede-prec"
+description = "Denies the schede_prec command without any pre-configured scope."
+commands.deny = ["schede_prec"]

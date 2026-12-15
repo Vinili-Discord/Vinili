@@ -317,7 +317,9 @@ mod win {
         /* le icone delle voci stanno accanto all'eseguibile (installabile e Store), nella cartella icone-barra */
         let cartella_icone = exe_path.parent().map(|d| d.join("icone-barra"));
         /* solo pagine aperte a tutti: il menu si vede anche senza accesso e ad app chiusa */
-        let voci: [(&str, &str, &str); 4] = [
+        let voci: [(&str, &str, &str); 6] = [
+            ("Home", "viniliecaffe://home/", "home.ico"),
+            ("Nuova scheda", "viniliecaffe://azione/nuova", "nuova.ico"),
             ("Giochi del giorno", "viniliecaffe://quiz/", "giochi.ico"),
             ("Classifiche", "viniliecaffe://classifiche/", "classifiche.ico"),
             ("Il mio profilo", "viniliecaffe://profilo/", "profilo.ico"),
@@ -355,7 +357,7 @@ mod win {
     pub fn installa(app: &AppHandle) {
         let _ = APP.set(app.clone());
         let _ = jump_list();
-        let Some(w) = app.get_webview_window("main") else {
+        let Some(w) = app.get_window(crate::schede::WIN) else {
             return;
         };
         let Ok(h) = w.hwnd() else { return };

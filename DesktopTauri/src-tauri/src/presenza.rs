@@ -43,6 +43,7 @@ pub enum Msg {
         suona: bool,
         tempi: Option<(i64, i64)>,
     },
+    Voce { on: bool, label: String },
     Spegni,
 }
 
@@ -80,6 +81,7 @@ fn ciclo(rx: Receiver<Msg>) {
     let mut ultimo_tentativo: Option<Instant> = None;
     let mut ultima: Option<(String, String)> = None;
     let mut in_ascolto: Option<Brano> = None;
+    let mut in_voce: Option<String> = None;
     loop {
         let msg = match rx.recv_timeout(Duration::from_secs(30)) {
             Ok(m) => Some(m),
@@ -108,6 +110,18 @@ fn ciclo(rx: Receiver<Msg>) {
                     ultima = Some((String::new(), "/".to_string()));
                 }
             }
+            Some(Msg::Voce { on, label }) => {
+                in_voce = if on {
+                    let t = label.chars().take(120).collect::<String>();
+                    if t.trim().is_empty() {
+                        None
+                    } else {
+                        Some(t)
+                    }
+                } else {
+                    None
+                };
+            }
             None => {}
         }
         let Some((titolo, percorso)) = ultima.clone() else {
@@ -123,10 +137,7 @@ fn ciclo(rx: Receiver<Msg>) {
                 continue;
             }
             ultimo_tentativo = Some(Instant::now());
-            let mut c = match DiscordIpcClient::new(CLIENT_ID) {
-                Ok(c) => c,
-                Err(_) => continue,
-            };
+            let mut c = DiscordIpcClient::new(CLIENT_ID);
             if c.connect().is_err() {
                 continue;
             }
@@ -145,16 +156,20 @@ fn ciclo(rx: Receiver<Msg>) {
             activity::Button::new("Entra nel server", INVITO),
         ];
         let sotto = format!("Vinili · {pagina}");
+        /* name forza «Vinili» al posto del nome app sul Portal («Vinili & Caffè») */
         let attivita = match &in_ascolto {
             /* «Sta ascoltando Vinili»: brano, artista, copertina e barra di avanzamento */
             Some(b) => {
                 let mut tempi = activity::Timestamps::new();
                 if let Some((da, a)) = b.tempi {
+                    /* Discord RPC: secondi Unix (non ms) */
                     tempi = tempi.start(da).end(a);
                 }
                 let artista = if b.artista.trim().is_empty() { "Vinili" } else { b.artista.as_str() };
                 activity::Activity::new()
+                    .name("Vinili")
                     .activity_type(activity::ActivityType::Listening)
+                    .status_display_type(activity::StatusDisplayType::Name)
                     .details(&b.titolo)
                     .state(artista)
                     .timestamps(tempi)
@@ -167,7 +182,28 @@ fn ciclo(rx: Receiver<Msg>) {
                     )
                     .buttons(bottoni)
             }
+            None if in_voce.as_ref().is_some_and(|l| !l.trim().is_empty()) => {
+                let etichetta = in_voce.as_ref().unwrap();
+                activity::Activity::new()
+                    .name("Vinili")
+                    .activity_type(activity::ActivityType::Playing)
+                    .status_display_type(activity::StatusDisplayType::Name)
+                    .details("In vocale")
+                    .state(etichetta)
+                    .timestamps(activity::Timestamps::new().start(inizio))
+                    .assets(
+                        activity::Assets::new()
+                            .large_image(LOGO)
+                            .large_text("Vinili")
+                            .small_image(LOGO)
+                            .small_text(&sotto),
+                    )
+                    .buttons(bottoni)
+            }
             None => activity::Activity::new()
+                .name("Vinili")
+                .activity_type(activity::ActivityType::Playing)
+                .status_display_type(activity::StatusDisplayType::Name)
                 .details("Su Vinili")
                 .state(&pagina)
                 .timestamps(activity::Timestamps::new().start(inizio))

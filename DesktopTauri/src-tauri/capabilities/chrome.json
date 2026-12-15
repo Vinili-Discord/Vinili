@@ -2,7 +2,8 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "chrome",
   "description": "Barra schede Discord-like (chrome.html): frecce, cerca, schede, notifiche, controlli finestra.",
-  "windows": ["chrome"],
+  "windows": [],
+  "webviews": ["chrome"],
   "permissions": [
     "core:default",
     "allow-finestra",
@@ -14,6 +15,21 @@
     "allow-schede-indietro",
     "allow-schede-avanti",
     "allow-schede-cerca",
-    "allow-schede-notif"
+    "allow-schede-notif",
+    "allow-schede-home",
+    "allow-schede-ricarica",
+    "allow-schede-riordina",
+    "allow-schede-succ",
+    "allow-schede-prec",
+    "allow-schede-chiudi-attiva",
+    "allow-schede-esterno",
+    "allow-schede-url",
+    "allow-schede-chrome-menu",
+    "allow-schede-impostazioni",
+    "allow-schede-scorciatoie",
+    "allow-schede-view-as",
+    "allow-set-zoom",
+    "allow-get-chrome-prefs",
+    "allow-prefs-azione"
   ]
 }

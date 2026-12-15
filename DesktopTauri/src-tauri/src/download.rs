@@ -27,7 +27,7 @@ impl Default for Stato {
 
 pub struct StatoDownload(pub Mutex<Stato>);
 
-fn cartella() -> Option<PathBuf> {
+fn cartella_default() -> Option<PathBuf> {
     #[cfg(windows)]
     {
         let home = std::env::var_os("USERPROFILE")?;
@@ -37,6 +37,51 @@ fn cartella() -> Option<PathBuf> {
     {
         let home = std::env::var_os("HOME")?;
         Some(PathBuf::from(home).join("Downloads").join("Vinili"))
+    }
+}
+
+fn cartella(app: &AppHandle) -> Option<PathBuf> {
+    let custom = crate::preferenze::leggi(app).download_dir;
+    let t = custom.trim();
+    if !t.is_empty() {
+        let p = PathBuf::from(t);
+        if p.is_absolute() {
+            return Some(p);
+        }
+    }
+    cartella_default()
+}
+
+/// Percorso effettivo (per menu_stato / UI).
+pub fn percorso_cartella(app: &AppHandle) -> String {
+    cartella(app)
+        .map(|p| p.display().to_string())
+        .unwrap_or_default()
+}
+
+/// Dialog cartella → salva in preferenze.
+pub fn scegli_cartella(app: &AppHandle) -> Option<String> {
+    let start = cartella(app);
+    let mut dlg = rfd::FileDialog::new().set_title("Cartella download Vinili");
+    if let Some(p) = start {
+        dlg = dlg.set_directory(p);
+    }
+    let picked = dlg.pick_folder()?;
+    let s = picked.display().to_string();
+    if let Some(state) = app.try_state::<crate::preferenze::StatoPreferenze>() {
+        let mut pr = state.0.lock().unwrap();
+        pr.set_download_dir(&s);
+        crate::preferenze::salva(app, &pr);
+    }
+    let _ = std::fs::create_dir_all(&picked);
+    Some(s)
+}
+
+pub fn reset_cartella(app: &AppHandle) {
+    if let Some(state) = app.try_state::<crate::preferenze::StatoPreferenze>() {
+        let mut pr = state.0.lock().unwrap();
+        pr.set_download_dir("");
+        crate::preferenze::salva(app, &pr);
     }
 }
 
@@ -93,7 +138,7 @@ pub fn salva_url(app: &AppHandle, url: String, nome: Option<String>) -> Result<S
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("solo http(s)".into());
     }
-    let dir = cartella().ok_or("cartella Download non trovata")?;
+    let dir = cartella(app).ok_or("cartella Download non trovata")?;
     let _ = std::fs::create_dir_all(&dir);
     let file = nome_sicuro(&nome.unwrap_or_else(|| nome_da_url(&url)));
     let dest = dir.join(&file);
@@ -145,7 +190,7 @@ pub fn salva_url(app: &AppHandle, url: String, nome: Option<String>) -> Result<S
 /// Salva bytes (base64) nella cartella Download.
 pub fn salva_bytes(app: &AppHandle, nome: String, base64: String) -> Result<String, String> {
     use base64::Engine;
-    let dir = cartella().ok_or("cartella Download non trovata")?;
+    let dir = cartella(app).ok_or("cartella Download non trovata")?;
     let _ = std::fs::create_dir_all(&dir);
     let file = nome_sicuro(&nome);
     let dest = dir.join(&file);
@@ -164,7 +209,7 @@ pub fn salva_bytes(app: &AppHandle, nome: String, base64: String) -> Result<Stri
 
 /// Apre la cartella Download dell'app.
 pub fn apri_cartella(app: &AppHandle) {
-    if let Some(dir) = cartella() {
+    if let Some(dir) = cartella(app) {
         let _ = std::fs::create_dir_all(&dir);
         let _ = app.opener().open_path(dir.display().to_string(), None::<&str>);
     }

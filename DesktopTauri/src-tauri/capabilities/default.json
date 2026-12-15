@@ -55,6 +55,23 @@
     "allow-apri-store",
     "allow-finestra",
     "allow-finestra-stato",
-    "allow-schede-meta"
+    "allow-schede-meta",
+    "allow-schede-nav",
+    "allow-schede-nuova",
+    "allow-schede-chiudi-attiva",
+    "allow-schede-ricarica",
+    "allow-schede-home",
+    "allow-schede-succ",
+    "allow-schede-prec",
+    "allow-schede-cerca",
+    "allow-schede-scorciatoie",
+    "allow-chrome-set-view-as",
+    "allow-schede-view-as",
+    "allow-set-zoom",
+    "allow-get-chrome-prefs",
+    "allow-condividi-pagina",
+    "allow-presenza-voce",
+    "allow-menu-stato",
+    "allow-prefs-azione"
   ]
 }

@@ -1,6 +1,6 @@
 [package]
 name = "vinili"
-version = "0.6.17"
+version = "0.6.18"
 description = "Vinili per computer"
 authors = ["Vinili"]
 edition = "2021"
@@ -28,8 +28,9 @@ base64 = "0.22"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-global-shortcut = "2"
-discord-rich-presence = "0.2"
+discord-rich-presence = "1.1"
 tokio = { version = "1", features = ["time"] }
+rfd = "0.15"
 
 [target."cfg(windows)".dependencies]
 tauri-winrt-notification = "0.8"
@@ -60,6 +61,9 @@ windows = { version = "0.62", features = [
   "ApplicationModel",
   # ora locale (orario silenzioso)
   "Win32_System_SystemInformation",
+  # appunti (condividi pagina)
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
 ] }
 
 [profile.release]
@@ -68,4 +72,16 @@ codegen-units = 8
 lto = "thin"
 opt-level = "s"
 panic = "abort"
+strip = true
+# rebuild incrementali meno dolorosi (Store / pubblica-download)
+incremental = true
+
+# Iterazione locale: niente LTO, niente ottimizzazione size → minuti, non un quarto d’ora.
+# Uso: node scripts/build-rapido.mjs   (oppure tauri build --no-bundle -- --profile release-fast)
+[profile.release-fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+opt-level = 2
+incremental = true
 strip = true

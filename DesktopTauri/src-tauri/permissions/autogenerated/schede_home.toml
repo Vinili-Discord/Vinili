@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schede-home"
+description = "Enables the schede_home command without any pre-configured scope."
+commands.allow = ["schede_home"]
+
+[[permission]]
+identifier = "deny-schede-home"
+description = "Denies the schede_home command without any pre-configured scope."
+commands.deny = ["schede_home"]

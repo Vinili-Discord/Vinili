@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schede-riordina"
+description = "Enables the schede_riordina command without any pre-configured scope."
+commands.allow = ["schede_riordina"]
+
+[[permission]]
+identifier = "deny-schede-riordina"
+description = "Denies the schede_riordina command without any pre-configured scope."
+commands.deny = ["schede_riordina"]

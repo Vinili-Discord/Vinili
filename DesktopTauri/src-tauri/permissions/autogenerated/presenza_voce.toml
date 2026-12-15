@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-presenza-voce"
+description = "Enables the presenza_voce command without any pre-configured scope."
+commands.allow = ["presenza_voce"]
+
+[[permission]]
+identifier = "deny-presenza-voce"
+description = "Denies the presenza_voce command without any pre-configured scope."
+commands.deny = ["presenza_voce"]
