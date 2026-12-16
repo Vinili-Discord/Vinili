@@ -21,6 +21,10 @@ pub const CHROME_H: f64 = 36.0;
 const CHROME_H_COMPACT: f64 = 28.0;
 const MAX_SCHEDE: usize = 8;
 fn chrome_h(app: &AppHandle) -> f64 {
+    /* F11 / kiosk: niente barra — la scheda riempie tutta la finestra. */
+    if crate::app_fullscreen_attivo() || crate::kiosk_attivo(app) {
+        return 0.0;
+    }
     if preferenze::leggi(app).chrome_compatto {
         CHROME_H_COMPACT
     } else {

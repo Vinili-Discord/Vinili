@@ -54,6 +54,8 @@ static LAMPEGGIA: AtomicBool = AtomicBool::new(false);
 static ULTIMA: Mutex<String> = Mutex::new(String::new());
 /// Modalità serata attiva in questa sessione (argomento o preferenza).
 static KIOSK: AtomicBool = AtomicBool::new(false);
+/* Su Windows borderless `is_fullscreen()` è inaffidabile: F11 deve usare questo flag. */
+static APP_FULLSCREEN: AtomicBool = AtomicBool::new(false);
 
 /// Script messo in ogni pagina: crea window.vcDesktop (lo usa il sito), manda i link esterni nel browser,
 /// dice all'app su che pagina sei (per Discord) e mette in pausa animazioni ed effetti quando l'app è nascosta.
@@ -331,16 +333,37 @@ pub(crate) const BRIDGE_JS: &str = r#"
       call("chrome_set_view_as", { allowed: !!on });
     }
   };
-  /* schermo intero: F11 per tutta l'app; Escape lo toglie (come nel browser).
-     Un video a schermo intero (player del sito) porta a schermo intero anche la finestra. */
+  /* schermo intero: F11 = SOLO finestra OS (mai document.fullscreenElement della pagina).
+     Un video a schermo intero (player) allinea anche la finestra via fullscreenchange. */
   var isKiosk = function () { try { return /(?:^|[?&])app=kiosk(?:&|$)/.test(location.search); } catch (e) { return false; } };
+  var f11Lock = false;
   document.addEventListener("fullscreenchange", function () {
-    call("schermo_intero", { on: !!document.fullscreenElement });
+    /* WebView2 a volte forza comunque il FS HTML su F11: annullalo. */
+    if (f11Lock && document.fullscreenElement) {
+      try { document.exitFullscreen(); } catch (e) {}
+      return;
+    }
+    if (!f11Lock) call("schermo_intero", { on: !!document.fullscreenElement });
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "F11") {
       e.preventDefault();
-      if (!isKiosk()) call("schermo_intero", { on: null });
+      e.stopImmediatePropagation();
+      if (isKiosk()) return;
+      f11Lock = true;
+      var go = function () {
+        call("schermo_intero", { on: null });
+        setTimeout(function () { f11Lock = false; }, 450);
+      };
+      if (document.fullscreenElement) {
+        try {
+          var p = document.exitFullscreen();
+          if (p && typeof p.then === "function") p.catch(function () {}).then(go);
+          else go();
+        } catch (err) { go(); }
+      } else {
+        go();
+      }
       return;
     }
     /* Escape: togli lo schermo intero della finestra (F11). Con FS HTML ci pensa il browser (+ fullscreenchange). */
@@ -598,6 +621,25 @@ pub(crate) fn main_os_window(app: &AppHandle) -> Option<Window> {
     app.get_window(schede::WIN)
 }
 
+pub(crate) fn app_fullscreen_attivo() -> bool {
+    APP_FULLSCREEN.load(Ordering::Relaxed)
+}
+
+fn applica_fullscreen(w: &Window, on: bool) {
+    let _ = w.set_fullscreen(on);
+    APP_FULLSCREEN.store(on, Ordering::Relaxed);
+    let app = w.app_handle();
+    /* Multi-webview: nascondi la barra chrome e ridai tutto lo spazio alla scheda. */
+    if let Some(chrome) = app.get_webview(schede::CHROME) {
+        if on {
+            let _ = chrome.hide();
+        } else if !kiosk_attivo(&app) {
+            let _ = chrome.show();
+        }
+    }
+    schede::layout(&app);
+}
+
 /// Finestra principale legacy (kiosk) oppure niente — per API che vogliono ancora WebviewWindow.
 pub(crate) fn main_webview_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window("main")
@@ -621,8 +663,9 @@ fn with_main_window(app: &AppHandle, f: impl FnOnce(&WebviewWindow)) {
 
 pub(crate) fn show_main(app: &AppHandle) {
     if let Some(w) = main_os_window(app) {
-        if !kiosk_attivo(app) {
-            let _ = w.set_fullscreen(false);
+        /* Non spegnere lo schermo intero F11: solo kiosk forza FS. */
+        if kiosk_attivo(app) {
+            applica_fullscreen(&w, true);
         }
         let _ = w.unminimize();
         let _ = w.show();
@@ -639,8 +682,8 @@ pub(crate) fn show_main(app: &AppHandle) {
         }
     } else {
         with_main_window(app, |w| {
-            if !kiosk_attivo(app) {
-                let _ = w.set_fullscreen(false);
+            if kiosk_attivo(app) {
+                let _ = w.set_fullscreen(true);
             }
             let _ = w.unminimize();
             let _ = w.show();
@@ -999,7 +1042,7 @@ fn attiva_kiosk(app: &AppHandle, on: bool) {
         preferenze::salva(app, &pr);
     }
     if let Some(w) = main_os_window(app) {
-        let _ = w.set_fullscreen(on);
+        applica_fullscreen(&w, on);
         let _ = w.set_skip_taskbar(on);
         let _ = w.show();
         let _ = w.set_focus();
@@ -1251,14 +1294,16 @@ fn file_crash(app: &AppHandle) -> Option<std::path::PathBuf> {
 #[tauri::command]
 fn schermo_intero(app: AppHandle, on: Option<bool>) {
     if let Some(w) = main_os_window(&app) {
-        let ora = w.is_fullscreen().unwrap_or(false);
+        /* Non fidarsi di is_fullscreen su borderless Win: altrimenti F11 “toglie” uno stato fantasma e non entra. */
+        let ora = APP_FULLSCREEN.load(Ordering::Relaxed);
         let voglio = on.unwrap_or(!ora);
         if !voglio && kiosk_attivo(&app) {
             return;
         }
-        if on.is_some() || voglio != ora {
-            let _ = w.set_fullscreen(voglio);
+        if voglio == ora && on.is_none() {
+            return;
         }
+        applica_fullscreen(&w, voglio);
     }
 }
 
@@ -1300,7 +1345,8 @@ fn finestra_stato(app: AppHandle) -> StatoFinestra {
     let w = main_os_window(&app);
     StatoFinestra {
         massimizzata: w.as_ref().and_then(|x| x.is_maximized().ok()).unwrap_or(false),
-        schermo_intero: w.as_ref().and_then(|x| x.is_fullscreen().ok()).unwrap_or(false),
+        schermo_intero: APP_FULLSCREEN.load(Ordering::Relaxed)
+            || w.as_ref().and_then(|x| x.is_fullscreen().ok()).unwrap_or(false),
     }
 }
 
@@ -2006,7 +2052,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                 /* in serata: chiudere la finestra la riapre a schermo intero */
                 if let Some(w) = main_os_window(app) {
                     let _ = w.show();
-                    let _ = w.set_fullscreen(true);
+                    applica_fullscreen(&w, true);
                     let _ = w.set_focus();
                 }
             } else if film_pip::aperta(app) {
@@ -2538,7 +2584,7 @@ pub fn run() {
                 let app = window.app_handle();
                 if kiosk_attivo(app) {
                     api.prevent_close();
-                    let _ = window.set_fullscreen(true);
+                    applica_fullscreen(window, true);
                     let _ = window.show();
                     let _ = window.set_focus();
                     return;
