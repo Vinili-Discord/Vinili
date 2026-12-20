@@ -159,7 +159,7 @@ function isWorkflowRoleSlug(value?, doc?) {
   if (!v) return true;
   const type = String(doc?.workflowType || doc?.workflowKind || "").trim().toLowerCase();
   if (type && v === type) return true;
-  return /^(helper|partnermanager|partner manager|blogger)$/.test(v);
+  return /^(helper|partnermanager|partner manager|blogger|mchelper|helper minecraft)$/.test(v);
 }
 
 function readStoredSubject(doc?) {

@@ -57,8 +57,12 @@ async function scheduleMinuteHint(client?, hintChannelId?, durationMs?, channelI
   const delay = durationMs - beforeMs;
   if (delay < 5 * 1000) return null;
   const timer = setTimeout(async () => {
-    await sendMinigameMessage(mainChannel, { embeds: [buildMinuteHintEmbed(hintChannelId)] })
-      .catch(() => { });
+    const sent = await sendMinigameMessage(mainChannel, { embeds: [buildMinuteHintEmbed(hintChannelId)] })
+      .catch(() => null);
+    try {
+      const { noteSwHintMessage } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
+      await noteSwHintMessage(client, mainChannel, sent);
+    } catch (_) {}
   }, delay);
   timer.unref?.();
   return timer;
@@ -71,8 +75,12 @@ async function scheduleGenericHint(client?, channelId?, durationMs?, hintText?) 
   if (!channel) return null;
   const delay = durationMs - 60 * 1000;
   const timer = setTimeout(async () => {
-    await sendMinigameMessage(channel, { embeds: [buildGenericHintEmbed(hintText)] })
-      .catch(() => { });
+    const sent = await sendMinigameMessage(channel, { embeds: [buildGenericHintEmbed(hintText)] })
+      .catch(() => null);
+    try {
+      const { noteSwHintMessage } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
+      await noteSwHintMessage(client, channel, sent);
+    } catch (_) {}
   }, delay);
   timer.unref?.();
   return timer;

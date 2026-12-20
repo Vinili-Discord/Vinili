@@ -9,6 +9,9 @@ let lastGroqStartAt = 0;
 let groqChain = Promise.resolve();
 let lastRateLimitLogAt = 0;
 let localDownUntil = 0;
+/* OpenAI billing morto / quota: non martellare a ogni clip. */
+let openaiDownUntil = 0;
+let lastOpenaiBillingLogAt = 0;
 
 type ProviderKind = "local" | "groq" | "openai";
 type Provider = { kind: ProviderKind; apiKey: string; baseUrl?: string };
@@ -29,17 +32,17 @@ function resolveTranscriptionProvider(preferred?): Provider | null {
   const localUrl = localWhisperBaseUrl();
   const pref = String(preferred || "auto").toLowerCase();
   if (pref === "local" && localUrl) return { kind: "local", apiKey: "local", baseUrl: localUrl };
-  if (pref === "openai" && openaiKey) return { kind: "openai", apiKey: openaiKey };
+  if (pref === "openai" && openaiKey && Date.now() >= openaiDownUntil) return { kind: "openai", apiKey: openaiKey };
   if (pref === "groq" && groqKey) return { kind: "groq", apiKey: groqKey };
   /* auto: Groq large-v3 (qualità), poi OpenAI, locale solo se cloud giù / RPM. */
   if (pref === "auto" || !pref) {
     if (groqKey && Date.now() >= groqCooldownUntil) return { kind: "groq", apiKey: groqKey };
-    if (openaiKey) return { kind: "openai", apiKey: openaiKey };
+    if (openaiKey && Date.now() >= openaiDownUntil) return { kind: "openai", apiKey: openaiKey };
     if (localUrl && Date.now() >= localDownUntil) return { kind: "local", apiKey: "local", baseUrl: localUrl };
     if (groqKey) return { kind: "groq", apiKey: groqKey };
   }
   if (groqKey) return { kind: "groq", apiKey: groqKey };
-  if (openaiKey) return { kind: "openai", apiKey: openaiKey };
+  if (openaiKey && Date.now() >= openaiDownUntil) return { kind: "openai", apiKey: openaiKey };
   if (localUrl && Date.now() >= localDownUntil) return { kind: "local", apiKey: "local", baseUrl: localUrl };
   return null;
 }
@@ -55,17 +58,35 @@ function markGroqCooldown(ms?, fromApi = false) {
   /* Free tier 20 RPM: dopo un 429 meglio pausare ≥15s, non 3.5s. */
   const wait = Math.max(15_000, Math.min(GROQ_MAX_COOLDOWN_MS, Number(ms) || 20_000));
   const until = Date.now() + wait;
-  /* una riga sola quando la pausa diventa lunga (non a ogni tentativo) */
-  if (fromApi && wait >= 60_000 && until > groqCooldownUntil + 60_000) {
-    const ora = new Date(until).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
-    global.logger?.warn?.(`[clip] trascrizione voce in pausa: limite Groq raggiunto, riprende alle ${ora}`);
-  }
   groqCooldownUntil = Math.max(groqCooldownUntil, until);
 }
 
 function markLocalDown(ms?) {
   const wait = Math.max(5_000, Math.min(120_000, Number(ms) || 20_000));
   localDownUntil = Math.max(localDownUntil, Date.now() + wait);
+}
+
+function isOpenaiBillingError(err?) {
+  const msg = String(err?.message || err || "");
+  return /billing_not_active|billing|insufficient_quota|account is not active/i.test(msg);
+}
+
+function markOpenaiDown(ms?, detail?) {
+  const wait = Math.max(30 * 60_000, Math.min(24 * 60 * 60_000, Number(ms) || 6 * 60 * 60_000));
+  const until = Date.now() + wait;
+  openaiDownUntil = Math.max(openaiDownUntil, until);
+  const now = Date.now();
+  if (now - lastOpenaiBillingLogAt < 30 * 60_000) return;
+  lastOpenaiBillingLogAt = now;
+  const ora = new Date(until).toLocaleTimeString("it-IT", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Rome",
+  });
+  global.logger?.warn?.(
+    `[clip] OpenAI STT disabilitato (billing/quota), riprova dopo le ${ora}:`,
+    String(detail || "").slice(0, 120),
+  );
 }
 
 /** «try again in 3.2s» / «7m23.5s» / «1h2m3s» / «450ms» → millisecondi. */
@@ -85,7 +106,7 @@ function parseRetryAfterMs(body?) {
 
 function isRateLimitError(err?) {
   const msg = String(err?.message || err || "");
-  return /rate_limit_exceeded|429|requests per minute|RPM|groq_slot_timeout/i.test(msg);
+  return /rate_limit_exceeded|429|requests per minute|RPM|groq_slot_timeout|groq_slot_busy/i.test(msg);
 }
 
 function isLocalUnavailableError(err?) {
@@ -209,10 +230,12 @@ async function postTranscriptionRequest({ provider, apiKey, baseUrl, filePath, l
     const groqModel = String(model || "").trim() || "whisper-large-v3";
     form.append("model", groqModel);
     await acquireGroqSlot(groqMaxWaitMs);
+    const groqTimeoutMs = Math.max(15_000, Number(process.env.GROQ_STT_TIMEOUT_MS) || 45_000);
     const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}` },
       body: form,
+      signal: AbortSignal.timeout(groqTimeoutMs),
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
@@ -226,10 +249,12 @@ async function postTranscriptionRequest({ provider, apiKey, baseUrl, filePath, l
   }
 
   form.append("model", String(model || "whisper-1").trim() || "whisper-1");
+  const openaiTimeoutMs = Math.max(15_000, Number(process.env.OPENAI_STT_TIMEOUT_MS) || 45_000);
   const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}` },
     body: form,
+    signal: AbortSignal.timeout(openaiTimeoutMs),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -254,12 +279,12 @@ function pickProviders(preferred?): Provider[] {
   };
   /* Groq first; locale solo se LOCAL_WHISPER_URL/ENABLED. Niente fallback a 8090 morto. */
   if (Date.now() < groqCooldownUntil) {
-    push(resolveTranscriptionProvider("openai"));
+    if (Date.now() >= openaiDownUntil) push(resolveTranscriptionProvider("openai"));
     push(resolveTranscriptionProvider("local"));
     push(resolveTranscriptionProvider("groq"));
   } else {
     push(resolveTranscriptionProvider("groq"));
-    push(resolveTranscriptionProvider("openai"));
+    if (Date.now() >= openaiDownUntil) push(resolveTranscriptionProvider("openai"));
     push(resolveTranscriptionProvider("local"));
   }
   return out;
@@ -301,9 +326,12 @@ async function transcribeClipAudioFile(filePath?, opts: Record<string, any> = {}
           logRateLimitOnce(`local_down ${err?.message || err}`);
           continue;
         }
-        if (provider.kind === "groq" && /groq_slot_busy/.test(String(err?.message || err))) continue;
         if (provider.kind === "groq" && isRateLimitError(err)) {
-          logRateLimitOnce(err?.message || err);
+          /* slot pieno / 429: niente warn a raffica, solo rate_limited in uscita */
+          continue;
+        }
+        if (provider.kind === "openai" && isOpenaiBillingError(err)) {
+          markOpenaiDown(6 * 60 * 60_000, err?.message || err);
           continue;
         }
         /* altri errori provider: prova il successivo se c’è */
@@ -342,7 +370,8 @@ async function transcribeClipAudioFile(filePath?, opts: Record<string, any> = {}
 
 function isSttGloballyRateLimited() {
   if (localWhisperBaseUrl() && Date.now() >= localDownUntil) return false;
-  return Date.now() < groqCooldownUntil && !resolveTranscriptionProvider("openai");
+  const openaiOk = Boolean(resolveTranscriptionProvider("openai")) && Date.now() >= openaiDownUntil;
+  return Date.now() < groqCooldownUntil && !openaiOk;
 }
 
 export = {

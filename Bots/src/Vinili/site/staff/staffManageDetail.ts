@@ -389,16 +389,15 @@ function buildProspectPexChoices(viewerMember?, { fromPartnerManager = false } =
     if (destRank >= 0 && !founder && (viewerRank < 0 || destRank >= viewerRank)) return;
     out.push({
       id: action,
-      label: `${fromLabel} → ${label}`,
+      /* label = destinazione; fromLabel separato per i bottoni Gestione */
+      label,
+      fromLabel,
       roleId,
       roleLabel: label,
     });
   };
-  push("pex_helper", "Helper", "Helper");
+  push("pex_staff", "Staff", "Discord Staff");
   if (founder) {
-    push("pex_mod", "Mod", "Moderator");
-    push("pex_senior_moderator", "SeniorModerator", "Senior Moderator");
-    push("pex_director", "Director", "Director");
     push("pex_admin", "Admin", "Admin");
     push("pex_manager", "Manager", "Manager");
   }
@@ -523,12 +522,13 @@ async function buildMemberDetail(guild?, targetMember?, pausedSet?, viewerMember
     canDepexLadder: Boolean(ladderRoleId && !depexLadderIsMember && canCareerTouch),
     canDepexPm: Boolean(memberIsPm(targetMember) && canCareerTouch),
     canDepexBlogger: Boolean(memberIsBlogger(targetMember) && canCareerTouch),
+    /* Solo blogger: basta «Depex Blogger»; depex completo è ridondante. */
     canDepexFull: Boolean(
       canCareerTouch &&
+        !isBloggerOnly &&
         (ladderRoleId ||
           memberIsPm(targetMember) ||
-          memberHasStaffRole(targetMember) ||
-          memberIsBlogger(targetMember)),
+          memberHasStaffRole(targetMember)),
     ),
     careerRankBlocked: !canCareerTouch,
     careerRankBlockMessage: canCareerTouch

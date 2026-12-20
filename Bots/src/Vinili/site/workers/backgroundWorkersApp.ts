@@ -48,7 +48,7 @@ async function main() {
     serverSelectionTimeoutMS: 12_000,
   });
   const client = await createSiteApiRestClient(config, token, {
-    restTimeoutMs: 12_000,
+    restTimeoutMs: 30_000,
     meAttempts: 5,
   });
   global.botClient = client;

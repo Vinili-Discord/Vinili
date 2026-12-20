@@ -105,8 +105,8 @@ export function FollowedListings() {
       {follows.map((f) => {
         const KindIcon = f.kind === "bot" ? Bot : Server;
         const href = f.slug
-          ? page(`/vetrina/scheda/?slug=${encodeURIComponent(f.slug)}`)
-          : page(`/vetrina/scheda/?id=${encodeURIComponent(f.listingId)}`);
+          ? page(`/vetrina/?t=scheda&slug=${encodeURIComponent(f.slug)}`)
+          : page(`/vetrina/?t=scheda&id=${encodeURIComponent(f.listingId)}`);
         return (
           <div
             key={f.id}

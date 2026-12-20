@@ -25,6 +25,7 @@ const { canPostStarWarsToGuildChat, getRuntimeFlags } = require("../../Utils/Eve
 const {
   SW_MALUS_INTERVAL_MS,
   isWithinStarWarsMalusHours,
+  assessStarWarsSpawnActivity,
 } = require("../../Utils/Minigames/starWarsMinigameHooks") as typeof import("../../Utils/Minigames/starWarsMinigameHooks");
 const { MINIGAME_EMBED_COLOR } = require(__eventCoreVinili("Minigames/services/minigameEmbeds"));
 const {
@@ -747,6 +748,30 @@ async function maybeAnnounceRandomMalus(client?) {
   if (!isWithinStarWarsMalusHours()) return { ok: false, error: "outside_hours" };
   const active = await getActiveMalusDoc();
   if (active) return { ok: false, error: "already_active" };
+  /* Stesso gate dei minigame: chat abbastanza viva + entrambe le fazioni (solo messaggi). */
+  try {
+    const cfg = getConfig(client) || {};
+    const swAct = await assessStarWarsSpawnActivity(client, {
+      ...cfg,
+      channelId: normalizeId(cfg.channelId) || chatChannelId(client, guildId),
+      guildId,
+      starWarsEventLive: true,
+    });
+    if (!swAct?.ok) {
+      return {
+        ok: false,
+        error: "insufficient_activity",
+        reason: swAct?.reason || "unknown",
+        band: swAct?.band,
+        count: swAct?.count,
+        minMessages: swAct?.minMessages,
+        present: swAct?.present,
+      };
+    }
+  } catch (err) {
+    global.logger?.warn?.("[SW Quiz Malus] activity gate:", (err as any)?.message || err);
+    return { ok: false, error: "activity_gate_error" };
+  }
   return announceAndActivateMalus(client, { force: false });
 }
 

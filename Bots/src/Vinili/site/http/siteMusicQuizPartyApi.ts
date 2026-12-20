@@ -26,7 +26,7 @@ async function loadPackTracksEnsured(slug: string) {
   }
   return loadPackTracks(slug);
 }
-const { ANSWER_MS, DIFF_MS, buildRounds, buildRoundsWithArtists, refreshPreviews, parseDifficulty } =
+const { ANSWER_MS, DIFF_MS, buildRounds, buildRoundsWithArtists, refreshPreviews, parseDifficulty, parseRoundCount } =
   require("./siteMusicQuizRounds") as typeof import("./siteMusicQuizRounds");
 const { broadcastSiteMusicQuizParty } =
   require("../suggestions/siteSuggestionsBroadcast") as typeof import("../suggestions/siteSuggestionsBroadcast");
@@ -72,6 +72,8 @@ type PartySettings = {
   answerMs: number;
   autoNext: boolean;
   presentationMode: boolean;
+  /** Quante domande a partita (10 / 15 / 20). */
+  roundCount: number;
   leaderboard: "always" | "end" | "never";
   queueActive: boolean;
   queueVisible: "all" | "host";
@@ -229,6 +231,7 @@ function defaultSettings(): PartySettings {
     answerMs: ANSWER_MS,
     autoNext: true,
     presentationMode: false,
+    roundCount: 10,
     leaderboard: "always",
     queueActive: true,
     queueVisible: "all",
@@ -552,10 +555,10 @@ function player(auth: any, nick?: string): PartyPlayer {
   };
 }
 
-async function loadRoundsForSlug(slug: string) {
+async function loadRoundsForSlug(slug: string, roundCount?: unknown) {
   const loaded = await loadPackTracksEnsured(slug);
   if (!loaded) return null;
-  const built = await buildRoundsWithArtists(loaded.tracks);
+  const built = await buildRoundsWithArtists(loaded.tracks, parseRoundCount(roundCount, 10));
   const rounds = built ? await refreshPreviews(built) : null;
   if (!rounds || rounds.length < 4) return null;
   return { loaded, rounds };
@@ -752,13 +755,15 @@ async function handleMusicQuizPartyActionPost(client?, req?, res?) {
   const auth = await requireMusicQuizHighStaff(client, req);
   if (sendAuthError(res, auth) || !auth.ok) return;
   const roomId = String(req.params?.roomId || "").trim();
-  const room = rooms.get(roomId);
+  pruneRooms();
+  const room = await revive(roomId, auth);
   if (!room) return res.status(404).json({ ok: false, error: "not_found", message: "Questa stanza non esiste più." });
   const body = req.body || {};
   const action = String(body.action || "").trim();
   const me = room.players.find((p) => p.userId === auth.userId);
   if (!me) return res.status(403).json({ ok: false, error: "not_in_room", message: "Non sei in questa stanza." });
   const isHost = room.hostId === auth.userId;
+  let yourAnswer: { correct: boolean } | undefined;
 
   if (action === "settings") {
     if (!isHost) return res.status(403).json({ ok: false, error: "host_only" });
@@ -768,6 +773,7 @@ async function handleMusicQuizPartyActionPost(client?, req?, res?) {
     if (s.answerMs != null) room.settings.answerMs = parseAnswerMs(s.answerMs);
     if (typeof s.autoNext === "boolean") room.settings.autoNext = s.autoNext;
     if (typeof s.presentationMode === "boolean") room.settings.presentationMode = s.presentationMode;
+    if (s.roundCount != null) room.settings.roundCount = parseRoundCount(s.roundCount, room.settings.roundCount || 10);
     if (s.leaderboard === "always" || s.leaderboard === "end" || s.leaderboard === "never") {
       room.settings.leaderboard = s.leaderboard;
     }
@@ -902,7 +908,7 @@ async function handleMusicQuizPartyActionPost(client?, req?, res?) {
     room.packTitle = head.title;
     room.packCover = head.cover;
     room.difficulty = head.difficulty;
-    const packData = await loadRoundsForSlug(head.packSlug);
+    const packData = await loadRoundsForSlug(head.packSlug, room.settings.roundCount);
     if (!packData) {
       return res.status(400).json({ ok: false, error: "not_enough_tracks", message: "Quiz non pronto." });
     }
@@ -918,14 +924,26 @@ async function handleMusicQuizPartyActionPost(client?, req?, res?) {
     if (!voters(room).some((p) => p.userId === auth.userId)) {
       return res.status(400).json({ ok: false, error: "host_presents", message: "Chi presenta non risponde." });
     }
+    const total = room.settings.answerMs || ANSWER_MS;
+    if (Date.now() > room.roundStartedAt + total + GRACE_MS) {
+      reveal(room);
+      return res.status(400).json({
+        ok: false,
+        error: "too_late",
+        message: "Tempo scaduto.",
+        room: publicRoom(room, auth.userId),
+      });
+    }
     const choice = Number(body.choice);
     if (!Number.isInteger(choice) || choice < 0 || choice > 3) return res.status(400).json({ ok: false, error: "bad_choice" });
-    const total = room.settings.answerMs || ANSWER_MS;
+    const round = room.rounds[room.roundIndex];
+    if (!round) return res.status(400).json({ ok: false, error: "bad_state", message: "Il turno è già chiuso." });
     if (me.choice == null) {
       me.choice = choice;
       const elapsed = Date.now() - room.roundStartedAt;
       me.answerMs = Math.min(Math.max(0, Number(body.ms) || elapsed), elapsed, total);
     }
+    yourAnswer = { correct: me.choice === round.correctIndex };
     const who = voters(room);
     if (who.length && who.every((p) => p.choice != null)) reveal(room);
   } else if (action === "reveal") {
@@ -942,7 +960,7 @@ async function handleMusicQuizPartyActionPost(client?, req?, res?) {
     if (room.status !== "finished") return res.status(400).json({ ok: false, error: "bad_state" });
     const head = room.queue[0];
     const slug = head?.packSlug || room.packSlug;
-    const packData = await loadRoundsForSlug(slug);
+    const packData = await loadRoundsForSlug(slug, room.settings.roundCount);
     if (!packData) return res.status(400).json({ ok: false, error: "not_enough_tracks" });
     room.rounds = packData.rounds;
     room.roundIndex = 0;
@@ -1000,7 +1018,11 @@ async function handleMusicQuizPartyActionPost(client?, req?, res?) {
 
   if (action !== "react") touch(room);
   broadcastSiteMusicQuizParty(roomId, action);
-  return res.json({ ok: true, room: publicRoom(room, auth.userId) });
+  return res.json({
+    ok: true,
+    room: publicRoom(room, auth.userId),
+    ...(yourAnswer ? { yourAnswer } : {}),
+  });
 }
 
 /** stanze pubbliche in attesa di giocatori */

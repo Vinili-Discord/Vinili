@@ -135,7 +135,9 @@ function collectStaffOrPmRoleIdsFromList(roleIds?) {
       IDs.roles?.Mod,
       IDs.roles?.SeniorModerator,
       IDs.roles?.Director,
-      IDs.roles?.HighStaff,
+      IDs.roles?.Admin,
+      IDs.roles?.Manager,
+      IDs.roles?.Founder,
       IDs.roles?.PartnerManager,
     ]
       .map((x?) => String(x || "").trim())

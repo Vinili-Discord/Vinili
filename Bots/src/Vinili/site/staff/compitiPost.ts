@@ -226,7 +226,7 @@ async function handleSiteStaffCompitiPost(client?, req?, res?) {
         return res.status(400).json({
           ok: false,
           error: "no_swaps",
-          message: "Nessuno scambio rimasto questo mese (1 base + bonus Staffer della settimana).",
+          message: "Nessuno scambio rimasto questo mese.",
         });
       }
       const map = await loadMap(guildId, viewerId);

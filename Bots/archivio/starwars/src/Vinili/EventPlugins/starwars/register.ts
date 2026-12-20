@@ -40,6 +40,12 @@ function registerStarWarsPlugin(client?) {
   } catch (err) {
     global.logger?.warn?.("[EventPlugin:starwars] gara remind:", err?.message || err);
   }
+  try {
+    const { startStarWarsAccademiaRemindLoop } = require("../../Services/Community/starWarsAccademiaRemindService") as typeof import("../../Services/Community/starWarsAccademiaRemindService");
+    startStarWarsAccademiaRemindLoop(client);
+  } catch (err) {
+    global.logger?.warn?.("[EventPlugin:starwars] accademia remind:", err?.message || err);
+  }
   if (String(process.env.BOOT_VERBOSE || "").trim() === "1") {
     global.logger?.info?.("[EventPlugin:starwars] registered");
   }

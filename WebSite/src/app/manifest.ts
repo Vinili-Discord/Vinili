@@ -18,6 +18,11 @@ export default function manifest(): MetadataRoute.Manifest {
         platform: "webapp",
         url: "https://www.vinili.xyz/manifest.webmanifest",
       },
+      {
+        platform: "windows",
+        id: "ViniliCaff.ViniliCaff_vyz88ex8a6sxw!App",
+        url: "https://apps.microsoft.com/detail/9PL71VFFNXRW",
+      },
     ],
     prefer_related_applications: false,
     /* icone servite dal sito: sulla CDN la 512 e la 192 maskable mancavano (404) e il popup «installa» mostrava un'immagine rotta */

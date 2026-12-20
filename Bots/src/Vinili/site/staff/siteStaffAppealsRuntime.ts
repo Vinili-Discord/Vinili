@@ -564,6 +564,137 @@ async function decideUnbanAppeal(guild?, userId?, messageId?, accept?, actorMemb
   return { ok: true, status: 200, message: "Richiesta unban rifiutata." };
 }
 
+function parseMcUuidFromAppealDoc(doc?) {
+  const fields = doc?.workflowFields;
+  if (fields && typeof fields === "object" && !Array.isArray(fields)) {
+    const fromField = String(fields.mcUuid || fields.mc_uuid || "").trim();
+    if (fromField) return fromField;
+  }
+  const content = String(doc?.content || doc?.body || "");
+  const m = content.match(/UUID\s*Minecraft\s*:\s*([0-9a-fA-F-]{32,36})/i);
+  return m ? String(m[1]).trim() : "";
+}
+
+function parseMcNameFromAppealDoc(doc?) {
+  const fields = doc?.workflowFields;
+  if (fields && typeof fields === "object" && !Array.isArray(fields)) {
+    const fromField = String(fields.mcName || fields.mc_name || "").trim();
+    if (fromField) return fromField;
+  }
+  const content = String(doc?.content || doc?.body || "");
+  const m = content.match(/Nick\s*Minecraft\s*:\s*([A-Za-z0-9_]{1,16})/i);
+  return m ? String(m[1]).trim() : "";
+}
+
+async function loadAppealWorkflowDoc(guildId?, messageId?) {
+  const gid = String(guildId || "").trim();
+  const mid = String(messageId || "").trim();
+  if (!gid || !mid) return null;
+  const { SiteDocument } = require("../../Community/schemas/communitySchemas") as typeof import("../../Community/schemas/communitySchemas");
+  return SiteDocument.findOne({
+    docType: WORKFLOW_DOC,
+    guildId: gid,
+    workflowQueue: "appelli",
+    workflowMessageId: mid,
+  })
+    .select("workflowKind workflowFields content body userId")
+    .lean()
+    .catch(() => null);
+}
+
+async function decideMcAppeal(guild?, userId?, messageId?, accept?, actorMember = null, kind = "mc_unban") {
+  const k = String(kind || "").trim().toLowerCase() === "mc_unmute" ? "mc_unmute" : "mc_unban";
+  const isMute = k === "mc_unmute";
+  const extras = appealActorExtras(actorMember);
+  const doc = await loadAppealWorkflowDoc(guild?.id, messageId);
+  const mcUuid = parseMcUuidFromAppealDoc(doc);
+  const mcName = parseMcNameFromAppealDoc(doc);
+
+  const syncWorkflow = async (accepted?) => {
+    try {
+      const { updateStaffWorkflowFromMessage } = require("../workflow/siteStaffWorkflowStore") as typeof import("../workflow/siteStaffWorkflowStore");
+      await updateStaffWorkflowFromMessage(
+        guild.id,
+        "appelli",
+        String(messageId),
+        accepted ? "accepted" : "rejected",
+        extras,
+      );
+    } catch (_) {}
+  };
+
+  if (accept) {
+    if (!mcUuid) {
+      return {
+        ok: false,
+        status: 400,
+        error: "missing_mc_uuid",
+        message: "UUID Minecraft mancante sulla pratica: impossibile aggiornare LiteBans.",
+      };
+    }
+    const { revokeBan, revokeMute } = require("./appeals/liteBansService") as typeof import("../staff/appeals/liteBansService");
+    const actorName = String(
+      actorMember?.displayName || actorMember?.user?.globalName || actorMember?.user?.username || "Website",
+    ).slice(0, 32);
+    const out = isMute
+      ? await revokeMute(mcUuid, {
+          byName: actorName,
+          byUuid: String(actorMember?.id || "CONSOLE"),
+          reason: "Appello sito accettato",
+        })
+      : await revokeBan(mcUuid, {
+          byName: actorName,
+          byUuid: String(actorMember?.id || "CONSOLE"),
+          reason: "Appello sito accettato",
+        });
+    if (!out?.ok) {
+      return {
+        ok: false,
+        status: Number(out?.status) || 500,
+        error: out?.error || "litebans_failed",
+        message: out?.message || "Impossibile aggiornare LiteBans.",
+      };
+    }
+    const title = isMute ? "Richiesta unmute Minecraft accettata" : "Richiesta unban Minecraft accettata";
+    const body = isMute
+      ? `Lo staff ha accettato la tua richiesta unmute Minecraft${mcName ? ` per ${mcName}` : ""}: il mute è stato revocato su LiteBans.`
+      : `Lo staff ha accettato la tua richiesta unban Minecraft${mcName ? ` per ${mcName}` : ""}: il ban è stato revocato su LiteBans.`;
+    await notifyAppealSubject(guild.id, userId, {
+      title,
+      body,
+      dedupeKey: `${k}-acc:${userId}:${messageId}`,
+      messageId,
+    }).catch(() => null);
+    {
+      const appeals = await getAppealsSettingsFresh(guild.id).catch(() => null);
+      const allowDm = isMute ? appeals?.dmOnApproveMute !== false : appeals?.dmOnApproveBan !== false;
+      if (allowDm) {
+        await sendAppealDecisionDm(guild, userId, { title, body }).catch(() => null);
+      }
+    }
+    await syncWorkflow(true);
+    return { ok: true, status: 200, message: out.message || (isMute ? "Unmute Minecraft completato." : "Unban Minecraft completato.") };
+  }
+
+  const rejectTitle = isMute ? "Richiesta unmute Minecraft rifiutata" : "Richiesta unban Minecraft rifiutata";
+  const rejectBody =
+    "Lo staff ha rifiutato la tua richiesta Minecraft. Puoi inviare una nuova richiesta dopo il periodo di attesa sul sito.";
+  await notifyAppealSubject(guild.id, userId, {
+    title: rejectTitle,
+    body: rejectBody,
+    dedupeKey: `${k}-rej:${userId}:${messageId}`,
+    messageId,
+  }).catch(() => null);
+  {
+    const appeals = await getAppealsSettingsFresh(guild.id).catch(() => null);
+    if (appeals?.dmOnReject !== false) {
+      await sendAppealDecisionDm(guild, userId, { title: rejectTitle, body: rejectBody }).catch(() => null);
+    }
+  }
+  await syncWorkflow(false);
+  return { ok: true, status: 200, message: isMute ? "Richiesta unmute Minecraft rifiutata." : "Richiesta unban Minecraft rifiutata." };
+}
+
 async function decideUnmuteAppeal(guild?, userId?, messageId?, accept?, actorMember = null) {
   const channel = await resolveSubmissionChannel(guild);
   const msg = channel ? await channel.messages.fetch(String(messageId)).catch(() => null) : null;
@@ -639,6 +770,7 @@ export = {
   deriveAppealStatus,
   decideUnbanAppeal,
   decideUnmuteAppeal,
+  decideMcAppeal,
   appealSanctionStillActive,
   closeAppealAsObsolete,
   autoClosePendingAppealsForUser,

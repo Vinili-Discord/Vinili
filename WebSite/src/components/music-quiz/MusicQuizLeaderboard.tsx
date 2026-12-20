@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Crown, Trophy } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { loadMusicQuizScores } from "@/lib/musicQuiz";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 
 type Row = { rank: number; userId: string; displayName: string; avatarUrl: string; score: number; maxScore: number };
 
@@ -12,6 +13,14 @@ export function MusicQuizLeaderboard({ slug, difficulty }: { slug: string; diffi
   const { token, user } = useAuth();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [me, setMe] = useState<{ rank: number; score: number; maxScore: number } | null>(null);
+
+  const reload = useCallback(() => {
+    if (!slug) return;
+    return loadMusicQuizScores(token || "", slug, { difficulty, mode: "solo" }).then((r) => {
+      setRows(r.ok ? r.data.scores || [] : []);
+      setMe(r.ok ? r.data.me || null : null);
+    });
+  }, [token, slug, difficulty]);
 
   useEffect(() => {
     if (!slug) return;
@@ -25,6 +34,8 @@ export function MusicQuizLeaderboard({ slug, difficulty }: { slug: string; diffi
       alive = false;
     };
   }, [token, slug, difficulty]);
+
+  useLiveRefresh(reload, { topics: ["music_quiz"], boot: false, intervalMs: 60_000, enabled: Boolean(slug) });
 
   return (
     <section className="space-y-4">

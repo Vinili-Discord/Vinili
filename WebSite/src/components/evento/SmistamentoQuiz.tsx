@@ -177,8 +177,7 @@ export function SmistamentoQuiz({ onSorted }: { onSorted?: () => void } = {}) {
           ) : (
             <AccademiaArena
               pool={gatePool}
-              sessionSec={25}
-              hint="Mira e spara agli obiettivi che compariranno sul campo."
+              hint="Un bersaglio alla volta: resta finché non lo colpisci, poi arriva il successivo."
               startLabel="Inizia la prova"
               onComplete={() => setAcademyDone(true)}
             />

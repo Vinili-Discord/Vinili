@@ -411,6 +411,14 @@ export async function fetchEventoShop(token?: string | null) {
       canWar?: boolean;
       economyOn?: boolean;
       epoch?: string;
+      hourKey?: string;
+      stance?: "attack" | "defend" | null;
+      pendingStance?: boolean;
+      hourActed?: boolean;
+      stanceUnits?: Record<string, number>;
+      hangarUnits?: Record<string, number>;
+      deployCount?: number;
+      deployPower?: number;
       shop?: { units: Array<{ id: string; label: string; cost: number; power: number; tier: number }> };
       wallet?: EventoWallet | null;
       bankCredits?: number;
@@ -440,6 +448,10 @@ export type EventoFactionHub = {
   hourKey?: string;
   stance?: "attack" | "defend" | null;
   pendingStance?: boolean;
+  hourActed?: boolean;
+  stanceUnits?: Record<string, number>;
+  deployCount?: number;
+  deployPower?: number;
   bank?: {
     credits: number;
     units: Record<string, number>;
@@ -660,9 +672,11 @@ export async function attackEventoFaction(
     });
     return (await r.json().catch(() => null)) as {
       ok: boolean;
+      error?: string;
       message?: string;
       winner?: string;
       pending?: boolean;
+      updated?: boolean;
       mode?: string;
       attackPower?: number;
       defendPower?: number;
@@ -755,6 +769,7 @@ export async function fetchEventoAccademia(token?: string | null) {
       lastScore?: number | null;
       playToken?: string | null;
       durationSec?: number;
+      staffBypass?: boolean;
       message?: string;
     } | null;
   } catch {
@@ -780,6 +795,7 @@ export async function submitEventoAccademia(
     });
     return (await r.json().catch(() => null)) as {
       ok: boolean;
+      error?: string;
       score?: number;
       hits?: number;
       elapsedMs?: number;

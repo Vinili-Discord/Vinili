@@ -7,7 +7,7 @@ function normalizeSuggestionBoard(value?) {
   return "community";
 }
 
-const SUGGESTION_TOPIC_TAGS = Object.freeze(["server", "staff", "sito", "bots", "eventi", "altro"]);
+const SUGGESTION_TOPIC_TAGS = Object.freeze(["server", "staff", "sito", "bots", "minecraft", "eventi", "altro"]);
 
 function normalizeSuggestionTopicTag(value?) {
   const t = String(value || "")
@@ -31,7 +31,7 @@ function validateSuggestionTopicTag(tag?, kind?) {
       ok: false,
       status: 400,
       error: "invalid_tag",
-      message: "Scegli un argomento (Server, Staff, Sito, Bots, Eventi o Altro).",
+      message: "Scegli un argomento (Server, Staff, Sito, Bots, Minecraft, Eventi o Altro).",
     };
   }
   if (kind === "bug" && normalized === "eventi") {
@@ -103,4 +103,43 @@ function normalizeSuggestionKind(value?) {
   return "";
 }
 
-export = { normalizeSuggestionBoard, suggestionTopicTagOf, validateSuggestionTopicTag, suggestionBoardOf, boardListQuery, scrubDiscordDefaultAvatarUrl, avatarHashFromDiscordUrl, sanitizeBody, sanitizeStaffReason, normalizeSuggestionKind };
+const BUG_KIND_VALUES = Object.freeze(["bug", "bugs", "problema"]);
+
+function suggestionIsBug(doc?) {
+  return normalizeSuggestionKind(doc && doc.feedbackKind) === "bug";
+}
+
+/** Segnalazioni bug: solo staff e chi le ha mandate. Le idee restano pubbliche. */
+function suggestionBugListClause(canSeeAllBugs?, viewerId?) {
+  if (canSeeAllBugs) return null;
+  const uid = String(viewerId || "").trim();
+  const hidden = { feedbackKind: { $nin: [...BUG_KIND_VALUES] } };
+  if (!uid) return hidden;
+  return { $or: [hidden, { feedbackKind: { $in: [...BUG_KIND_VALUES] }, userId: uid }] };
+}
+
+function denySuggestionBugIfNeeded(member?, doc?, userId?) {
+  if (!suggestionIsBug(doc)) return null;
+  const uid = String(userId || "").trim();
+  if (uid && String(doc?.userId || "") === uid) return null;
+  const { memberCanAccessStaffFeedbackBoard } = require("../../Staff/utils/staffGuideAccess") as typeof import("../../Staff/utils/staffGuideAccess");
+  if (memberCanAccessStaffFeedbackBoard(member)) return null;
+  return { ok: false, status: 404, error: "not_found", message: "Suggerimento non trovato." };
+}
+
+export = {
+  normalizeSuggestionBoard,
+  suggestionTopicTagOf,
+  validateSuggestionTopicTag,
+  suggestionBoardOf,
+  boardListQuery,
+  scrubDiscordDefaultAvatarUrl,
+  avatarHashFromDiscordUrl,
+  sanitizeBody,
+  sanitizeStaffReason,
+  normalizeSuggestionKind,
+  suggestionIsBug,
+  suggestionBugListClause,
+  denySuggestionBugIfNeeded,
+  BUG_KIND_VALUES,
+};

@@ -279,7 +279,7 @@ async function findOnDeezer(w: Wanted): Promise<Track | null> {
     const title = w.title.replace(/\s*[([].*?[)\]]/g, "").trim() || w.title;
     const queries = w.artist ? [`artist:"${w.artist}" track:"${title}"`, `${w.artist} ${title}`] : [title];
     for (const q of queries) {
-      const d = await deezerJson("/search/track", { q, limit: "5" });
+      const d = await deezerJson("/search/track", { q, limit: "20" });
       for (const raw of d?.data || []) {
         const t = deezer.mapTrack(raw);
         if (t && (!w.artist || sameArtist(t.artist, w.artist))) return t;

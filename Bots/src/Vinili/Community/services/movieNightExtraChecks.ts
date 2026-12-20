@@ -25,7 +25,7 @@ const {
 const { fetchItalianMovieDescription } = require("./movieNightDescriptions") as typeof import("./movieNightDescriptions");
 const { ensureMovieNightScheduledEventPoster } = require("./movieNightEventPoster") as typeof import("./movieNightEventPoster");
 const { ANNOUNCEMENT_CHANNEL_ID } = require("./movieNightVotes") as typeof import("./movieNightVotes");
-const { fetchAnnouncementChannel, fetchStaffCommunicationChannel } = require("./movieNightStatus") as typeof import("./movieNightStatus");
+const { fetchAnnouncementChannel, fetchStaffCommunicationChannel, pruneOlderMovieNightStaffCommunications } = require("./movieNightStatus") as typeof import("./movieNightStatus");
 const {
   openMovieNightStagePermissions,
   isSerataFilmStageLive,
@@ -117,6 +117,9 @@ async function runExtraMovieNightFinalAnnouncementCheck(client?, opts: Record<st
       });
       await patchExtraMovieNightState(eventDateKey, {
         staffCommunicationMessageId: String(staffMsg?.id || ""),
+      });
+      await pruneOlderMovieNightStaffCommunications(client, { keepMessageId: String(staffMsg?.id || "") }).catch((err?) => {
+        global.logger?.warn?.("[MOVIE NIGHT EXTRA] pulizia comunicazioni staff:", err?.message || err);
       });
     }
   } catch (err) {

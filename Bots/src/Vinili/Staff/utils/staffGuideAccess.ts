@@ -9,7 +9,6 @@ const STAFF_GUIDE_LADDER_SECTION_IDS = new Set([
   "valutazioni",
   "moderazione_staff",
   "warnstaff",
-  "pex",
   "lineeguida",
   "comandi",
   "generalimoderazione",
@@ -26,10 +25,10 @@ function getStaffGuideAccessRoleIds() {
   return [
     roleId("Staff"),
     roleId("Helper"),
+    roleId("McHelper"),
     roleId("Mod"),
     roleId("SeniorModerator"),
     roleId("Director"),
-    roleId("HighStaff"),
     roleId("Manager"),
     roleId("Admin"),
     roleId("Founder"),
@@ -38,15 +37,13 @@ function getStaffGuideAccessRoleIds() {
 
 function getStaffLadderRoleIds() {
   return [
+    roleId("Staff"),
+    roleId("McHelper"),
     roleId("Helper"),
     roleId("Mod"),
-    roleId("SeniorModerator"),
-    roleId("Director"),
     roleId("Admin"),
     roleId("Manager"),
     roleId("Founder"),
-    roleId("HighStaff"),
-    roleId("Staff"),
   ].filter(Boolean);
 }
 
@@ -71,17 +68,18 @@ function getRequiredRoleIdsForSection(sectionId?) {
   if (STAFF_GUIDE_LADDER_SECTION_IDS.has(id)) {
     return getStaffGuideAccessRoleIds();
   }
-    if (id === "compiti_fissi") {
-    return [roleId("Helper"), roleId("Mod"), roleId("HighStaff"), roleId("Manager"), roleId("Admin"), roleId("Founder")].filter(Boolean);
-  }
-  if (id === "guidapartners") {
-    return [roleId("PartnerManager"), roleId("HighStaff"), roleId("Manager"), roleId("Admin"), roleId("Founder")].filter(Boolean);
+  if (id === "compiti_fissi") {
+    return [
+      roleId("Staff"),
+      roleId("Helper"),
+      roleId("Mod"),
+      roleId("Manager"),
+      roleId("Admin"),
+      roleId("Founder"),
+    ].filter(Boolean);
   }
   if (id === "guidabloggers") {
-    return [roleId("Blogger"), roleId("HighStaff"), roleId("Manager"), roleId("Admin"), roleId("Founder")].filter(Boolean);
-  }
-  if (id === "guidamiddle" || id.startsWith("middle_")) {
-    return [roleId("SeniorModerator"), roleId("Director"), roleId("HighStaff"), roleId("Manager"), roleId("Admin"), roleId("Founder")].filter(Boolean);
+    return [roleId("Blogger"), roleId("Manager"), roleId("Admin"), roleId("Founder")].filter(Boolean);
   }
   return [];
 }

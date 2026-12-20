@@ -7,24 +7,26 @@ const MEMBER_ROLE_ID = IDs.roles.Member;
 const HELPER_ROLE_ID = IDs.roles.Helper;
 const PARTNER_MANAGER_ROLE_ID = IDs.roles.PartnerManager;
 const BLOGGER_ROLE_ID = String(IDs.roles.Blogger || "1557507157899878533");
-/** Tipi di candidatura: Helper e Partner Manager (anche da Discord), Blogger (dal sito). */
-const APPLICATION_TYPES = ["helper", "partnermanager", "blogger"];
+/** Side role Helper MC (sostituisce Staff al pex). Target ruolo = Helper come candidatura Discord. */
+const MC_HELPER_ROLE_ID = String(IDs.roles.McHelper || "1583246345660014775").trim();
+/** Tipi: Staffer Discord (`helper`) / Partner Manager / Blogger / Helper Minecraft. */
+const APPLICATION_TYPES = ["helper", "partnermanager", "blogger", "mchelper"];
+const STAFF_ROLE_ID = IDs.roles.Staff;
 function normalizeApplicationType(type?) {
   const t = String(type || "").trim().toLowerCase();
   return APPLICATION_TYPES.includes(t) ? t : "helper";
 }
-const HELPER_REAPPLY_BLOCK_ROLE_IDS = [IDs.roles.Staff, IDs.roles.Helper, IDs.roles.Mod, IDs.roles.SeniorModerator, IDs.roles.HighStaff, IDs.roles.Director, IDs.roles.Admin, IDs.roles.Manager, IDs.roles.Founder].filter(Boolean);
+const HELPER_REAPPLY_BLOCK_ROLE_IDS = [IDs.roles.Staff, IDs.roles.Helper, IDs.roles.Mod, IDs.roles.SeniorModerator, IDs.roles.Director, IDs.roles.Admin, IDs.roles.Manager, IDs.roles.Founder].filter(Boolean);
 /** Priorità (alto → basso) per messaggio “Sei già un …” quando manca position Discord. */
 const HELPER_BLOCK_ROLE_PRIORITY_IDS = [
   IDs.roles.Founder,
   IDs.roles.Manager,
   IDs.roles.Admin,
+  IDs.roles.Staff,
   IDs.roles.Director,
   IDs.roles.SeniorModerator,
-  IDs.roles.HighStaff,
   IDs.roles.Mod,
   IDs.roles.Helper,
-  IDs.roles.Staff,
 ].filter(Boolean);
 const HELPER_BLOCK_ROLE_FALLBACK_LABEL = {
   [String(IDs.roles.Founder || "")]: "Founder",
@@ -32,10 +34,9 @@ const HELPER_BLOCK_ROLE_FALLBACK_LABEL = {
   [String(IDs.roles.Admin || "")]: "Admin",
   [String(IDs.roles.Director || "")]: "Director",
   [String(IDs.roles.SeniorModerator || "")]: "Senior Moderator",
-  [String(IDs.roles.HighStaff || "")]: "High Staff",
   [String(IDs.roles.Mod || "")]: "Mod",
   [String(IDs.roles.Helper || "")]: "Helper",
-  [String(IDs.roles.Staff || "")]: "Staff",
+  [String(IDs.roles.Staff || "")]: "Discord Staff",
   [String(IDs.roles.PartnerManager || "")]: "Partner Manager",
   [BLOGGER_ROLE_ID]: "Blogger",
 };
@@ -173,7 +174,8 @@ async function getCooldownUntil(userId?, type?) {
 function getTargetRoleIdByType(type?) {
   if (type === "partnermanager") return PARTNER_MANAGER_ROLE_ID;
   if (type === "blogger") return BLOGGER_ROLE_ID;
-  if (type === "helper") return HELPER_ROLE_ID;
+  if (type === "helper") return STAFF_ROLE_ID;
+  if (type === "mchelper") return HELPER_ROLE_ID;
   return null;
 }
 
@@ -184,6 +186,18 @@ function hasAnyRoleMember(member?, roleIds?) {
 }
 
 async function checkMemberCandidatureEligibility(member?, type?) {
+  if (type === "partnermanager") {
+    try {
+      const { isMainPartnerProgramEnabled } = require("../../../Partner/core/partnerManagerProgramKillSwitch") as typeof import("../../../Partner/core/partnerManagerProgramKillSwitch");
+      if (!isMainPartnerProgramEnabled()) {
+        return {
+          ok: false,
+          code: "role_archived",
+          message: "Le candidature Partner Manager sono chiuse: il programma è archiviato.",
+        };
+      }
+    } catch (_) {}
+  }
   if (NOMODULI_ROLE_ID && hasAnyRoleMember(member, [NOMODULI_ROLE_ID])) {
     return { ok: false, code: "no_moduli", message: "Sei blacklistato dalle candidature." };
   }
@@ -201,10 +215,10 @@ async function checkMemberCandidatureEligibility(member?, type?) {
       message: alreadyRoleMessage(label),
     };
   }
-  if (type === "helper" && hasAnyRoleMember(member, HELPER_REAPPLY_BLOCK_ROLE_IDS)) {
+  if ((type === "helper" || type === "mchelper") && hasAnyRoleMember(member, HELPER_REAPPLY_BLOCK_ROLE_IDS)) {
     const blockingId =
       resolveHighestBlockingRoleId(member, HELPER_REAPPLY_BLOCK_ROLE_IDS) ||
-      String(HELPER_ROLE_ID || IDs.roles.Staff || "").trim();
+      String((type === "helper" ? STAFF_ROLE_ID : HELPER_ROLE_ID) || IDs.roles.Staff || "").trim();
     const label = labelForStaffRoleId(blockingId, member);
     return {
       ok: false,
@@ -226,4 +240,4 @@ async function checkMemberCandidatureEligibility(member?, type?) {
   return { ok: true };
 }
 
-export = { NOMODULI_ROLE_ID, HELPER_ROLE_ID, PARTNER_MANAGER_ROLE_ID, BLOGGER_ROLE_ID, APPLICATION_TYPES, normalizeApplicationType, cooldownByUserAndType, cooldownStorageKey, loadCooldownMap, persistCooldownMap, getTargetRoleIdByType, hasAnyRoleMember, checkMemberCandidatureEligibility };
+export = { NOMODULI_ROLE_ID, HELPER_ROLE_ID, PARTNER_MANAGER_ROLE_ID, BLOGGER_ROLE_ID, MC_HELPER_ROLE_ID, APPLICATION_TYPES, normalizeApplicationType, cooldownByUserAndType, cooldownStorageKey, loadCooldownMap, persistCooldownMap, getTargetRoleIdByType, hasAnyRoleMember, checkMemberCandidatureEligibility };

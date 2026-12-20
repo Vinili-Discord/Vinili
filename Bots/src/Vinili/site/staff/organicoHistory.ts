@@ -47,27 +47,41 @@ function roleNameFromRemapFile(roleId?) {
   return "";
 }
 
+/** Prefissi tipo ༄ / bullet: togli per label uniformi in cronologia. */
+function normalizeHistoryRoleLabel(name?) {
+  const cleaned = stripDiscordDecorations(String(name || ""))
+    .replace(/^[\s\u0F04\u274B\u2726\u2605\u2606\u2022\u00B7\u2027\u30FB\uFF65\u0F0B]+/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || "";
+}
+
 function roleNameFromId(guild?, roleIdOrName?) {
   const raw = String(roleIdOrName || "").trim();
-  if (!raw || raw === "—" || raw === "-") return "—";
+  if (!raw || raw === "—" || raw === "-") return "";
   if (!/^\d{16,22}$/.test(raw)) {
-    return stripDiscordDecorations(raw) || raw;
+    return normalizeHistoryRoleLabel(raw) || String(raw);
   }
   /* organicoRoleRemap1: ID pre-disaster → ID live prima di risolvere il nome */
   const remapped = remapKnownRoleSnowflake(raw) || raw;
   const live =
     guild?.roles?.cache?.get(remapped)?.name || guild?.roles?.cache?.get(raw)?.name;
-  if (live) return stripDiscordDecorations(live) || live;
+  if (live) return normalizeHistoryRoleLabel(live) || live;
   const roles = IDs.roles || {};
   for (const [key, val] of Object.entries(roles)) {
     if (String(val) === remapped || String(val) === raw) {
       const label = humanizeRoleKey(key);
-      return label || raw;
+      return normalizeHistoryRoleLabel(label) || label || raw;
     }
   }
   const fromFile = roleNameFromRemapFile(raw) || roleNameFromRemapFile(remapped);
-  if (fromFile) return fromFile;
+  if (fromFile) return normalizeHistoryRoleLabel(fromFile) || fromFile;
   return remapped !== raw ? remapped : raw;
+}
+
+function memberRoleHistoryLabel(guild?) {
+  const id = String(IDs.roles?.Member || "").trim();
+  return (id && roleNameFromId(guild, id)) || "Member";
 }
 
 function resolveRoleIdForWeight(guild?, roleIdOrName?) {
@@ -507,6 +521,13 @@ async function buildPexDepexHistory(guild?, client?, filterUserId?, rosterById =
       const avatarUrl = pickHistoryAvatarUrl(snapAvatar, identity.avatarUrl, uid);
       const fromRoleId = resolveRoleIdForWeight(guild, row.oldRole);
       const toRoleId = resolveRoleIdForWeight(guild, row.newRole);
+      let fromRole = roleNameFromId(guild, fromRoleId || row.oldRole);
+      let toRole = roleNameFromId(guild, toRoleId || row.newRole);
+      // organicoMemberLabel1: depex senza newRole / ID morto → mostra Member, non "—".
+      if (kind === "depex" && (!toRole || toRole === "—" || toRole === "-")) {
+        toRole = memberRoleHistoryLabel(guild);
+      }
+      if (!fromRole || fromRole === "—" || fromRole === "-") fromRole = "—";
       rows.push({
         kind,
         userId: uid,
@@ -517,8 +538,8 @@ async function buildPexDepexHistory(guild?, client?, filterUserId?, rosterById =
         _snapAvatar: normalizeHistoryAvatarUrl(snapAvatar) || "",
         fromRoleId,
         toRoleId,
-        fromRole: roleNameFromId(guild, fromRoleId || row.oldRole),
-        toRole: roleNameFromId(guild, toRoleId || row.newRole),
+        fromRole,
+        toRole,
         reason: stripDiscordDecorations(row.reason || "") || null,
         actorId: row.actorId ? String(row.actorId) : null,
         actorName: row.actorName ? stripDiscordDecorations(String(row.actorName)) || null : null,
@@ -532,6 +553,28 @@ async function buildPexDepexHistory(guild?, client?, filterUserId?, rosterById =
 
   rows.sort((a?, b?) => b._sort - a._sort);
   const deduped = dedupeHistoryRows(rows);
+
+  // organicoLeaveValKeep1: ultimo depex "Esce dal server" → pulsante Ripristina in Gestione.
+  const leaveRestoreMarked = new Set();
+  const ladderIdSet = new Set(LADDER_IDS.map(String));
+  for (const row of deduped) {
+    row.canRestoreLeave = false;
+    row.restoreRoleId = null;
+    row.restoreRoleLabel = null;
+    if (row.kind !== "depex" || !isLeaveServerDepexReason(row.reason)) continue;
+    const uid = String(row.userId || "").trim();
+    if (!uid || leaveRestoreMarked.has(uid)) continue;
+    leaveRestoreMarked.add(uid);
+    const member = guild?.members?.cache?.get?.(uid);
+    if (!member) continue;
+    if (LADDER_IDS.some((id?) => id && member.roles?.cache?.has?.(id))) continue;
+    const roleId = String(row.fromRoleId || "").trim();
+    if (!roleId || !ladderIdSet.has(roleId)) continue;
+    row.canRestoreLeave = true;
+    row.restoreRoleId = roleId;
+    row.restoreRoleLabel = row.fromRole || roleNameFromId(guild, roleId);
+  }
+
   const total = deduped.length;
   const stats = {
     total,
@@ -558,6 +601,10 @@ async function buildPexDepexHistory(guild?, client?, filterUserId?, rosterById =
     items: deduped.map(({ _sort, fromRoleId, toRoleId, _snapAvatar, ...rest }) => rest),
     stats,
   };
+}
+
+function isLeaveServerDepexReason(reason?) {
+  return /\besce dal server\b|\buscito dal server\b/i.test(String(reason || ""));
 }
 
 function historyIdentityIncomplete(items?) {
@@ -601,4 +648,11 @@ function warmMissingHistoryIdentities(client?, guild?, items?) {
   })();
 }
 
-export = { classifyPexDepexKind, rosterMembersById, buildPexDepexHistory, historyIdentityIncomplete, warmMissingHistoryIdentities };
+export = {
+  classifyPexDepexKind,
+  rosterMembersById,
+  buildPexDepexHistory,
+  historyIdentityIncomplete,
+  warmMissingHistoryIdentities,
+  isLeaveServerDepexReason,
+};

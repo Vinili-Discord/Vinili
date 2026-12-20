@@ -16,8 +16,9 @@ export type CreditsDetectConfig = {
 };
 
 export const DEFAULT_CREDITS_DETECT: CreditsDetectConfig = {
-  minProgress: 0.82,
-  maxFromEndSeconds: 35 * 60,
+  /* Finestra coda (Math.max sotto): ~ultimi 12–15 min, non mezz’ora prima. */
+  minProgress: 0.88,
+  maxFromEndSeconds: 15 * 60,
   confirmSamples: 3,
   sampleEveryMs: 700,
   canvasW: 192,
@@ -70,17 +71,16 @@ export function analyzeCreditsFrame(
   const motion = motionN ? motionSum / motionN : 0;
 
   /*
-   * Titoli tipici: nero dominante, testo chiaro sparso, poco mid-tone “scena”,
-   * motion bassa (scroll) o assente al primo campione.
-   * Più permissivo del passato (credit card / font grandi / fade).
+   * Titoli tipici: nero dominante, testo chiaro sparso, poco mid-tone “scena”.
+   * Motion: scroll crediti ok (≤22); azione SW (laser/esplosioni) di solito sopra.
    */
   const looksLikeCredits =
-    darkRatio >= 0.7 &&
-    meanLuma <= 55 &&
-    midRatio <= 0.28 &&
-    brightRatio >= 0.002 &&
-    brightRatio <= 0.28 &&
-    (prevLuma == null || motion <= 28);
+    darkRatio >= 0.74 &&
+    meanLuma <= 52 &&
+    midRatio <= 0.24 &&
+    brightRatio >= 0.003 &&
+    brightRatio <= 0.24 &&
+    (prevLuma == null || motion <= 22);
 
   return { meanLuma, darkRatio, brightRatio, motion, looksLikeCredits, nextLuma: next };
 }
@@ -89,8 +89,8 @@ export function creditsDetectEarliestSeconds(duration: number, cfg: CreditsDetec
   if (!Number.isFinite(duration) || duration < 60) return Number.POSITIVE_INFINITY;
   const byRatio = duration * cfg.minProgress;
   const byEnd = Math.max(0, duration - cfg.maxFromEndSeconds);
-  /* min: inizia appena una delle due soglie è soddisfatta (prima = più copertura) */
-  return Math.min(byRatio, byEnd);
+  /* max: serve entrambe le soglie (niente “salta coda” a metà film su scene nere). */
+  return Math.max(byRatio, byEnd);
 }
 
 export type CreditsProbe = {
@@ -141,7 +141,7 @@ export function probeCreditsOnVideo(
 
   const earliest = creditsDetectEarliestSeconds(dur, cfg);
   /* Fuori dalla finestra titoli → bottone via subito (anche dopo un seek all’indietro). */
-  if (t < earliest) {
+  if (t < earliest - 0.5) {
     resetCreditsProbe(probe);
     return false;
   }

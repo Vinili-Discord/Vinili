@@ -209,6 +209,7 @@ const ids: Record<string, any> = {
     Admin: "1442568893435478097",
     Director: "1502322782602530977",
     SeniorModerator: "1544831236868931636",
+    /** Legacy: il ruolo High Staff viene rimosso; l'accesso high è Admin, Manager e CEO. */
     HighStaff: "1544831228690046976",
     Mod: "1442568901887000618",
     Helper: "1442568904311570555",
@@ -216,6 +217,8 @@ const ids: Record<string, any> = {
     Partnership: "1544830657073774717",
     CommunityManager: "1545183984932233367",
     Blogger: "1557507157899878533",
+    /** Badge/side role candidatura Helper MC (al posto di Staff). */
+    McHelper: "1583246345660014775",
     Staff: "1442568910070349985",
     separatore2: "1469759519159615620",
     redPlus: "1544842926188658698",
@@ -275,9 +278,11 @@ const ids: Record<string, any> = {
     TopWeeklyText: "1544830834849087630",
     MVP: "1544830832227782699",
     TopMonthlyMember: "1544830838443741194",
+    Verified: "1544830808303468564",
+    /* Alias: i tre ruoli verified sono stati uniti in Verified. */
     Verificato: "1544830808303468564",
-    Verificata: "1544830810358685728",
-    VerifiedNeo: "1544830813135315014",
+    Verificata: "1544830808303468564",
+    VerifiedNeo: "1544830808303468564",
     OG: "1544830802859393045",
     Veterano: "1573000176057061406",
     Stammgast: "1544830800984412275",
@@ -492,7 +497,6 @@ ids.websiteMaintenanceBypassRoleIds = [
   ids.roles.Admin,
   ids.roles.Director,
   ids.roles.SeniorModerator,
-  ids.roles.HighStaff,
   ids.roles.Mod,
   ids.roles.Helper,
   ids.roles.Staff,

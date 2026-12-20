@@ -44,7 +44,6 @@ function buildStaffTrackedRoleIdSet() {
     "Helper",
     "Mod",
     "SeniorModerator",
-    "HighStaff",
     "Director",
     "Admin",
     "Manager",
@@ -61,8 +60,8 @@ function buildStaffTrackedRoleIdSet() {
 const STAFF_TRACKED_ROLE_IDS = buildStaffTrackedRoleIdSet();
 const JOIN_LEAVE_LOG_CHANNEL_ID = IDs.channels.joinLeaveLogs;
 const MAIN_GUILD_ID = IDs.guilds?.main || "1329080093599076474";
-const REJOIN_DEADLINE_MS = 24 * 60 * 60 * 1000;
-const STAFF_DB_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Grace DB staff (valutazioni/warn/carriera) dopo leave: poi archive+unset se non ripristinato. */
+const STAFF_DB_GRACE_MS = 24 * 60 * 60 * 1000;
 const JOIN_GATE_KICK_REASON_PATTERNS = ["account is too young to be allowed", "account too young to be allowed", "unverified bot addition", "bot added by unauthorized member", "advertising invite link in username", "username matches blocked pattern", "post-join filter",];
 
 function formatActor(actor?) {
@@ -195,7 +194,7 @@ async function resolveLeaveStaffRoleIdsFromDb(guildId?, userId?) {
     const ladderIds = staffLadderRoleIds(STAFF_LADDER_KEYS_HIGH_TO_LOW);
     // organicoLeaveStaffBare1: generic Staff/HighStaff are tracked on Discord but not on the pex ladder.
     const bareStaffIds = new Set();
-    for (const key of ["Staff", "HighStaff"]) {
+    for (const key of ["Staff"]) {
       const raw = String(IDs.roles?.[key] || "").trim();
       if (!raw) continue;
       for (const id of expandRemappedRoleIds(raw)) bareStaffIds.add(String(id));
@@ -376,26 +375,18 @@ async function handleTrackedStaffLeave(member?) {
       return false;
     });
     if (stamped) {
-      const pruneAt = new Date(Date.now() + REJOIN_DEADLINE_MS * 7);
+      // organicoLeaveValKeep1: keep staff blob (valutazioni/warn) during grace;
+      // archive+unset only when staffPendingPurgeAt expires (purgeDueStaffGraceProfiles).
+      const pruneAt = new Date(Date.now() + STAFF_DB_GRACE_MS);
       await ActivityUserProfile.updateOne(
         { guildId: guild.id, userId: member.id },
         { $set: { staffPendingPurgeAt: pruneAt, updatedAt: new Date() } },
       ).catch(() => {});
-      try {
-        const { archiveStaffRolesHistoryThenUnsetStaff } = require("../../Staff/utils/staffDocUtils") as typeof import("../../Staff/utils/staffDocUtils");
-        await archiveStaffRolesHistoryThenUnsetStaff(guild.id, member.id);
-      } catch (err) {
-        global.logger?.warn?.(
-          "[guildMemberRemove] archive leave-after-dim retention:",
-          member.id,
-          err?.message || err,
-        );
-      }
       return;
     }
   }
 
-  const pruneAt = new Date(Date.now() + REJOIN_DEADLINE_MS * 7);
+  const pruneAt = new Date(Date.now() + STAFF_DB_GRACE_MS);
   await ActivityUserProfile.updateOne(
     { guildId: guild.id, userId: member.id },
     { $set: { staffPendingPurgeAt: pruneAt, updatedAt: new Date() } },
@@ -451,17 +442,10 @@ async function handleTrackedStaffLeave(member?) {
     }
   }
 
-  // Persist leave depex into retention immediately so leave-cleanup replaceOne cannot drop it.
-  try {
-    const { archiveStaffRolesHistoryThenUnsetStaff } = require("../../Staff/utils/staffDocUtils") as typeof import("../../Staff/utils/staffDocUtils");
-    await archiveStaffRolesHistoryThenUnsetStaff(guild.id, member.id);
-  } catch (err) {
-    global.logger?.warn?.(
-      "[guildMemberRemove] archive leave depex to retention:",
-      member.id,
-      err?.message || err,
-    );
-  }
+  // organicoLeaveValKeep1: do NOT archiveStaffRolesHistoryThenUnsetStaff here.
+  // Leave depex stays on staff.rolesHistory; leave-cleanup keeps the staff blob while
+  // staffPendingPurgeAt is set; backupUserOnLeave can snapshot valutazioni/warn.
+  // Full archive+unset runs only when grace expires (purgeDueStaffGraceProfiles).
 }
 
 async function handlePmStaffPartnershipWipeOnLeave(member?, client?) {

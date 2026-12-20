@@ -13,11 +13,14 @@ function serializeReview(doc?, staffMap?) {
     objectCreatedMs = Number(objectId.getTimestamp?.().getTime?.() || 0);
   }
   const createdAtMs = createdAt && Number.isFinite(createdAt.getTime()) ? createdAt.getTime() : objectCreatedMs;
+  const staffScopeRaw = String(raw.staffScope || "").trim().toLowerCase();
+  const staffScope = staffScopeRaw === "minecraft" || staffScopeRaw === "discord" ? staffScopeRaw : null;
   return {
     id: String(raw._id || ""),
     kind: rk,
     userId: String(raw.userId || ""),
     staffUserId: raw.staffUserId ? String(raw.staffUserId) : null,
+    staffScope,
     rating: normalizeRating(raw.rating),
     content: String(raw.content || ""),
     contentLang: normalizeContentLang(raw.contentLang || "it"),

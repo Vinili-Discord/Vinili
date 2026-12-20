@@ -50,6 +50,16 @@ function mountLiveWikiWebhookRoutes(app?, client?, ctx: Record<string, any> = {}
       return res.status(500).json({ ok: false, error: "internal", message: "Errore interno." });
     }
   });
+
+  app.post("/webhooks/site-vinny", async (req?, res?) => {
+    try {
+      const { handleSiteVinnyPost } = require("../siteVinnyApi") as typeof import("../siteVinnyApi");
+      return await handleSiteVinnyPost(client, req, res);
+    } catch (err) {
+      global.logger?.error?.("[WEBHOOK] site-vinny:", err);
+      return res.status(500).json({ ok: false, error: "internal", message: "Errore interno." });
+    }
+  });
 }
 
 export = { mountLiveWikiWebhookRoutes };

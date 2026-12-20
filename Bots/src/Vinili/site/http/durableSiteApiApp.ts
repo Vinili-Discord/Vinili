@@ -11,8 +11,9 @@ const envCandidates = [
   path.join(ROOT, ".env"),
 ];
 try {
-  const envPath = envCandidates.find((p?) => fs.existsSync(p)) || "";
-  if (envPath) {
+  /* Tutti i .env candidati: riempie solo chiavi mancanti (pm2 env vince). */
+  for (const envPath of envCandidates) {
+    if (!envPath || !fs.existsSync(envPath)) continue;
     for (const line of fs.readFileSync(envPath, "utf8").split(/\n/)) {
       const t = line.trim();
       if (!t || t.startsWith("#")) continue;
@@ -231,6 +232,19 @@ async function main() {
         String(process.env.WEBSITE_PUBLIC_URL || "").trim(),
         "https://www.vinili.xyz",
         "https://vinili.xyz",
+        "https://store.vinili.xyz",
+        "https://www.store.vinili.xyz",
+        "https://shop.vinili.xyz",
+        "https://www.shop.vinili.xyz",
+        "https://minecraft.vinili.xyz",
+        "https://www.minecraft.vinili.xyz",
+        "https://appeal.vinili.xyz",
+        "https://www.appeal.vinili.xyz",
+        "https://vota.vinili.xyz",
+        "https://www.vota.vinili.xyz",
+        "https://regolamento.vinili.xyz",
+        "https://www.regolamento.vinili.xyz",
+        "https://beta.vinili.xyz",
       ]
         .filter(Boolean)
         .join(","),
@@ -326,6 +340,18 @@ async function main() {
   } catch (err) {
     console.warn("[SITE-API] site ip ban:", err?.message || err);
   }
+
+  /* GSC: api.vinili.xyz/ non deve 301 al vecchio dominio né risultare soft-404 */
+  app.get(["/", "/index.html"], (_req?, res?) => {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    res.setHeader("Cache-Control", "public, max-age=300");
+    return res.status(200).type("html").send(
+      `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Vinili API</title>` +
+        `<meta name="robots" content="noindex,nofollow">` +
+        `<link rel="canonical" href="https://www.vinili.xyz/">` +
+        `</head><body><p>API Vinili — <a href="https://www.vinili.xyz/">www.vinili.xyz</a></p></body></html>`,
+    );
+  });
 
   app.get("/webhooks/site-api/health", (_req?, res?) => {
     const { sendStackHealth } = require("../../site/http/stackHealth") as typeof import("../../site/http/stackHealth");

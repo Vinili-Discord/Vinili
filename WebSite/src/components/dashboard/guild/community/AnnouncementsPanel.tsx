@@ -320,7 +320,7 @@ export function AnnouncementsPanel({
           description={
             <>
               Vinili li dà a chi boosta, anche con l&apos;annuncio spento. Il moltiplicatore EXP di questi ruoli si legge da{" "}
-              <a href="?s=livelli&t=exp" className="font-semibold text-ember underline-offset-2 hover:underline">
+              <a href="?t=guild&s=livelli&g=exp" className="font-semibold text-ember underline-offset-2 hover:underline">
                 Livelli & EXP
               </a>{" "}
               (usa {"{expmult}"} nel messaggio).

@@ -280,33 +280,9 @@ async function grantCompitiSwapBonus(guildId?, userId?, amount = 1, { weekKey = 
   return { ok: true, swapBonus: next, granted: granted || (next > 0 ? add : 0), monthKey: mk };
 }
 
-/** Se ha ancora il ruolo Staffer della settimana, assicura il +1 swap del week corrente. */
-async function ensureStafferCompitiSwapBonus(client?, guildId?, userId?, monthKey = "") {
-  try {
-    const roleId = String(IDs.roles?.StafferDellaSettimana || "").trim();
-    if (!roleId || !guildId || !userId) {
-      return loadSwapBonus(guildId, userId, monthKey);
-    }
-    const guild =
-      client?.guilds?.cache?.get?.(guildId) ||
-      (await client?.guilds?.fetch?.(guildId).catch(() => null));
-    const member =
-      guild?.members?.cache?.get?.(userId) ||
-      (await guild?.members?.fetch?.(userId).catch(() => null));
-    if (!member?.roles?.cache?.has?.(roleId)) {
-      return loadSwapBonus(guildId, userId, monthKey);
-    }
-    const {
-      getStaffWeekKeyNow,
-      resolveStafferBonusMonthKey,
-    } = require("../../Staff/utils/stafferDellaSettimanaWeekKey") as typeof import("../../Staff/utils/stafferDellaSettimanaWeekKey");
-    const weekKey = getStaffWeekKeyNow();
-    const mk = resolveStafferBonusMonthKey({ weekKey, monthKey });
-    await grantCompitiSwapBonus(guildId, userId, 1, { weekKey, monthKey: mk });
-    return loadSwapBonus(guildId, userId, monthKey || mk);
-  } catch (_) {
-    return loadSwapBonus(guildId, userId, monthKey);
-  }
+/** Feature dismessa: non concede più swap da Staffer della settimana. */
+async function ensureStafferCompitiSwapBonus(_client?, guildId?, userId?, monthKey = "") {
+  return loadSwapBonus(guildId, userId, monthKey);
 }
 
 /**

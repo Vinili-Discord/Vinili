@@ -2,12 +2,16 @@
 const IDs: any = require("../../Config/ids") as typeof import("../../Config/ids");
 
 const { E } = require("../../../shared/emojis/emojiCatalog") as typeof import("../../../shared/emojis/emojiCatalog");
+/** Unico grado Discord Staff sotto High: 550 msg + 5,5h. */
+const DISCORD_STAFF_LIMITS = { messages: 550, hours: 5.5 };
 const STAFF_ACTIVITY_LIMITS = {
-  [String(IDs.roles.Helper)]: { messages: 400, hours: 4 },
-  [String(IDs.roles.Mod)]: { messages: 500, hours: 5 },
-  [String(IDs.roles.SeniorModerator)]: { messages: 600, hours: 6 },
-  [String(IDs.roles.Director)]: { messages: 550, hours: 5.5 },
-  };
+  [String(IDs.roles.Staff)]: DISCORD_STAFF_LIMITS,
+  /* Legacy gradi medi → stessi limiti finché i ruoli restano sui membri. */
+  [String(IDs.roles.Helper)]: DISCORD_STAFF_LIMITS,
+  [String(IDs.roles.Mod)]: DISCORD_STAFF_LIMITS,
+  [String(IDs.roles.SeniorModerator)]: DISCORD_STAFF_LIMITS,
+  [String(IDs.roles.Director)]: DISCORD_STAFF_LIMITS,
+};
 const STAFF_LIMITS_MSG_PER_HOUR_SWAP = 100;
 
 function scaleStaffActivityLimits(limits?, multiplier = 1) {
@@ -99,11 +103,13 @@ function formatStaffLimitsSwapLine(limitsEval?) {
   if (!parts.length) return null;
   return `${E.VC_Dot__329582} **Scambio limiti** (${STAFF_LIMITS_MSG_PER_HOUR_SWAP} msg = 1h): ${parts.join(" · ")}`;
 }
+const DISCORD_STAFF_SANCTION_MIN = 1;
 const STAFF_SANCTION_LIMITS = {
-  [String(IDs.roles.Helper)]: 1,
-  [String(IDs.roles.Mod)]: 2,
-  [String(IDs.roles.SeniorModerator)]: 2,
-  [String(IDs.roles.Director)]: 1,
+  [String(IDs.roles.Staff)]: DISCORD_STAFF_SANCTION_MIN,
+  [String(IDs.roles.Helper)]: DISCORD_STAFF_SANCTION_MIN,
+  [String(IDs.roles.Mod)]: DISCORD_STAFF_SANCTION_MIN,
+  [String(IDs.roles.SeniorModerator)]: DISCORD_STAFF_SANCTION_MIN,
+  [String(IDs.roles.Director)]: DISCORD_STAFF_SANCTION_MIN,
 };
 
 function toSafeNumber(value?) {

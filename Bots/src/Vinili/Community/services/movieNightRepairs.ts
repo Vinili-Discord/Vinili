@@ -3,7 +3,7 @@ const { getRomeWeekKey, getRomeSaturdayKeyForWeek, shouldAllowMovieNightStaffCom
 const { EVENTS_ROLE_ID, SERATA_FILM_ROLE_ID, buildDiscordEventUrl, buildFinalMovieNightAnnouncementMessage, buildMovieNightStaffCommunicationPayload } = require("./movieNightMessages") as typeof import("./movieNightMessages");
 const { movieDescriptionNeedsRefresh, fetchItalianMovieDescription } = require("./movieNightDescriptions") as typeof import("./movieNightDescriptions");
 const { hydrateMovieNightStateForWeek, resolveFinalMovieTitle } = require("./movieNightVotes") as typeof import("./movieNightVotes");
-const { STATE_KEY, STAFF_COMMUNICATION_CHANNEL_ID, isStageCloseMessageForWeekKey, fetchAnnouncementChannel, fetchStaffCommunicationChannel, isMovieNightFinalPublicAnnouncePresent, movieNightStaffCommunicationStatePatch, fetchFinalAnnouncementMessage, resolveMovieNightStaffCommunicationStatus } = require("./movieNightStatus") as typeof import("./movieNightStatus");
+const { STATE_KEY, STAFF_COMMUNICATION_CHANNEL_ID, isStageCloseMessageForWeekKey, fetchAnnouncementChannel, fetchStaffCommunicationChannel, isMovieNightFinalPublicAnnouncePresent, movieNightStaffCommunicationStatePatch, fetchFinalAnnouncementMessage, resolveMovieNightStaffCommunicationStatus, pruneOlderMovieNightStaffCommunications } = require("./movieNightStatus") as typeof import("./movieNightStatus");
 const { getBotState, setBotState } = require("../../../shared/botState/botStateStore") as typeof import("../../../shared/botState/botStateStore");
 const { isMongoReady } = require("../../../shared/db/mongoConnect") as typeof import("../../../shared/db/mongoConnect");
 const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
@@ -25,10 +25,14 @@ async function maybePublishMovieNightStaffCommunication(client, { state, saturda
 
   const staffStatus = await resolveMovieNightStaffCommunicationStatus(client, state, saturdayKey, resolvedTitle, now, weekKey);
   if (staffStatus.done) {
+    const messageId = staffStatus.messageId || String(state?.staffCommunicationMessageId || "");
+    await pruneOlderMovieNightStaffCommunications(client, { keepMessageId: messageId }).catch((err?) => {
+      global.logger?.warn?.("[MOVIE NIGHT STAFF] pulizia comunicazioni:", err?.message || err);
+    });
     return {
       ok: true,
       skipped: true,
-      messageId: staffStatus.messageId || String(state?.staffCommunicationMessageId || ""),
+      messageId,
       weekKey,
     };
   }
@@ -50,7 +54,11 @@ async function maybePublishMovieNightStaffCommunication(client, { state, saturda
         announceSlot,
       }),
     );
-    return { ok: true, messageId: String(message.id || ""), weekKey };
+    const messageId = String(message.id || "");
+    await pruneOlderMovieNightStaffCommunications(client, { keepMessageId: messageId }).catch((err?) => {
+      global.logger?.warn?.("[MOVIE NIGHT STAFF] pulizia comunicazioni:", err?.message || err);
+    });
+    return { ok: true, messageId, weekKey };
   } catch (err) {
     const result = {
       ok: false,
@@ -188,9 +196,20 @@ async function ensureMovieNightStaffCommunicationOnStartup(client?, opts: Record
   return repairMovieNightStaffCommunication(client, opts);
 }
 
-/** Messaggi già mandati con il link della pagina serata film sbagliato (portava alla posta dello staff):
- * al riavvio si correggono gli ultimi messaggi del bot nel canale dell'evento e in quello dello staff. */
+/** Messaggi già mandati con il link della pagina serata film sbagliato (portava alla posta dello staff)
+ * o ancora sul vecchio dominio: al riavvio si correggono gli ultimi messaggi del bot. */
 const LINK_SERATA_SBAGLIATO = /(\*\*pagina serata film\*\* \(<[^>\s]*?)\/staff\/inbox\/(>\))/g;
+const LEGACY_SITE_HOST = /https?:\/\/(?:www\.)?(?:viniliecaffe\.it|vinili\.it)(?=[\/\s>)\].,]|$)/gi;
+
+function rewriteMovieNightSiteLinks(content?) {
+  const { sitePublicOrigin } = require("../../site/http/discordWorkflowUiGate") as typeof import("../../site/http/discordWorkflowUiGate");
+  const origin = String(sitePublicOrigin() || "https://www.vinili.xyz").replace(/\/+$/, "");
+  let next = String(content || "");
+  LINK_SERATA_SBAGLIATO.lastIndex = 0;
+  next = next.replace(LINK_SERATA_SBAGLIATO, "$1/seratafilm/$2");
+  next = next.replace(LEGACY_SITE_HOST, origin);
+  return next;
+}
 
 async function fixSerataFilmLinkInRecentMessages(client?) {
   const fixed: string[] = [];
@@ -198,14 +217,12 @@ async function fixSerataFilmLinkInRecentMessages(client?) {
   for (const fetchChannel of [fetchAnnouncementChannel, fetchStaffCommunicationChannel]) {
     const channel = await fetchChannel(client).catch(() => null);
     if (!channel?.messages?.fetch) continue;
-    const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    const recent = await channel.messages.fetch({ limit: 100 }).catch(() => null);
     for (const message of recent?.values?.() || []) {
       if (botId && String(message.author?.id || "") !== botId) continue;
       const content = String(message.content || "");
-      if (!LINK_SERATA_SBAGLIATO.test(content)) continue;
-      LINK_SERATA_SBAGLIATO.lastIndex = 0;
-      const next = content.replace(LINK_SERATA_SBAGLIATO, "$1/seratafilm/$2");
-      LINK_SERATA_SBAGLIATO.lastIndex = 0;
+      const next = rewriteMovieNightSiteLinks(content);
+      if (!next || next === content) continue;
       try {
         await message.edit({ content: next, allowedMentions: { parse: [] } });
         fixed.push(String(message.id));
@@ -229,6 +246,7 @@ async function fixMovieNightMessagesNow(client?) {
     }
   } catch (_) {}
   await fixSerataFilmLinkInRecentMessages(client).catch((e?) => console.log("[MOVIE NIGHT] link: errore", e?.message || e));
+  await pruneOlderMovieNightStaffCommunications(client).catch((e?) => console.log("[MOVIE NIGHT STAFF] pulizia:", e?.message || e));
   try {
     const { findCurrentWeekMovieNightEvent } = require("./movieNightEvents") as typeof import("./movieNightEvents");
     const { ensureMovieNightScheduledEventPoster } = require("./movieNightEventPoster") as typeof import("./movieNightEventPoster");

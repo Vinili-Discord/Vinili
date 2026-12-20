@@ -6,11 +6,13 @@ const { getRomeDateParts, parseRomeWallClock } = require("./resocontoTime") as t
 const STAFF_ROLE_PRIORITY = [
   String(IDs.roles.Manager),
   String(IDs.roles.Admin),
+  String(IDs.roles.Staff),
+  /* Legacy gradi medi: risolvono ancora finché i ruoli restano sui membri. */
   String(IDs.roles.Director),
   String(IDs.roles.SeniorModerator),
   String(IDs.roles.Mod),
   String(IDs.roles.Helper),
-];
+].filter(Boolean);
 const RESOCONTO_PM_EXCLUDED_USER_IDS = new Set(
   (Array.isArray(IDs.resocontoExcludePmUserIds) ? IDs.resocontoExcludePmUserIds : [])
     .map((id?) => String(id || "").trim())
@@ -19,6 +21,7 @@ const RESOCONTO_PM_EXCLUDED_USER_IDS = new Set(
 const RESOCONTO_ROLE_RANK = new Map(
   [
     IDs.roles.Member,
+    IDs.roles.Staff,
     IDs.roles.Helper,
     IDs.roles.Mod,
     IDs.roles.SeniorModerator,
@@ -32,12 +35,14 @@ const RESOCONTO_ROLE_RANK = new Map(
     .map((roleId?, index?) => [String(roleId), index]),
 );
 const ROLE_UP = {
-  [String(IDs.roles.Member || "")]: String(IDs.roles.Helper),
-  [String(IDs.roles.Helper)]: String(IDs.roles.Mod),
-  [String(IDs.roles.Mod)]: String(IDs.roles.SeniorModerator),
-  [String(IDs.roles.SeniorModerator)]: String(IDs.roles.Director),
-  [String(IDs.roles.Director)]: String(IDs.roles.Admin),
+  [String(IDs.roles.Member || "")]: String(IDs.roles.Staff),
+  [String(IDs.roles.Staff)]: String(IDs.roles.Admin),
   [String(IDs.roles.Admin)]: String(IDs.roles.Manager),
+  /* Legacy mapping (storico pex). */
+  [String(IDs.roles.Helper)]: String(IDs.roles.Staff),
+  [String(IDs.roles.Mod)]: String(IDs.roles.Staff),
+  [String(IDs.roles.SeniorModerator)]: String(IDs.roles.Staff),
+  [String(IDs.roles.Director)]: String(IDs.roles.Admin),
 };
 
 function isPmResocontoExcludedUserId(userId?) {
@@ -86,19 +91,14 @@ function collectResocontoDiscordMemberIdsForSegment(guild?, segment?) {
     return out;
   }
   if (
+    segment === "staff" ||
     segment === "helper" ||
     segment === "mod" ||
     segment === "senior_moderator" ||
     segment === "director"
   ) {
-    const want =
-      segment === "helper"
-        ? String(IDs.roles.Helper || "").trim()
-        : segment === "mod"
-          ? String(IDs.roles.Mod || "").trim()
-          : segment === "senior_moderator"
-            ? String(IDs.roles.SeniorModerator || "").trim()
-            : String(IDs.roles.Director || "").trim();
+    /* Unico segmento Discord Staff; legacy alias → stesso pool (ruolo Staff). */
+    const want = String(IDs.roles.Staff || "").trim();
     return collectMemberIdsMatchingResocontoStaffSegment(guild, want);
   }
   return [];

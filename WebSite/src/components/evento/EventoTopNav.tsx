@@ -1,8 +1,10 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useSitePathname } from "@/lib/locale-path";
 import { ArrowLeft, ChevronDown, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+
 import { AnimatePresence, motion } from "motion/react";
 import { SmartLink } from "@/components/SmartLink";
 import { useEventoStaffAccess } from "@/components/evento/EventoAccessGate";
@@ -17,19 +19,23 @@ import { cn } from "@/lib/cn";
 import { page } from "@/lib/site";
 import { maskChars } from "@/components/ui/Censored";
 
-function linkActive(pathname: string, href: string, id: string) {
+function linkActive(pathname: string, href: string, id: string, search = "") {
   const p = pathname.endsWith("/") ? pathname : `${pathname}/`;
-  const h = href.endsWith("/") ? href : `${href}/`;
-  if (id === "hub" || h === "/evento/") return p === "/evento/";
-  if (h === "/puzzle/") return p === "/puzzle/" || p.startsWith("/puzzle/");
+  const t = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("t") || "";
+  const onHub = p === "/evento/";
+  if (id === "hub") return onHub && !t;
+  if (onHub) return t === id;
+  if (id === "puzzle") return p === "/puzzle/" || p.startsWith("/puzzle/");
+  const h = (href.split("?")[0] || "").endsWith("/") ? href.split("?")[0] : `${href.split("?")[0]}/`;
   return p === h || p.startsWith(h);
 }
 
 function EventiMenu({ items }: { items: EventoNavItemView[] }) {
   const pathname = useSitePathname() || "/";
+  const search = useSearchParams()?.toString() || "";
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const active = items.some((l) => !l.locked && linkActive(pathname, l.href, l.id));
+  const active = items.some((l) => !l.locked && linkActive(pathname, l.href, l.id, search));
 
   useEffect(() => {
     if (!open) return;
@@ -81,9 +87,10 @@ function EventiMenu({ items }: { items: EventoNavItemView[] }) {
                       onClick={() => setOpen(false)}
                       className={cn(
                         "block rounded-xl px-3 py-2 text-[0.7rem] font-semibold uppercase tracking-[0.14em] transition",
-                        linkActive(pathname, item.href, item.id)
+                        linkActive(pathname, item.href, item.id, search)
                           ? "bg-[#c9a227]/20 text-crema"
                           : "text-crema/70 hover:bg-white/5 hover:text-crema",
+
                       )}
                     >
                       {item.label}
@@ -102,6 +109,7 @@ function EventiMenu({ items }: { items: EventoNavItemView[] }) {
 /** Navbar evento: sostituisce la nav del sito (bypass chrome VC). */
 export function EventoTopNav() {
   const pathname = useSitePathname() || "/";
+  const search = useSearchParams()?.toString() || "";
   const { ready, access } = useEventoStaffAccess();
   const { needsSort } = useEventoSortGate();
   const primary = ready
@@ -110,6 +118,7 @@ export function EventoTopNav() {
   const eventi = ready && !needsSort ? eventoEventiNavForViewer(access) : [];
 
   return (
+
     <header className="sticky top-0 z-40 border-b border-[#f0e6c8]/10 bg-[#05070f]/75 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-3 py-2.5 sm:px-5">
         <SmartLink
@@ -139,7 +148,7 @@ export function EventoTopNav() {
           className="ml-auto flex max-w-[58%] flex-1 items-center justify-end gap-1 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] sm:max-w-none sm:gap-1.5 [&::-webkit-scrollbar]:hidden"
         >
           {primary.map((item) => {
-            const active = linkActive(pathname, item.href, item.id);
+            const active = linkActive(pathname, item.href, item.id, search);
             if (item.locked) {
               return (
                 <span

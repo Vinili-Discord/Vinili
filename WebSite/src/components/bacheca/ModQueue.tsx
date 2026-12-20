@@ -371,7 +371,7 @@ function ReportCard({
   const KindIcon = item.listingKind === "bot" ? Bot : Server;
   const locked = busy.startsWith(item.id);
   const schedaHref = item.listingSlug || item.listingId
-    ? page(`/vetrina/scheda/?slug=${encodeURIComponent(item.listingSlug || item.listingId)}${isReview ? "#recensioni" : ""}`)
+    ? `${page(`/vetrina/?t=scheda&slug=${encodeURIComponent(item.listingSlug || item.listingId)}`)}${isReview ? "#recensioni" : ""}`
     : "";
   const listingStatus = String(item.listingStatus || "");
   const canSuspend = Boolean(item.listingId) && listingStatus !== "suspended" && listingStatus !== "rejected";
@@ -654,7 +654,7 @@ function ModCard({
               <span className="text-crema/35">Nessun invito</span>
             )}
             {item.slug && (
-              <SmartLink href={page(`/vetrina/scheda/?slug=${encodeURIComponent(item.slug)}`)} className="inline-flex items-center gap-1 text-crema/55 hover:text-ember">
+              <SmartLink href={page(`/vetrina/?t=scheda&slug=${encodeURIComponent(item.slug)}`)} className="inline-flex items-center gap-1 text-crema/55 hover:text-ember">
                 Apri scheda <ArrowUpRight className="size-3.5" />
               </SmartLink>
             )}

@@ -1,6 +1,6 @@
 /** Ticket dal sito: ruoli dello staff, chi vede quali categorie, chi può scrivere o gestire. */
 const IDs: any = require("../../Config/ids") as typeof import("../../Config/ids");
-const { WEB_TICKET_CATEGORIES, WEB_TICKET_STATUS } = require("../../../MultiGuild/tickets/data/siteWebTicketSchemas") as typeof import("../../../MultiGuild/tickets/data/siteWebTicketSchemas");
+const { WEB_TICKET_CATEGORIES, MC_WEB_TICKET_CATEGORIES, WEB_TICKET_STATUS } = require("../../../MultiGuild/tickets/data/siteWebTicketSchemas") as typeof import("../../../MultiGuild/tickets/data/siteWebTicketSchemas");
 const { memberHasStaffRole } = require("../../Community/utils/staffListUtils") as typeof import("../../Community/utils/staffListUtils");
 const { avatarForMember, normalizeCategory } = require("./ticketNames") as typeof import("./ticketNames");
 const { hasStaffTicketRole } = require("../../../MultiGuild/tickets/discord/ticketStaffPanelBuild") as typeof import("../../../MultiGuild/tickets/discord/ticketStaffPanelBuild");
@@ -14,13 +14,13 @@ const WEB_TICKET_STAFF_ROLE_PRIORITY = [
   IDs.roles?.Manager,
   IDs.roles?.Admin,
   IDs.roles?.Director,
-  IDs.roles?.HighStaff,
   IDs.roles?.SeniorModerator,
   IDs.roles?.Mod,
   IDs.roles?.Helper,
   IDs.roles?.PartnerManager,
   IDs.roles?.CommunityManager,
   IDs.roles?.Staff,
+  IDs.roles?.McHelper,
 ]
   .map((id?) => String(id || "").trim())
   .filter(Boolean);
@@ -45,13 +45,13 @@ const WEB_TICKET_STAFF_ROLE_LABELS = {
   [String(IDs.roles?.Manager || "")]: { name: "Manager", key: "manager" },
   [String(IDs.roles?.Admin || "")]: { name: "Admin", key: "admin" },
   [String(IDs.roles?.Director || "")]: { name: "Director", key: "director" },
-  [String(IDs.roles?.HighStaff || "")]: { name: "High Staff", key: "high-staff" },
   [String(IDs.roles?.SeniorModerator || "")]: { name: "Senior Mod", key: "senior-mod" },
   [String(IDs.roles?.Mod || "")]: { name: "Mod", key: "mod" },
   [String(IDs.roles?.Helper || "")]: { name: "Helper", key: "helper" },
   [String(IDs.roles?.PartnerManager || "")]: { name: "Partner Manager", key: "partner-manager" },
   [String(IDs.roles?.CommunityManager || "")]: { name: "Community Manager", key: "community-manager" },
   [String(IDs.roles?.Staff || "")]: { name: "Staff", key: "staff" },
+  [String(IDs.roles?.McHelper || "")]: { name: "Helper Minecraft", key: "mc-helper" },
 };
 
 function cleanStaffRoleDisplayName(raw?) {
@@ -364,8 +364,7 @@ async function buildStaffRoleMapForUserIds(client?, guildId?, userIds?, { nameHi
 }
 
 function memberIsHighStaff(member?) {
-  const highStaffRoleId = String(IDs.roles?.HighStaff || "").trim();
-  return Boolean(highStaffRoleId && member?.roles?.cache?.has?.(highStaffRoleId));
+  return memberIsHighStaffEligible(member);
 }
 
 function memberHasWebsiteStaffAccess(member?) {
@@ -377,7 +376,7 @@ function memberHasWebsiteStaffAccess(member?) {
 
 function listAccessibleTicketCategories(member?) {
   if (!member || member.user?.bot) return [];
-  const cats = WEB_TICKET_CATEGORIES.filter((cat?) => hasStaffTicketRole(member, cat));
+  const cats = [...WEB_TICKET_CATEGORIES, ...MC_WEB_TICKET_CATEGORIES].filter((cat?) => hasStaffTicketRole(member, cat));
   if (cats.length) return cats;
       if (memberHasWebsiteStaffAccess(member)) return ["supporto"];
   return [];
@@ -394,14 +393,14 @@ function memberCanAccessTicketCategory(member?, category?) {
 }
 
 function memberCanBypassClaimedTicketWrite(member?, ticket?) {
-  if (memberIsHighStaffEligible(member) || memberIsHighStaff(member)) return true;
+  if (memberIsHighStaffEligible(member)) return true;
   const category = normalizeCategory(ticket?.category);
   if (category !== "partnership") return false;
   return memberIsResocontoPmReviewer(member);
 }
 
 function memberCanBypassClaimedTicketManage(member?, ticket?) {
-  if (memberIsHighStaffEligible(member) || memberIsHighStaff(member)) return true;
+  if (memberIsHighStaffEligible(member)) return true;
   const category = normalizeCategory(ticket?.category);
   if (category !== "partnership") return false;
   return memberIsResocontoPmReviewer(member);

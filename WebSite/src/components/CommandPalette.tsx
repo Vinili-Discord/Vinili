@@ -109,7 +109,7 @@ export function CommandPalette() {
         setOpen((o) => !o);
       }
     };
-    const onChrome = () => setOpen(true);
+    const onChrome = () => setOpen((v) => !v);
     window.addEventListener("keydown", onKey);
     window.addEventListener("vc-open-command-palette", onChrome);
     return () => {
@@ -170,6 +170,7 @@ export function CommandPalette() {
           role="dialog"
           aria-modal="true"
           aria-label="Ricerca veloce"
+          data-vc-cmdk="1"
         >
           <motion.div
             className="relative w-full max-w-xl overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_15%_0%,rgba(226, 85, 255,0.22),transparent_55%),linear-gradient(180deg,#160e24,#0c0814)] shadow-[0_30px_90px_-20px_rgba(0,0,0,0.8),0_0_60px_-20px_rgba(226, 85, 255,0.45)] ring-1 ring-sand/25"

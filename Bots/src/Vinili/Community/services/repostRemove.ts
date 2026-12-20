@@ -17,10 +17,10 @@ function memberCanForceDeleteClip(member?, guildId?) {
     /* fallback sotto */
   }
   if (!member?.roles?.cache) return false;
-  const highStaffId = String(IDs.roles?.HighStaff || "").trim();
+  const { memberIsHighStaffEligible } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
   const directorId = String(IDs.roles?.Director || "").trim();
   return Boolean(
-    (highStaffId && member.roles.cache.has(highStaffId)) ||
+    memberIsHighStaffEligible(member) ||
       (directorId && member.roles.cache.has(directorId)),
   );
 }

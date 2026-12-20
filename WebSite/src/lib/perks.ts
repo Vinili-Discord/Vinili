@@ -130,12 +130,12 @@ export const TIERS: Tier[] = [
 
 export const SELFIE = {
   steps: [
-    `Apri un ticket su ${T} e scegli la categoria **PERKS**.`,
+    `Apri un ticket su ${T}, scegli **PERKS** e poi **Verifica selfie**.`,
     "Manda una foto in cui si vede bene il viso, tenendo in mano un foglio con il tuo nickname oppure il telefono aperto sul tuo profilo Discord.",
     "Se preferisci, basta una breve videochiamata privata con qualcuno dello staff.",
   ],
   perks: [
-    { text: "Ruolo <<༄ Verified ʰᵉᐟʰⁱᵐ>>, <<༄ Verified ˢʰᵉᐟʰᵉʳ>> o <<༄ Verified ⁿ^ᐟꜝ>> con badge speciale" },
+    { text: "Ruolo <<༄ Verified>> con badge speciale" },
     { text: "Permesso di allegare immagini e link in chat" },
     { text: "Permesso di cambiare il nickname" },
   ] as Perk[],
@@ -193,7 +193,7 @@ export const BADGES: Badge[] = [
     role: "༄ Supporter",
     how: "Bio del profilo",
     isNew: true,
-    desc: `Metti ".gg/vinili", "discord.gg/vinili" o "vinili.xyz" nella bio del tuo profilo Discord, poi riscattalo da ${T} PERKS.`,
+    desc: `Metti ".gg/vinili", "discord.gg/vinili" o "vinili.xyz" nella bio del tuo profilo Discord, poi riscattalo da ${T}: categoria **PERKS**, ruolo **Supporter**.`,
     perks: LINK_NICK,
   },
   {
@@ -207,7 +207,7 @@ export const BADGES: Badge[] = [
     role: "༄ Follower",
     how: "Social del server",
     isNew: true,
-    desc: `Segui il server su [[Instagram|https://instagram.com/vinili.ds]] e [[TikTok|https://tiktok.com/@vinili.ds]], poi riscattalo da ${T} PERKS.`,
+    desc: `Segui il server su [[Instagram|https://instagram.com/vinili.ds]] o [[TikTok|https://tiktok.com/@vinili.ds]], poi riscattalo da ${T}: categoria **PERKS**, ruolo **Follower**.`,
     perks: LINK_NICK,
   },
   {

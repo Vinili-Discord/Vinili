@@ -595,7 +595,10 @@ function sanitizeModuleTab(section: Section, raw: string | null | undefined): st
 
 function readModuleTabFromSearch(search: string, section: Section): string | null {
   try {
-    return sanitizeModuleTab(section, new URLSearchParams(search).get("t"));
+    const q = new URLSearchParams(search);
+    /* Hub: tab modulo in `g` (account usa già `t=guild`). Legacy path: `t`. */
+    const raw = q.get("g") || (q.get("t") !== "guild" && q.get("t") !== "transcript" ? q.get("t") : null);
+    return sanitizeModuleTab(section, raw);
   } catch {
     return defaultModuleTab(section);
   }
@@ -1943,13 +1946,15 @@ export function GuildPanel() {
     setToast({ msg, err });
   }, []);
 
-  /* sezione (+ tab modulo) anche nell'indirizzo (?s=…&t=…): ricaricando si riapre la stessa */
+  /* sezione (+ tab modulo) hub: ?t=guild&id=&s=&g= */
   const writeNavUrl = useCallback((nextSection: Section, nextTab: string | null) => {
     try {
       const url = new URL(window.location.href);
+      if (/\/dashboard\/guild/i.test(url.pathname)) url.pathname = "/dashboard/";
+      url.searchParams.set("t", "guild");
       url.searchParams.set("s", nextSection);
-      if (nextTab) url.searchParams.set("t", nextTab);
-      else url.searchParams.delete("t");
+      if (nextTab) url.searchParams.set("g", nextTab);
+      else url.searchParams.delete("g");
       window.history.replaceState(window.history.state, "", url.toString());
     } catch {
       /* ignore */
@@ -2335,7 +2340,7 @@ export function GuildPanel() {
                   <button type="button" onClick={login} className={discordBtn}>
                     <LogIn className="size-4" /> Accedi con Discord
                   </button>
-                  <SmartLink href={dashHref("/dashboard/server/")} className={dashSecondaryBtn}>
+                  <SmartLink href={dashHref("/dashboard/?t=server")} className={dashSecondaryBtn}>
                     Torna ai server
                   </SmartLink>
                 </>
@@ -2352,7 +2357,7 @@ export function GuildPanel() {
               icon={<Lock />}
               title="Accesso non disponibile"
               actions={
-                <SmartLink href={dashHref("/dashboard/server/")} className={dashSecondaryBtn}>
+                <SmartLink href={dashHref("/dashboard/?t=server")} className={dashSecondaryBtn}>
                   Torna ai server
                 </SmartLink>
               }
@@ -2368,7 +2373,7 @@ export function GuildPanel() {
               icon={<LayoutGrid />}
               title="Nessun server selezionato"
               actions={
-                <SmartLink href={dashHref("/dashboard/server/")} className={dashPrimaryBtn}>
+                <SmartLink href={dashHref("/dashboard/?t=server")} className={dashPrimaryBtn}>
                   Scegli un server
                 </SmartLink>
               }
@@ -2798,7 +2803,7 @@ export function GuildPanel() {
               icon={<Info />}
               title="Pannello non disponibile"
               actions={
-                <SmartLink href={dashHref("/dashboard/server/")} className={dashSecondaryBtn}>
+                <SmartLink href={dashHref("/dashboard/?t=server")} className={dashSecondaryBtn}>
                   Torna ai server
                 </SmartLink>
               }

@@ -17,7 +17,6 @@ const ROLE_KEYS = [
   "Manager",
   "Admin",
   "Director",
-  "HighStaff",
   "SeniorModerator",
   "Mod",
   "Helper",

@@ -52,10 +52,10 @@ function resolveCommission(opts: {
     amountEur = PACKAGE_EUR.vipPlus;
   } else if (kind === "sponsor") {
     const days = opts.sponsorDays == null || String(opts.sponsorDays) === "" ? null : Number(opts.sponsorDays);
-    if (opts.sponsorEvent || days === 7) percent = 5;
+    if (days === 7) percent = 5;
     else if (days === 14) percent = 10;
     else if (days === 30) percent = 15;
-    else percent = 5; /* permanente / altro: minimo 5% */
+    else percent = 20; /* evento / permanente / altro */
     amountEur = Math.max(0, Number(opts.amountEur) || 0);
   }
   const commissionEur = Math.round(amountEur * percent) / 100;
@@ -609,7 +609,7 @@ async function handleStaffReferralGet(client?, req?, res?) {
         sponsor7: "5%",
         sponsor14: "10%",
         sponsor30: "15%",
-        sponsorEvent: "5%",
+        sponsorEvent: "20%",
       },
     });
   } catch (err) {

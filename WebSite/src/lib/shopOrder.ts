@@ -2,7 +2,7 @@
 
 export type ShopOrder = {
   id: string;
-  /** da pagare (lo stesso prezzo scritto sul sito) */
+  /** da pagare (listino − credito giftcard) */
   amountEur: number;
   baseEur: number;
   status: "waiting" | "manual" | "paid" | "cancelled";
@@ -10,6 +10,11 @@ export type ShopOrder = {
   /** false = il bot non legge ancora le email: si manda lo screen allo staff */
   autoCheck: boolean;
   label: string;
+  kind?: "donazione" | "sponsor" | "giftcard" | "mc_pack";
+  tier?: string | null;
+  giftCodes?: string[];
+  giftCreditEur?: number;
+  issuedGiftCode?: string | null;
 };
 
 type Res<T> = { ok: true; data: T } | { ok: false; message: string };
@@ -37,7 +42,7 @@ export type ShopGiftUser = {
 };
 
 export type ShopOrderInput = {
-  kind: "donazione" | "sponsor";
+  kind: "donazione" | "sponsor" | "giftcard" | "mc_pack";
   tier?: string | null;
   label: string;
   amountEur: number;
@@ -48,6 +53,8 @@ export type ShopOrderInput = {
   giftUserId?: string | null;
   giftUserName?: string | null;
   giftUserAvatarUrl?: string | null;
+  /** Codici giftcard da applicare (solo giftcard / mc_pack). */
+  giftCodes?: string[];
 };
 
 export const createShopOrder = (token: string, input: ShopOrderInput) => call<{ order: ShopOrder }>("/webhooks/site-shop-order", token, input);

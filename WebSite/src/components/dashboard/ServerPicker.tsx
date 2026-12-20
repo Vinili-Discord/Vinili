@@ -363,7 +363,7 @@ export function ServerPicker() {
                       <button type="button" onClick={login} className={discordBtn}>
                         Collega Discord
                       </button>
-                      <SmartLink href={dashHref("/dashboard/profilo/")} className={dashSecondaryBtn}>
+                      <SmartLink href={dashHref("/dashboard/?t=profilo")} className={dashSecondaryBtn}>
                         Apri profilo
                       </SmartLink>
                     </>

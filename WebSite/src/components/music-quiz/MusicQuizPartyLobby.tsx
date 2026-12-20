@@ -42,7 +42,7 @@ import {
 import { MusicQuizSearch } from "./MusicQuizSearch";
 import { ChatButton, ChatDrawer, useUnread } from "./PartyChat";
 
-type Act = (action: string, extra?: Record<string, unknown>) => Promise<void>;
+type Act = (action: string, extra?: Record<string, unknown>) => Promise<{ ok: boolean; correct?: boolean }>;
 
 const DEFAULT_SETTINGS: MusicQuizPartySettings = {
   locked: false,
@@ -50,6 +50,7 @@ const DEFAULT_SETTINGS: MusicQuizPartySettings = {
   answerMs: 30_000,
   autoNext: true,
   presentationMode: false,
+  roundCount: 10,
   leaderboard: "always",
   queueActive: true,
   queueVisible: "all",
@@ -482,6 +483,45 @@ export function MusicQuizPartyLobby({
               />
             </Row>
             <Row>
+              <Toggle
+                label="Modalità presentazione"
+                hint={
+                  settings.presentationMode
+                    ? "L'host fa sentire i brani dal suo schermo; gli altri rispondono dal telefono. L'host non gioca e non è in classifica."
+                    : "Ognuno ascolta e risponde dal proprio dispositivo, host compreso."
+                }
+                on={settings.presentationMode}
+                onChange={(v) => void patchSettings({ presentationMode: v })}
+              />
+            </Row>
+            <Row>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-crema">Domande per partita</p>
+                  <p className="text-xs text-crema/45">Quanti brani pescare a caso dal quiz (vale alla prossima partita).</p>
+                </div>
+                <span className="font-mono text-xl font-bold tabular-nums text-caramel">{settings.roundCount || 10}</span>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-ink/30 p-1">
+                {([10, 15, 20] as const).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => void patchSettings({ roundCount: n })}
+                    className={cn(
+                      "relative rounded-lg py-1.5 text-xs font-bold tabular-nums transition",
+                      (settings.roundCount || 10) === n ? "text-ink" : "text-crema/60 hover:text-crema",
+                    )}
+                  >
+                    {(settings.roundCount || 10) === n ? (
+                      <motion.span layoutId="round-count" className="absolute inset-0 rounded-lg bg-caramel" />
+                    ) : null}
+                    <span className="relative">{n}</span>
+                  </button>
+                ))}
+              </div>
+            </Row>
+            <Row>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-crema">Tempo per rispondere</p>
@@ -518,18 +558,6 @@ export function MusicQuizPartyLobby({
                       label="Modalità auto"
                       hint={settings.autoNext ? "Passa da sola al round successivo dopo 5 secondi." : "Ogni round aspetta che l'host vada avanti."}
                       on={settings.autoNext} onChange={(v) => void patchSettings({ autoNext: v })} />
-                  </Row>
-                  <Row>
-                    <Toggle
-                      label="Modalità presentazione"
-                      hint={
-                        settings.presentationMode
-                          ? "L'host fa sentire i brani dal suo schermo; gli altri vedono solo le risposte sul loro telefono. L'host non gioca e non è in classifica."
-                          : "Ognuno ascolta e risponde dal proprio dispositivo, host compreso."
-                      }
-                      on={settings.presentationMode}
-                      onChange={(v) => void patchSettings({ presentationMode: v })}
-                    />
                   </Row>
                   <Row>
                     <Seg

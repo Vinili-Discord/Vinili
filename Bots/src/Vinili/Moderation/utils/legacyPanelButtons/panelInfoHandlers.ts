@@ -273,6 +273,7 @@ async function handleLegacyPanelInfoButtons(interaction?, opts: Record<string, a
       `${E.VC_Dot} Reazioni al messaggio quando vieni @menzionato in chat (max. 3 reazioni).`,
       `${E.VC_Dot} ${MENTION_RESPONSE_PERK_BODY}`,
       `${E.VC_Dot} Potrai crearti un ruolo personalizzato con colore GRADIENTE scelto da te.`,
+      `${E.VC_Dot} Spoiler e anticipazione di eventi e nuove feature`,
       `${E.VC_Dot} X5 EXP boost`,
       "",
       `${E.VC_Attention} DISCLAIMER / I soldi non sono rimborsabili, essendo volontari.`,

@@ -5,6 +5,7 @@ const { isViniliProtectedGuild } = require("../../../MultiGuild/core/viniliProte
 const { canInvokePrefixCommand } = require("../../../MultiGuild/core/accessPolicy") as typeof import("../../../MultiGuild/core/accessPolicy");
 const { resolveRouletteChannelId } = require("../utils/Quote/repostRoulettePostChannel") as typeof import("../utils/Quote/repostRoulettePostChannel");
 const { isChatHubMinigameActive } = require("../../../shared/discord/chatHubMinigameGate") as typeof import("../../../shared/discord/chatHubMinigameGate");
+const { isChatHubChannelAlive } = require("../../../shared/discord/chatHubRecentActivity") as typeof import("../../../shared/discord/chatHubRecentActivity");
 const {
   CHAT_HUB_SOURCES,
   CHAT_HUB_KINDS,
@@ -78,6 +79,7 @@ async function dispatchRepostRoulette(client?, guildId?, channelId?) {
   if (!canSendRepostNow(channelId)) return false;
   if (isMinigameChannelBusyInProcess(channelId)) return false;
   if (await isChatHubMinigameActive(guildId, channelId)) return false;
+  if (!(await isChatHubChannelAlive(client, channelId))) return false;
 
   const slotOk = await claimChatHubSlot(channelId, {
     kind: CHAT_HUB_KINDS.REPOST,
@@ -92,6 +94,7 @@ async function dispatchRepostRoulette(client?, guildId?, channelId?) {
   if (!slotOk) return false;
   if (isMinigameChannelBusyInProcess(channelId)) return false;
   if (await isChatHubMinigameActive(guildId, channelId)) return false;
+  if (!(await isChatHubChannelAlive(client, channelId))) return false;
 
   const sent = await sendRepostRoulette(client, guildId).catch(() => false);
   if (sent) {
@@ -118,6 +121,7 @@ function scheduleRepostAttempt(client?, guildId?, channelId?, delayMs?, attempt?
     pendingByChannel.delete(cid);
     void (async () => {
       if (!shouldRunRepostRouletteForGuild(gid) || !isMainChatHubChannel(cid)) return;
+      if (!(await isChatHubChannelAlive(client, cid))) return;
       const busy =
         isMinigameChannelBusyInProcess(cid) || (await isChatHubMinigameActive(gid, cid));
       if (busy) {

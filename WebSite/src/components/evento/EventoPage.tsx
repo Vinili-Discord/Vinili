@@ -1,3 +1,5 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 import { DiscordComponentEmbed } from "@/components/DiscordComponentEmbed";
@@ -6,6 +8,7 @@ import { EventoAccessGate } from "@/components/evento/EventoAccessGate";
 import { EventoBootScroll } from "@/components/evento/EventoBootScroll";
 import { EventoHero } from "@/components/evento/EventoHero";
 import type { EventoPageId } from "@/lib/evento-starwars";
+
 
 /** Shell `/evento/*`: navbar/footer sito con link evento + hero galassia. */
 export function EventoPage({
@@ -33,7 +36,7 @@ export function EventoPage({
       {/* Hero fuori dal gate: LCP non aspetta auth/staff (speedRes1). */}
       <EventoHero icon={icon ?? <Sparkles />} title={title} accent={accent} text={text} />
       <EventoAccessGate pageId={pageId}>
-        <div className="-mt-6 pb-16 sm:-mt-10">{children}</div>
+        <div className="-mt-4 pb-16 sm:-mt-8">{children}</div>
       </EventoAccessGate>
     </SiteShell>
   );

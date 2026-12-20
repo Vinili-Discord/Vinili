@@ -23,7 +23,7 @@ function now() {
 function makeBankTarget(client?) {
   const label = client ? resolveEconomyPresentation(client).robBankLabel : "Cassaforte";
   return {
-    id: client ? robBankTargetId(client) : ROB_BANK_TARGET_ID,
+    id: client && typeof robBankTargetId === "function" ? robBankTargetId(client) : ROB_BANK_TARGET_ID,
     name: label,
     user: null,
     isBank: true,
@@ -50,10 +50,17 @@ async function makeSession({ ownerId, guildId, targetId, targetName, cfg, isBank
   return {
     ownerId: String(ownerId || ""),
     guildId: String(guildId || ""),
-    targetId: bank ? (client ? robBankTargetId(client) : ROB_BANK_TARGET_ID) : String(targetId || ""),
+    targetId: bank ? (client && typeof robBankTargetId === "function" ? robBankTargetId(client) : ROB_BANK_TARGET_ID) : String(targetId || ""),
     targetName: bank ? bankLabel : String(targetName || "").trim() || "Bersaglio",
     isBank: bank,
-    currency: currency === "vinili" ? "vinili" : "caffe",
+    currency: (() => {
+      try {
+        const { resolveBetCurrency, defaultBetCurrency } = require("../../Services/Community/activeEconomyService") as typeof import("../../Services/Community/activeEconomyService");
+        return resolveBetCurrency(currency || defaultBetCurrency(client), client);
+      } catch {
+        return currency === "vinili" ? "vinili" : currency === "crediti" ? "crediti" : "caffe";
+      }
+    })(),
     galeoniEconomy,
     robBankLabel: bankLabel,
     phase: "idle",
@@ -371,14 +378,12 @@ async function pushRobHitAnimation(message?, session?, attemptFn?, options: Reco
     global.logger?.warn?.("[ROB GUI] spin preview:", error?.message || error);
   }
   const hit = await attemptFn();
-  if (!hit?.ok) {
+    if (!hit?.ok) {
     if (isSoftRobTargetBlock(hit)) session.softBlocked = true;
     resetForNewAttempt(session);
     setSession(messageId, session);
-    const denyNotice = isSoftRobTargetBlock(hit)
-      ? `<:vegax:1443934876440068179> ${hit.message || "Furto bloccato su questo utente."}`
-      : "";
-    const idlePayload = await buildRobGuiPayload(session, denyNotice, false, { bypassCache: Boolean(denyNotice) });
+    const denyNotice = `<:vegax:1443934876440068179> ${hit.message || "Furto non riuscito."}`;
+    const idlePayload = await buildRobGuiPayload(session, denyNotice, false, { bypassCache: true });
     await message.edit(idlePayload).catch(() => {});
     return hit;
   }
@@ -527,9 +532,25 @@ function formatRobNotice(result?, targetName?, modeHint = null) {
     : `<a:V_Cross:1482532424570376253> Beccato su **${targetName}**! Multa: **${formatAmt(result.penalty || 0)}**.`;
 }
 
+function sessionRobCurrency(client?, session?) {
+  try {
+    const { resolveBetCurrency, defaultBetCurrency } = require("../../Services/Community/activeEconomyService") as typeof import("../../Services/Community/activeEconomyService");
+    return resolveBetCurrency(session?.currency || defaultBetCurrency(client), client);
+  } catch {
+    return session?.currency === "vinili" ? "vinili" : session?.currency === "crediti" ? "crediti" : "caffe";
+  }
+}
+
 async function preflightRobAttempt(client?, messageLike?, session?, cfg?) {
+  try {
+    const { peekRobCooldown } = require("../../Services/Community/activeEconomyService") as typeof import("../../Services/Community/activeEconomyService");
+    const cd = await peekRobCooldown(client, messageLike?.guild?.id, messageLike?.author?.id);
+    if (cd && cd.ok === false) {
+      return { ok: false, code: cd.code || "cooldown", message: cd.message || "Furto in cooldown." };
+    }
+  } catch (_) {}
   if (session.isBank || isRobBankTarget(session.targetId)) return { ok: true };
-  const currency = session.currency === "vinili" ? "vinili" : "caffe";
+  const currency = sessionRobCurrency(client, session);
   const target: any = await resolveTargetUser(client, messageLike, session.targetId, cfg || economyConfig(client), currency);
   if (target?.error) {
     if (isSoftRobTargetBlock(target)) {
@@ -553,10 +574,12 @@ async function preflightRobAttempt(client?, messageLike?, session?, cfg?) {
 }
 
 async function attemptRob(client?, messageLike?, session?, cfg?) {
-  const currency = session.currency === "vinili" ? "vinili" : "caffe";
+  const currency = sessionRobCurrency(client, session);
   const targetError = resolveEconomyMode(client) === "galeoni"
     ? "Nessun bersaglio idoneo: serve un utente con Galeoni sufficienti e smistamento completato."
-    : "Nessun bersaglio idoneo: serve un utente con saldo sufficiente in Vinili o Caffè.";
+    : currency === "crediti"
+      ? "Nessun bersaglio idoneo: serve un utente con crediti sufficienti."
+      : "Nessun bersaglio idoneo: serve un utente con saldo sufficiente in Vinili o Caffè.";
   if (session.isBank || isRobBankTarget(session.targetId)) {
     const result = await robBank(client, messageLike, currency);
     if (!result.ok) return result;

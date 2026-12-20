@@ -1,0 +1,12 @@
+# Redirect discord.vinili.xyz → https://discord.com/invite/vinili
+# Pubblica: npx wrangler deploy -c Scripts/cloudflare/wrangler.discord-invite.toml
+name = "vinili-discord-invite"
+main = "discord-invite-worker.mjs"
+compatibility_date = "2024-11-01"
+account_id = "63a96b84a8d757e3ce9dcb092b658a7b"
+workers_dev = false
+
+# Custom domain: crea anche il DNS CNAME (proxied) sulla zona.
+[[routes]]
+pattern = "discord.vinili.xyz"
+custom_domain = true

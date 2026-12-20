@@ -175,7 +175,7 @@ export function PersonalizzaBoard() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 pb-24">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 pb-24 sm:px-6">
       <Reveal>
         <div className="overflow-hidden rounded-[1.75rem] bg-roast/80 ring-1 ring-sand/15">
           <div className="flex items-center gap-3 border-b border-sand/10 bg-gradient-to-r from-mocha/80 to-roast px-4 py-3 sm:px-5">

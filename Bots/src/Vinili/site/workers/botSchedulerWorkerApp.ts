@@ -58,7 +58,7 @@ async function main(shared?: { client?: any } | null) {
     maxPoolSize: 6,
     serverSelectionTimeoutMS: 12_000,
   });
-  const client = shared?.client || (await createSiteApiRestClient(config, token));
+  const client = shared?.client || (await createSiteApiRestClient(config, token, { restTimeoutMs: 30_000 }));
   global.botClient = client;
 
   startModCaseLifecycleLoop(client);

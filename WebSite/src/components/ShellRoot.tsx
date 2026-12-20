@@ -26,6 +26,8 @@ import { markNavigation } from "@/lib/device-fx";
 import { desktopReportCrash } from "@/lib/desktop-app";
 import { reportSiteEvent } from "@/lib/site-report";
 import { useSitePathname } from "@/lib/locale-path";
+import { isMcExperience } from "@/lib/mc-site";
+import { subscribeMcPageActive } from "@/lib/mc-page-active";
 
 const CookieConsent = dynamic(() => import("./CookieConsent").then((m) => m.CookieConsent), { ssr: false });
 const AgeGate = dynamic(() => import("./AgeGate").then((m) => m.AgeGate), { ssr: false });
@@ -41,7 +43,16 @@ const EventoMusic = dynamic(() => import("./evento/EventoMusic").then((m) => m.E
 const DesktopContextMenu = dynamic(() => import("./effects/DesktopContextMenu").then((m) => m.DesktopContextMenu), { ssr: false });
 const OfflineQueueBoot = dynamic(() => import("./effects/OfflineQueueBoot").then((m) => m.OfflineQueueBoot), { ssr: false });
 const CommandPalette = dynamic(() => import("./CommandPalette").then((m) => m.CommandPalette), { ssr: false });
+const VinnyAssistant = dynamic(() => import("./vinny/VinnyAssistant").then((m) => m.VinnyAssistant), { ssr: false });
 const DesktopUpdateBar = dynamic(() => import("./DesktopUpdateBar").then((m) => m.DesktopUpdateBar), { ssr: false });
+const DesktopShortcutsHelp = dynamic(
+  () => import("./desktop/DesktopShortcutsHelp").then((m) => m.DesktopShortcutsHelp),
+  { ssr: false },
+);
+const OpenInDesktopApp = dynamic(
+  () => import("./desktop/OpenInDesktopApp").then((m) => m.OpenInDesktopApp),
+  { ssr: false },
+);
 
 export type SiteShellChrome = "site" | "evento" | "app" | "activity";
 
@@ -75,16 +86,32 @@ export function ShellRoot({ children }: { children: ReactNode }) {
   const [registered, setRegistered] = useState<SiteShellChrome | null>(null);
   const [activityHost, setActivityHost] = useState(false);
   const [filmPip, setFilmPip] = useState(false);
+  const pathname = useSitePathname() || "/";
+  const [mcUi, setMcUi] = useState(false);
+  /* Vinny sotto i layer UI: niente overlay su quiz / serata film / sito Minecraft */
+  const hideVinny =
+    mcUi ||
+    /\/quiz\/music-quiz(\/|$)/i.test(pathname) ||
+    /\/music-quiz(\/|$)/i.test(pathname) ||
+    /\/seratafilm(\/|$)/i.test(pathname);
   useEffect(() => {
     setActivityHost(isDiscordActivity());
+    const syncMc = () => setMcUi(isMcExperience(window.location.hostname, window.location.pathname));
+    syncMc();
+    const unsub = subscribeMcPageActive(syncMc);
     /* app per computer: errore grave dell'ultima volta → log del sito */
     void desktopReportCrash(reportSiteEvent);
     /* indietro/avanti del browser: anche quello è un cambio pagina */
     window.addEventListener("popstate", markNavigation, { capture: true });
-    return () => window.removeEventListener("popstate", markNavigation, { capture: true });
+    return () => {
+      unsub();
+      window.removeEventListener("popstate", markNavigation, { capture: true });
+    };
   }, []);
+  useEffect(() => {
+    setMcUi(isMcExperience(window.location.hostname, window.location.pathname));
+  }, [pathname]);
   /* cambio pagina fatto da codice (router.push): segnato appena la pagina nuova è montata */
-  const pathname = useSitePathname();
   useLayoutEffect(() => {
     markNavigation();
     setFilmPip(new URLSearchParams(window.location.search).get("filmPip") === "1");
@@ -148,8 +175,14 @@ export function ShellRoot({ children }: { children: ReactNode }) {
                     {!activity && !filmPip ? <SiteEffects /> : null}
                     {/* ricerca veloce Ctrl+K */}
                     {!activity && !filmPip ? <CommandPalette /> : null}
+                    {/* Vinny: assistente IA del sito (niente overlay sulle risposte del Music Quiz) */}
+                    {!activity && !filmPip && !hideVinny ? <VinnyAssistant /> : null}
                     {/* app del Microsoft Store non aggiornata: avviso fisso finché non aggiorni */}
                     {!activity && !filmPip ? <DesktopUpdateBar /> : null}
+                    {/* scorciatoie tastiera stile Discord (? / Ctrl+/) */}
+                    {!activity && !filmPip ? <DesktopShortcutsHelp /> : null}
+                    {/* Windows: banner Apri nell'app solo se l'app dello Store è installata */}
+                    {!activity && !filmPip && !bare ? <OpenInDesktopApp /> : null}
                     {/* tasto destro su misura per tutti (niente «Salva con nome»); nell'app anche Ctrl+S bloccato */}
                     {!activity && !filmPip ? <DesktopContextMenu /> : null}
                   </EventoChromeProvider>

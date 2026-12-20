@@ -12,6 +12,8 @@ import { Radio, showToast } from "@/components/ui";
 import { clearDraft, loadDraft, saveDraft, useFormDraft } from "@/components/ui/form-drafts";
 import { useAuth } from "@/lib/auth";
 import {
+  MC_REQUIREMENTS,
+  MC_ROLES,
   REQUIREMENTS,
   ROLE_INTROS,
   ROLES,
@@ -25,6 +27,8 @@ import {
 } from "@/lib/applications";
 import { cn } from "@/lib/cn";
 import { enqueue, isOfflineApiFailure, OFFLINE_TOAST_CANDIDATURE } from "@/lib/offline-queue";
+
+export type CandidatureScope = "discord" | "minecraft";
 
 const STEP = 4;
 const draftName = (t: RoleType) => `candidature:${t}`;
@@ -190,9 +194,12 @@ function Field({
   );
 }
 
-export function CandidatureBoard() {
+export function CandidatureBoard({ scope = "discord" }: { scope?: CandidatureScope }) {
   const { ready, token, user, login } = useAuth();
-  const [type, setType] = useState<RoleType>("helper");
+  const roles = scope === "minecraft" ? MC_ROLES : ROLES;
+  const requirements = scope === "minecraft" ? MC_REQUIREMENTS : REQUIREMENTS;
+  const defaultType: RoleType = scope === "minecraft" ? "mchelper" : "helper";
+  const [type, setType] = useState<RoleType>(defaultType);
   const [elig, setElig] = useState<Eligibility | null>(null);
   const [eligErr, setEligErr] = useState<{ text: string; disabled?: boolean } | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
@@ -201,17 +208,27 @@ export function CandidatureBoard() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ message: string; until?: number } | null>(null);
 
-  const role = ROLES.find((r) => r.id === type)!;
-  const questions = role.questions;
-  const steps = Math.ceil(questions.length / STEP);
+  const role = roles.find((r) => r.id === type) || roles[0];
+  const questions = role?.questions || [];
+  const steps = Math.max(1, Math.ceil(questions.length / STEP));
   const review = step === steps;
   const me = elig?.[type];
+
+  useEffect(() => {
+    setType(defaultType);
+    setDone(null);
+    setStep(0);
+  }, [defaultType]);
 
   useEffect(() => {
     if (!token) return;
     loadEligibility(token).then((r) => {
       if (r.ok) {
         setElig(r.data);
+        if (scope === "minecraft") {
+          if (r.data.mchelper?.eligible) setType("mchelper");
+          return;
+        }
         // parti dal primo ruolo a cui ci si può davvero candidare
         if (!r.data.helper.eligible) {
           if (r.data.partnermanager.eligible) setType("partnermanager");
@@ -219,7 +236,7 @@ export function CandidatureBoard() {
         }
       } else setEligErr({ text: r.message, disabled: r.disabled });
     });
-  }, [token]);
+  }, [token, scope]);
 
   const draft = useFormDraft(draftName(type), answers, setAnswers, {
     watch: true,
@@ -316,19 +333,19 @@ export function CandidatureBoard() {
   const show = (v: string | string[] | undefined) => (Array.isArray(v) ? v.join(", ") : v || "—");
 
   return (
-    <div className="mx-auto max-w-5xl space-y-16 px-6 pb-20">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 pb-12 sm:space-y-10 sm:px-6 sm:pb-16">
       {token ? <SubjectWorkflowChats token={token} queue="candidature" /> : null}
 
       {/* requisiti ed esito */}
       <Reveal>
-        <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
-          <div className="rounded-3xl bg-gradient-to-b from-caramel/[0.1] via-roast/85 to-roast p-7 ring-1 ring-sand/12">
+        <div className="grid gap-3 md:grid-cols-[1.2fr_1fr]">
+          <div className="rounded-2xl bg-gradient-to-b from-caramel/[0.1] via-roast/85 to-roast p-5 ring-1 ring-sand/12 sm:rounded-3xl sm:p-6">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-caramel">Requisiti</p>
-            <p className="mt-3 text-crema/70">Per candidarti servono questi requisiti:</p>
-            <ul className="mt-4 space-y-2.5">
-              {REQUIREMENTS.map((r) => (
-                <li key={r} className="flex gap-2.5 text-crema/80">
-                  <Check className="mt-1 size-4 shrink-0 text-caramel" />
+            <p className="mt-2 text-sm text-crema/70">Per candidarti servono questi requisiti:</p>
+            <ul className="mt-3 space-y-2">
+              {requirements.map((r) => (
+                <li key={r} className="flex gap-2.5 text-sm text-crema/80">
+                  <Check className="mt-0.5 size-4 shrink-0 text-caramel" />
                   <span>
                     <RichText text={r} />
                   </span>
@@ -336,17 +353,17 @@ export function CandidatureBoard() {
               ))}
             </ul>
           </div>
-          <div className="space-y-4">
-            <div className="rounded-3xl bg-gradient-to-br from-mocha/70 to-roast p-7 ring-1 ring-sand/15">
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-gradient-to-br from-mocha/70 to-roast p-5 ring-1 ring-sand/15 sm:rounded-3xl sm:p-6">
               <p className="text-xs font-semibold uppercase tracking-[0.3em] text-caramel">Esito</p>
-              <p className="mt-3 leading-relaxed text-crema/75">
+              <p className="mt-2 text-sm leading-relaxed text-crema/75">
                 L’esito ti arriva sul server. Se entro 15 giorni non hai notizie, puoi ricandidarti.
               </p>
             </div>
-            <div className="flex gap-3 rounded-2xl bg-caramel/10 p-5 text-sm leading-relaxed text-crema/80 ring-1 ring-caramel/25">
+            <div className="flex gap-3 rounded-2xl bg-caramel/10 p-4 text-sm leading-relaxed text-crema/80 ring-1 ring-caramel/25">
               <AlertTriangle className="mt-0.5 size-4 shrink-0 text-caramel" />
               <p>
-                <strong className="text-crema">Importante:</strong> per sapere com’è andata non serve aprire un ticket o menzionare lo staff: ti rispondiamo appena abbiamo letto.
+                <strong className="text-crema">Importante:</strong> non serve aprire un ticket: ti rispondiamo appena abbiamo letto.
               </p>
             </div>
           </div>
@@ -355,15 +372,25 @@ export function CandidatureBoard() {
 
       {/* scelta del ruolo: un grembiule per ruolo */}
       <section>
-        <Reveal className="mb-8 text-center">
-          <p className="font-script text-4xl text-caramel">Entra nello staff</p>
-          <h2 className="mt-1 font-display text-4xl font-semibold sm:text-5xl">Per quale ruolo ti candidi?</h2>
+        <Reveal className="mb-4 text-center sm:mb-5">
+          <p className="font-script text-3xl text-caramel sm:text-4xl">
+            {scope === "minecraft" ? "Entra nello staff Minecraft" : "Entra nello staff"}
+          </p>
+          <h2 className="mt-0.5 font-display text-3xl font-semibold sm:text-4xl">
+            {scope === "minecraft" && roles.length === 1 ? "Compila il modulo Helper" : "Per quale ruolo ti candidi?"}
+          </h2>
         </Reveal>
-        <div role="radiogroup" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {ROLES.map((r) => {
+        <div
+          role="radiogroup"
+          className={cn(
+            "mx-auto grid gap-3",
+            roles.length >= 3 ? "sm:grid-cols-2 lg:grid-cols-3" : roles.length === 1 ? "max-w-xl" : "max-w-3xl sm:grid-cols-2",
+          )}
+        >
+          {roles.map((r) => {
             const on = r.id === type;
             const e = elig?.[r.id];
-            const Icon = r.id === "helper" ? Shield : r.id === "blogger" ? PenLine : Handshake;
+            const Icon = r.id === "helper" || r.id === "mchelper" ? Shield : r.id === "blogger" ? PenLine : Handshake;
             return (
               <button
                 key={r.id}
@@ -372,18 +399,18 @@ export function CandidatureBoard() {
                 aria-checked={on}
                 onClick={() => (setType(r.id), setDone(null))}
                 className={cn(
-                  "relative overflow-hidden rounded-3xl p-6 text-left ring-1 transition-[transform,background-color,box-shadow,opacity] duration-200 ease-out",
+                  "relative overflow-hidden rounded-2xl p-5 text-left ring-1 transition-[transform,background-color,box-shadow,opacity] duration-200 ease-out sm:rounded-3xl",
                   on ? "bg-gradient-to-b from-caramel/15 to-roast ring-caramel/60 shadow-[0_24px_60px_-30px_rgba(226, 85, 255,0.6)]" : "bg-roast/70 ring-sand/12 hover:ring-sand/30",
                 )}
               >
                 {/* il cartellino sul grembiule */}
-                <span className="absolute right-5 top-5 rotate-3 rounded-md bg-paper px-2.5 py-1 font-mono text-[0.65rem] font-bold uppercase tracking-wider text-ink shadow">{r.questions.length} domande</span>
-                <span className={cn("flex size-12 items-center justify-center rounded-2xl ring-1", on ? "bg-caramel text-ink ring-caramel" : "bg-crema/6 text-sand ring-sand/20")}>
-                  <Icon className="size-6" />
+                <span className="absolute right-4 top-4 rotate-3 rounded-md bg-paper px-2 py-0.5 font-mono text-[0.65rem] font-bold uppercase tracking-wider text-ink shadow">{r.questions.length} domande</span>
+                <span className={cn("flex size-10 items-center justify-center rounded-xl ring-1 sm:size-11 sm:rounded-2xl", on ? "bg-caramel text-ink ring-caramel" : "bg-crema/6 text-sand ring-sand/20")}>
+                  <Icon className="size-5" />
                 </span>
-                <span className="mt-5 block font-display text-3xl font-semibold">{r.label}</span>
+                <span className="mt-3 block font-display text-2xl font-semibold sm:text-3xl">{r.label}</span>
                 {e && (
-                  <span className={cn("mt-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold", e.eligible ? "bg-[#3f7d4e]/20 text-[#9fd3ac] light:text-[#2f6b3f]" : "bg-crema/8 text-crema/60")}>
+                  <span className={cn("mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold", e.eligible ? "bg-[#3f7d4e]/20 text-[#9fd3ac] light:text-[#2f6b3f]" : "bg-crema/8 text-crema/60")}>
                     {e.eligible ? <CheckCircle2 className="size-3.5" /> : e.code === "cooldown" ? <Clock className="size-3.5" /> : <AlertTriangle className="size-3.5" />}
                     {e.eligible ? "Puoi candidarti" : e.code === "cooldown" && e.cooldown_until_ms ? `Di nuovo dal ${dateTimeIt(e.cooldown_until_ms)}` : e.message || "Non disponibile"}
                   </span>
@@ -399,7 +426,7 @@ export function CandidatureBoard() {
         <Reveal>
           <aside
             className={cn(
-              "rounded-3xl p-6 ring-1 sm:p-7",
+              "rounded-2xl p-5 ring-1 sm:rounded-3xl sm:p-6",
               type === "partnermanager"
                 ? "bg-gradient-to-br from-mocha/80 via-roast to-roast ring-sand/15"
                 : "bg-gradient-to-b from-caramel/[0.12] via-roast/90 to-roast ring-caramel/25",
@@ -408,7 +435,7 @@ export function CandidatureBoard() {
             <div className="flex items-center gap-2.5">
               <span
                 className={cn(
-                  "flex size-9 items-center justify-center rounded-xl ring-1",
+                  "flex size-8 items-center justify-center rounded-xl ring-1",
                   type === "partnermanager" ? "bg-crema/8 text-sand ring-sand/20" : "bg-caramel/15 text-ember ring-caramel/30",
                 )}
               >
@@ -418,22 +445,28 @@ export function CandidatureBoard() {
             </div>
 
             {ROLE_INTROS[type]!.body ? (
-              <p className="mt-4 text-sm leading-relaxed text-crema/75">{ROLE_INTROS[type]!.body}</p>
+              <p className="mt-3 text-sm leading-relaxed text-crema/75">{ROLE_INTROS[type]!.body}</p>
             ) : null}
 
             {ROLE_INTROS[type]!.highlight ? (
-              <p className="mt-4 flex gap-2.5 rounded-2xl bg-caramel/12 px-4 py-3 text-sm font-medium leading-relaxed text-crema ring-1 ring-caramel/30">
+              <p className="mt-3 flex gap-2.5 rounded-xl bg-caramel/12 px-3.5 py-2.5 text-sm font-medium leading-relaxed text-crema ring-1 ring-caramel/30">
                 <Gift className="mt-0.5 size-4 shrink-0 text-ember" aria-hidden />
                 <span>{ROLE_INTROS[type]!.highlight}</span>
               </p>
             ) : null}
 
+            {ROLE_INTROS[type]!.note ? (
+              <p className="mt-2.5 flex gap-2.5 rounded-xl bg-crema/[0.04] px-3.5 py-2.5 text-sm leading-relaxed text-crema/80 ring-1 ring-sand/15">
+                <span>{ROLE_INTROS[type]!.note}</span>
+              </p>
+            ) : null}
+
             {ROLE_INTROS[type]!.tiers?.length ? (
-              <ul className="mt-5 space-y-2">
+              <ul className="mt-4 space-y-1.5">
                 {ROLE_INTROS[type]!.tiers!.map((tier) => (
                   <li
                     key={tier.points}
-                    className="flex items-center gap-3 rounded-xl bg-espresso/50 px-3.5 py-2.5 ring-1 ring-sand/12"
+                    className="flex items-center gap-3 rounded-xl bg-espresso/50 px-3 py-2 ring-1 ring-sand/12"
                   >
                     <span className="shrink-0 rounded-md bg-caramel/15 px-2 py-1 font-mono text-[0.7rem] font-bold tabular-nums text-ember ring-1 ring-caramel/25">
                       {tier.points}
@@ -480,17 +513,17 @@ export function CandidatureBoard() {
           </div>
         ) : (
           <form
-            className="rounded-3xl bg-gradient-to-b from-caramel/[0.1] via-roast/85 to-roast p-5 ring-1 ring-sand/12 sm:p-8"
+            className="rounded-2xl bg-gradient-to-b from-caramel/[0.1] via-roast/85 to-roast p-4 ring-1 ring-sand/12 sm:rounded-3xl sm:p-6"
             onSubmit={(e) => {
               e.preventDefault();
               if (review) void submit();
               else next();
             }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-sand/10 pb-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sand/10 pb-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.3em] text-caramel">Modulo · {role.label}</p>
-                <p className="mt-1 font-display text-2xl font-semibold">{review ? "Riepilogo" : `Parte ${step + 1} di ${steps}`}</p>
+                <p className="mt-0.5 font-display text-xl font-semibold sm:text-2xl">{review ? "Riepilogo" : `Parte ${step + 1} di ${steps}`}</p>
               </div>
               <Beans total={steps + 1} done={step + 1} />
             </div>
@@ -502,7 +535,7 @@ export function CandidatureBoard() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.22 }}
-                className="mt-6 space-y-6"
+                className="mt-5 space-y-5"
               >
                 {review ? (
                   <dl className="space-y-3">
@@ -534,9 +567,9 @@ export function CandidatureBoard() {
               </motion.div>
             </AnimatePresence>
 
-            {err && <p className="mt-5 rounded-xl bg-[#a83a2c]/15 px-4 py-3 text-sm text-[#f0a493] light:text-[#a83a2c]" role="alert">{err}</p>}
+            {err && <p className="mt-4 rounded-xl bg-[#a83a2c]/15 px-4 py-3 text-sm text-[#f0a493] light:text-[#a83a2c]" role="alert">{err}</p>}
 
-            <div className="mt-7 flex items-center justify-between gap-3 border-t border-sand/10 pt-5">
+            <div className="mt-5 flex items-center justify-between gap-3 border-t border-sand/10 pt-4">
               <button
                 type="button"
                 onClick={() => (setErr(""), setStep((s) => Math.max(0, s - 1)))}

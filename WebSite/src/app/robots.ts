@@ -3,7 +3,10 @@ import { SITE_ORIGIN } from "@/lib/site";
 
 export const dynamic = "force-static";
 
-/** Allineato alle esclusioni del robots.txt attuale (dashboard/staff/privati). */
+/**
+ * Allineato a `noindex-paths` + aree private.
+ * Così Google non spreca crawl su pagine già noindex / gated.
+ */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
@@ -15,10 +18,28 @@ export default function robots(): MetadataRoute.Robots {
         "/confessionale/",
         "/personalizza/",
         "/dati/",
+        "/r/",
+        "/rewind/",
+        "/evento/",
         "/seratafilm/",
-        "/vetrina/mod/",
-        "/vetrina/invia/",
-        "/vetrina/le-mie/",
+        "/notifications/",
+        "/tickets/",
+        "/appelli/",
+        "/sanzioni/",
+        "/candidature/",
+        "/profilo/",
+        "/feedback/",
+        "/propositi/",
+        "/albero/",
+        "/store/",
+        "/user/",
+        "/quiz/music-quiz/crea/",
+        "/quiz/music-quiz/pack/",
+        "/quiz/music-quiz/party/",
+        "/quiz/numeri/gioca/",
+        "/vetrina/scheda/",
+        "/vetrina/modifica/",
+        "/vetrina/embed/",
         "/*/accesso-richiesto/",
       ],
     },

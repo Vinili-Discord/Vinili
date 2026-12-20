@@ -89,7 +89,9 @@
       "roleAllowlistIds": []
     },
     "warnedRoleIds": [
-      "1544831228690046976"
+      "1442568893435478097",
+      "1521562607339704442",
+      "1442568886988963923"
     ],
     "whitelistCategoryIds": [],
     "autoBackupSync": {

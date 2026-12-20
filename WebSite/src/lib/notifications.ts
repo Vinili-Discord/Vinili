@@ -11,6 +11,8 @@ export type NotifKind =
   | "wordle_reminder"
   | "advent_reminder"
   | "gara_reminder"
+  | "accademia_reminder"
+  | "war_reminder"
   | "review"
   | "mod"
   | "staff"
@@ -246,7 +248,7 @@ export function personalCategory(n: SiteNotification): PersonalCatId {
   const kind = String(n.kind || "info").toLowerCase();
   const key = String(n.dedupeKey || n.id || "").toLowerCase();
   if (kind === "vote" || kind === "vote_reminder") return "votes";
-  if (kind === "wordle_reminder" || kind === "advent_reminder" || kind === "gara_reminder") return "community";
+  if (kind === "wordle_reminder" || kind === "advent_reminder" || kind === "gara_reminder" || kind === "accademia_reminder" || kind === "war_reminder") return "community";
   if (kind === "web_ticket" || kind === "web_ticket_mention") return "tickets";
   if (kind === "web_ticket_mention" || kind === "workflow_mention" || /^web_ticket:mention:/.test(key) || /^wfc:mention:/.test(key)) {
     return "tickets";
@@ -281,6 +283,8 @@ export const KIND_LABEL: Record<string, string> = {
   wordle_reminder: "Giochi del giorno",
   advent_reminder: "Avvento",
   gara_reminder: "Gara di Podracer",
+  accademia_reminder: "Accademia militare",
+  war_reminder: "Guerre di fazione",
   success: "Successo",
   review: "Recensione",
   mod: "Moderazione",
@@ -592,11 +596,14 @@ export const QUEUE_FILTERS: Record<StaffQueue, { id: string; label: string }[]> 
     { id: "helper", label: "Helper" },
     { id: "partnermanager", label: "Partner Manager" },
     { id: "blogger", label: "Blogger" },
+    { id: "mchelper", label: "Helper" },
   ],
   appelli: [
     { id: "", label: "Tutti" },
     { id: "unban", label: "Unban" },
     { id: "unmute", label: "Unmute" },
+    { id: "mc_unban", label: "Unban MC" },
+    { id: "mc_unmute", label: "Unmute MC" },
   ],
   revisione: [
     { id: "", label: "Tutte" },

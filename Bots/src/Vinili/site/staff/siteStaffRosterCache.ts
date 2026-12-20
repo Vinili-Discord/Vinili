@@ -9,6 +9,7 @@ const {
   STAFF_LIST_SECTION_ROLE_IDS,
   memberIsBlogger,
   memberOnStaffList,
+  memberHasDiscordStaffSectionRole,
   getStaffListPausedUserIds,
 } = require("../../Community/utils/staffListUtils") as typeof import("../../Community/utils/staffListUtils");
 const {
@@ -261,13 +262,18 @@ function buildRosterFromGuild(guild?, pausedSet?) {
   let pmCount = 0;
   const membersById = new Map();
 
+  const staffSectionRoleId = String(IDs.roles.Staff || "").trim();
   const sectionIds = STAFF_LIST_SECTION_ROLE_IDS.slice().reverse();
   for (const roleId of sectionIds) {
     const role = guild.roles.cache.get(roleId);
     if (!role) continue;
+    const isDiscordStaffSection = Boolean(staffSectionRoleId && String(roleId) === staffSectionRoleId);
     const members = [];
     for (const member of memberList) {
-      if (!member?.roles?.cache?.has?.(roleId)) continue;
+      const inSection = isDiscordStaffSection
+        ? memberHasDiscordStaffSectionRole(member)
+        : Boolean(member?.roles?.cache?.has?.(roleId));
+      if (!inSection) continue;
       if (member.user?.bot) continue;
       if (!memberOnStaffList(member) && !memberIsPm(member)) continue;
       const uid = String(member.id);
@@ -279,7 +285,7 @@ function buildRosterFromGuild(guild?, pausedSet?) {
       if (memberIsPm(member)) pmCount += 1;
       const displayRoleId = resolveStaffProfileDisplayRoleId(member);
       let label = stripDiscordDecorations(buildFullProfileRoleLabelForEmbed(guild, member));
-      if (!label || label === "—") label = stripDiscordDecorations(role.name) || role.name || "Staff";
+      if (!label || label === "—") label = stripDiscordDecorations(role.name) || role.name || "Discord Staff";
       const row = {
         ...identityFromMember(member),
         displayRoleId: displayRoleId || roleId,
@@ -296,10 +302,13 @@ function buildRosterFromGuild(guild?, pausedSet?) {
     }
     members.sort((a?, b?) => a.displayName.localeCompare(b.displayName, "it", { sensitivity: "base" }));
     if (members.length) {
+      const rawLabel = stripDiscordDecorations(role.name) || role.name || "Discord Staff";
+      const roleLabel =
+        isDiscordStaffSection && /^staff$/i.test(String(rawLabel).trim()) ? "Discord Staff" : rawLabel;
       sections.push({
         roleId: String(roleId),
         roleKey: roleKeyForId(roleId),
-        roleLabel: stripDiscordDecorations(role.name) || role.name,
+        roleLabel,
         color: role.hexColor && role.hexColor !== "#000000" ? role.hexColor : "#d4a888",
         members,
       });

@@ -87,6 +87,7 @@ async function addStaffWarnFromNegatives(guildId?, userId?, negativeCountAfterAd
   };
 }
 
+/** Depex un livello: High scende di uno; Discord Staff (e legacy medi) → sempre full. */
 async function applyDepexOneLevel(guild?, member?, forcedLadderRoleId = null) {
   const forced = typeof forcedLadderRoleId === "string" && forcedLadderRoleId && member?.roles?.cache?.has?.(forcedLadderRoleId)
     ? forcedLadderRoleId
@@ -98,42 +99,40 @@ async function applyDepexOneLevel(guild?, member?, forcedLadderRoleId = null) {
     await member.roles.remove(ROLE_OWNER).catch(() => null);
     if (ROLE_MANAGER) await member.roles.add(ROLE_MANAGER).catch(() => null);
     await member.roles.add(ROLE_STAFF).catch(() => null);
-    await member.roles.add(ROLE_HIGH_STAFF).catch(() => null);
     await bumpCandidatureCooldownAfterDepexOneLevel(member.id);
     return { ok: true, roleRemoved: roleId, newRole: ROLE_MANAGER || ROLE_ADMIN };
   }
   if (ROLE_MANAGER && roleId === ROLE_MANAGER) {
-    await member.roles.remove([ROLE_MANAGER, ROLE_HIGH_STAFF].filter(Boolean)).catch(() => null);
+    await member.roles.remove([ROLE_MANAGER].filter(Boolean)).catch(() => null);
     await member.roles.add([ROLE_ADMIN, ROLE_STAFF].filter(Boolean)).catch(() => null);
     await bumpCandidatureCooldownAfterDepexOneLevel(member.id);
     return { ok: true, roleRemoved: roleId, newRole: ROLE_ADMIN };
   }
   if (roleId === ROLE_ADMIN) {
-    await member.roles.remove([ROLE_ADMIN, ROLE_HIGH_STAFF].filter(Boolean)).catch(() => null);
-    await member.roles.add([ROLE_DIRECTOR, ROLE_STAFF].filter(Boolean)).catch(() => null);
-    await bumpCandidatureCooldownAfterDepexOneLevel(member.id);
-    return { ok: true, roleRemoved: roleId, newRole: ROLE_DIRECTOR };
-  }
-  if (roleId === ROLE_DIRECTOR) {
-    await member.roles.remove(ROLE_DIRECTOR).catch(() => null);
-    await member.roles.remove(ROLE_HIGH_STAFF).catch(() => null);
-    await member.roles.add(ROLE_SENIOR_MODERATOR).catch(() => null);
+    await member.roles.remove([ROLE_ADMIN].filter(Boolean)).catch(() => null);
     await member.roles.add(ROLE_STAFF).catch(() => null);
     await bumpCandidatureCooldownAfterDepexOneLevel(member.id);
-    return { ok: true, roleRemoved: roleId, newRole: ROLE_SENIOR_MODERATOR };
+    return { ok: true, roleRemoved: roleId, newRole: ROLE_STAFF };
   }
-  if (roleId === ROLE_SENIOR_MODERATOR) {
-    await member.roles.remove(ROLE_SENIOR_MODERATOR).catch(() => null);
-    await member.roles.remove(ROLE_HIGH_STAFF).catch(() => null);
-    await member.roles.add(ROLE_MODERATOR).catch(() => null);
-    await member.roles.add(ROLE_STAFF).catch(() => null);
-    await bumpCandidatureCooldownAfterDepexOneLevel(member.id);
-    return { ok: true, roleRemoved: roleId, newRole: ROLE_MODERATOR };
-  }
-  if (roleId === ROLE_MODERATOR || roleId === ROLE_HELPER) {
-    await member.roles.remove(roleId).catch(() => null);
-    await member.roles.remove(ROLE_STAFF).catch(() => null);
-    await member.roles.remove(ROLE_HIGH_STAFF).catch(() => null);
+
+  /* Discord Staff + legacy gradi medi → depex completo. */
+  const fullStripIds = [
+    ROLE_STAFF,
+    ROLE_HELPER,
+    ROLE_MODERATOR,
+    ROLE_SENIOR_MODERATOR,
+    ROLE_DIRECTOR,
+    ROLE_HIGH_STAFF,
+  ].filter(Boolean);
+  if (
+    roleId === ROLE_STAFF ||
+    roleId === ROLE_HELPER ||
+    roleId === ROLE_MODERATOR ||
+    roleId === ROLE_SENIOR_MODERATOR ||
+    roleId === ROLE_DIRECTOR ||
+    fullStripIds.includes(roleId)
+  ) {
+    await member.roles.remove(fullStripIds).catch(() => null);
     if (ROLE_MEMBER) await member.roles.add(ROLE_MEMBER).catch(() => null);
     await bumpCandidatureCooldownAfterDepexOneLevel(member.id);
     return { ok: true, roleRemoved: roleId, fullDepex: true, newRole: ROLE_MEMBER || "" };
@@ -162,4 +161,5 @@ export = {
   getHighestStaffRoleId,
   applyDepexOneLevel,
   applyFullDepex,
+  STAFF_ROLES_HIGH_TO_LOW,
 };

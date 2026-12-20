@@ -56,6 +56,8 @@ static ULTIMA: Mutex<String> = Mutex::new(String::new());
 static KIOSK: AtomicBool = AtomicBool::new(false);
 /* Su Windows borderless `is_fullscreen()` è inaffidabile: F11 deve usare questo flag. */
 static APP_FULLSCREEN: AtomicBool = AtomicBool::new(false);
+/* Prima di F11: era già massimizzata? Così in uscita ripristiniamo quello stato. */
+static PRE_FS_MAXIMIZED: AtomicBool = AtomicBool::new(false);
 
 /// Script messo in ogni pagina: crea window.vcDesktop (lo usa il sito), manda i link esterni nel browser,
 /// dice all'app su che pagina sei (per Discord) e mette in pausa animazioni ed effetti quando l'app è nascosta.
@@ -334,7 +336,8 @@ pub(crate) const BRIDGE_JS: &str = r#"
     }
   };
   /* schermo intero: F11 = SOLO finestra OS (mai document.fullscreenElement della pagina).
-     Un video a schermo intero (player) allinea anche la finestra via fullscreenchange. */
+     Capture su window + stopImmediatePropagation: le pagine (es. seratafilm) non devono
+     richiamare schermo_intero una seconda volta (doppio toggle = F11 «morto»). */
   var isKiosk = function () { try { return /(?:^|[?&])app=kiosk(?:&|$)/.test(location.search); } catch (e) { return false; } };
   var f11Lock = false;
   document.addEventListener("fullscreenchange", function () {
@@ -345,7 +348,7 @@ pub(crate) const BRIDGE_JS: &str = r#"
     }
     if (!f11Lock) call("schermo_intero", { on: !!document.fullscreenElement });
   });
-  document.addEventListener("keydown", function (e) {
+  window.addEventListener("keydown", function (e) {
     if (e.key === "F11") {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -371,7 +374,7 @@ pub(crate) const BRIDGE_JS: &str = r#"
       call("schermo_intero", { on: false });
     }
     if (isKiosk()) return;
-    /* Scorciatoie schede (come browser / Discord) */
+    /* Scorciatoie schede (come browser / Discord) — stesso capture di F11 */
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "Home" || e.key.toLowerCase() === "home")) {
       e.preventDefault();
       call("schede_home");
@@ -626,8 +629,45 @@ pub(crate) fn app_fullscreen_attivo() -> bool {
 }
 
 fn applica_fullscreen(w: &Window, on: bool) {
-    let _ = w.set_fullscreen(on);
-    APP_FULLSCREEN.store(on, Ordering::Relaxed);
+    if on {
+        if !APP_FULLSCREEN.load(Ordering::Relaxed) {
+            PRE_FS_MAXIMIZED.store(w.is_maximized().unwrap_or(false), Ordering::Relaxed);
+        }
+        /* Su Win borderless set_fullscreen a volte no-op: riprova / maximize di fallback. */
+        let _ = w.set_fullscreen(true);
+        #[cfg(windows)]
+        if !w.is_fullscreen().unwrap_or(false) {
+            let _ = w.set_fullscreen(true);
+            if !w.is_fullscreen().unwrap_or(false) {
+                let _ = w.maximize();
+            }
+        }
+        APP_FULLSCREEN.store(true, Ordering::Relaxed);
+    } else {
+        let _ = w.set_fullscreen(false);
+        #[cfg(windows)]
+        {
+            /* Secondo tentativo: su borderless il primo exit a volte è no-op. */
+            let _ = w.set_fullscreen(false);
+            /* Enter spesso usa maximize di fallback: senza unmaximize resti “pieno” e F11 sembra morto. */
+            if w.is_maximized().unwrap_or(false) {
+                let _ = w.unmaximize();
+            }
+            if PRE_FS_MAXIMIZED.load(Ordering::Relaxed) {
+                let _ = w.maximize();
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            if PRE_FS_MAXIMIZED.load(Ordering::Relaxed) {
+                let _ = w.maximize();
+            } else if w.is_maximized().unwrap_or(false) {
+                let _ = w.unmaximize();
+            }
+        }
+        APP_FULLSCREEN.store(false, Ordering::Relaxed);
+        PRE_FS_MAXIMIZED.store(false, Ordering::Relaxed);
+    }
     let app = w.app_handle();
     /* Multi-webview: nascondi la barra chrome e ridai tutto lo spazio alla scheda. */
     if let Some(chrome) = app.get_webview(schede::CHROME) {
@@ -1294,13 +1334,15 @@ fn file_crash(app: &AppHandle) -> Option<std::path::PathBuf> {
 #[tauri::command]
 fn schermo_intero(app: AppHandle, on: Option<bool>) {
     if let Some(w) = main_os_window(&app) {
-        /* Non fidarsi di is_fullscreen su borderless Win: altrimenti F11 “toglie” uno stato fantasma e non entra. */
-        let ora = APP_FULLSCREEN.load(Ordering::Relaxed);
-        let voglio = on.unwrap_or(!ora);
+        /* Toggle F11: fidati SOLO di APP_FULLSCREEN.
+           Il vecchio ramo «flag sporco → forza ENTRA» impediva di uscire quando
+           set_fullscreen(false) falliva su borderless e restava il maximize. */
+        let flag = APP_FULLSCREEN.load(Ordering::Relaxed);
+        let voglio = match on {
+            Some(v) => v,
+            None => !flag,
+        };
         if !voglio && kiosk_attivo(&app) {
-            return;
-        }
-        if voglio == ora && on.is_none() {
             return;
         }
         applica_fullscreen(&w, voglio);

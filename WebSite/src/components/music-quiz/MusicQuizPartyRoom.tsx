@@ -9,7 +9,8 @@ import { page } from "@/lib/site";
 import { cn } from "@/lib/cn";
 import { preloadClips } from "@/lib/clipCache";
 import { SmartLink } from "@/components/SmartLink";
-import { subscribeSiteRealtime } from "@/lib/site-realtime";
+import { isSiteRealtimeConnected, subscribeSiteRealtime } from "@/lib/site-realtime";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 import { isDiscordActivity } from "@/lib/discordActivity";
 import {
   joinMusicQuizParty,
@@ -114,25 +115,72 @@ export function MusicQuizPartyRoom({ roomId }: { roomId: string }) {
   useEffect(
     () =>
       subscribeSiteRealtime((p) => {
-        if (p.type === "music_quiz_party" && (!p.roomId || p.roomId === roomId)) void refresh();
+        if (p.type !== "music_quiz_party") return;
+        if (p.roomId && p.roomId !== roomId) return;
+        void refresh();
       }),
     [refresh, roomId],
   );
+  useLiveRefresh(refresh, {
+    enabled: entered,
+    boot: false,
+    intervalMs: 60_000,
+    topics: ["music_quiz_party"],
+  });
   useEffect(() => {
     if (!entered) return;
-    const id = window.setInterval(() => void refresh(), room?.status === "playing" ? 2500 : 5000);
-    return () => window.clearInterval(id);
-  }, [refresh, room?.status, entered]);
+    let alive = true;
+    let timer = 0;
+    const tick = () => {
+      if (!alive) return;
+      void refresh();
+      /* Ricalcola ogni ciclo: se il WS cade non restiamo su poll lento. */
+      const waitingReveal = room?.status === "playing" && room.myChoice != null;
+      const wsOk = isSiteRealtimeConnected();
+      const ms = waitingReveal ? 650 : room?.status === "playing" ? (wsOk ? 1200 : 750) : wsOk ? 2200 : 1000;
+      timer = window.setTimeout(tick, ms);
+    };
+    timer = window.setTimeout(tick, 400);
+    const onWs = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(tick, 200);
+    };
+    window.addEventListener("vc:site-realtime", onWs);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("vc:site-realtime", onWs);
+    };
+  }, [refresh, room?.status, room?.myChoice, entered]);
 
-  async function act(action: string, extra?: Record<string, unknown>) {
-    if (!token || busy) return;
-    setBusy(true);
-    const r = await musicQuizPartyAction(token, roomId, { action, ...extra });
-    setBusy(false);
-    if (r.ok) {
-      setRoom(r.data.room);
-      setErr("");
-    } else setErr(r.message);
+  async function act(
+    action: string,
+    extra?: Record<string, unknown>,
+  ): Promise<{ ok: boolean; correct?: boolean }> {
+    if (!token) return { ok: false };
+    /* answer/chat/react non devono bloccarsi a vicenda: altrimenti un tap in chat
+       faceva setPicked senza inviare la risposta e le tile restavano bloccate */
+    const soft = action === "answer" || action === "chat" || action === "react";
+    if (!soft) {
+      if (busy) return { ok: false };
+      setBusy(true);
+    }
+    try {
+      const r = await musicQuizPartyAction(token, roomId, { action, ...extra });
+      if (r.ok) {
+        setRoom(r.data.room);
+        setErr("");
+        return { ok: true, correct: r.data.yourAnswer?.correct };
+      }
+      if (action === "answer") void refresh();
+      setErr(r.message);
+      return { ok: false };
+    } catch {
+      setErr("Connessione interrotta, riprova.");
+      return { ok: false };
+    } finally {
+      if (!soft) setBusy(false);
+    }
   }
 
   async function react(emoji: string) {
@@ -143,7 +191,7 @@ export function MusicQuizPartyRoom({ roomId }: { roomId: string }) {
 
   function goAway() {
     if (isDiscordActivity()) router.replace(page("/"));
-    else router.push(page("/music-quiz/"));
+    else router.push(page("/quiz/?t=music"));
   }
 
   /* esce davvero dalla stanza (così l'host passa a un altro), poi torna ai quiz */
@@ -168,7 +216,7 @@ export function MusicQuizPartyRoom({ roomId }: { roomId: string }) {
         </span>
         <p className="mt-4 font-display text-3xl font-semibold text-crema">Sei fuori dalla stanza</p>
         <p className="mt-2 text-sm text-crema/60">L&apos;host ti ha tolto da questa partita.</p>
-        <SmartLink href={page("/music-quiz/")} className="mt-6 inline-flex rounded-full bg-caramel px-5 py-2.5 text-sm font-semibold text-ink">
+        <SmartLink href={page("/quiz/?t=music")} className="mt-6 inline-flex rounded-full bg-caramel px-5 py-2.5 text-sm font-semibold text-ink">
           Torna ai quiz
         </SmartLink>
       </div>
@@ -182,7 +230,7 @@ export function MusicQuizPartyRoom({ roomId }: { roomId: string }) {
         onJoined={(id) => {
           markJoined(id);
           setEntered(true);
-          if (id !== roomId) router.replace(page(`/music-quiz/party/?room=${encodeURIComponent(id)}`));
+          if (id !== roomId) router.replace(page(`/quiz/?t=music&view=party&room=${encodeURIComponent(id)}`));
         }}
       />
     );
@@ -194,7 +242,7 @@ export function MusicQuizPartyRoom({ roomId }: { roomId: string }) {
         {err ? (
           <>
             <p className="font-display text-2xl text-crema">{err}</p>
-            <SmartLink href={page("/music-quiz/")} className="mt-5 inline-flex rounded-full bg-caramel px-5 py-2.5 text-sm font-semibold text-ink">
+            <SmartLink href={page("/quiz/?t=music")} className="mt-5 inline-flex rounded-full bg-caramel px-5 py-2.5 text-sm font-semibold text-ink">
               Torna ai quiz
             </SmartLink>
           </>
@@ -243,7 +291,7 @@ export function MusicQuizPartyRoom({ roomId }: { roomId: string }) {
   const isHost = room.hostId === me;
   const invite =
     typeof window !== "undefined"
-      ? `${window.location.origin}${page(`/music-quiz/party/?room=${encodeURIComponent(roomId)}`)}`
+      ? `${window.location.origin}${page(`/quiz/?t=music&view=party&room=${encodeURIComponent(roomId)}`)}`
       : "";
 
   if (room.status === "lobby") {
@@ -275,7 +323,7 @@ export function MusicQuizPartyRoom({ roomId }: { roomId: string }) {
               me={me}
               isHost={isHost}
               busy={busy}
-              onAnswer={(choice, ms) => void act("answer", ms != null ? { choice, ms } : { choice })}
+              onAnswer={(choice, ms) => act("answer", ms != null ? { choice, ms } : { choice })}
               onReveal={() => void act("reveal")}
               onNext={() => void act("next")}
             />
@@ -318,7 +366,7 @@ function PartyRound({
   me: string;
   isHost: boolean;
   busy: boolean;
-  onAnswer: (choice: number, ms?: number) => void;
+  onAnswer: (choice: number, ms?: number) => Promise<{ ok: boolean; correct?: boolean }>;
   onReveal: () => void;
   onNext: () => void;
 }) {
@@ -329,17 +377,29 @@ function PartyRound({
   const presenting = !!room.settings?.presentationMode || room.mode === "stream";
   const hearsClip = !presenting || isHost;
   const clip = useQuizClip(hearsClip ? round.previewUrl : null, room.clipMs, `${room.roundIndex}-${room.roundStartedAt}`, round.start);
-  const skew = useRef((room.serverNow || Date.now()) - Date.now());
+  const skew = useRef(0);
+  useEffect(() => {
+    if (room.serverNow) skew.current = room.serverNow - Date.now();
+  }, [room.serverNow]);
   const serverStart = useMemo(
     () => performance.now() - (Date.now() + skew.current - room.roundStartedAt),
-    [room.roundStartedAt],
+    // serverNow ricalcola lo skew senza resettare a ogni poll
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [room.roundStartedAt, room.serverNow],
   );
   const left = useCountdown(serverStart, answerMs, !revealed);
   const [picked, setPicked] = useState<number | null>(room.myChoice ?? null);
+  const [hint, setHint] = useState<"correct" | "wrong" | null>(null);
+  const answering = useRef(false);
   /* chi presenta non risponde: non conta */
   const voters = presentingNow(room) ? room.players.filter((p) => p.userId !== room.hostId) : room.players;
   const answered = voters.filter((p) => p.hasAnswered).length;
   const canAnswer = !(presenting && isHost);
+
+  /* non azzerare il pick ottimistico con un poll dove myChoice è ancora null */
+  useEffect(() => {
+    if (room.myChoice != null) setPicked(room.myChoice);
+  }, [room.myChoice]);
 
   useEffect(() => {
     if (revealed) clip.stop();
@@ -348,6 +408,7 @@ function PartyRound({
 
   const myPoints = room.players.find((p) => p.userId === me)?.lastPoints ?? 0;
   const autoNext = room.settings?.autoNext;
+  const waitingOthers = !revealed && picked != null;
 
   return (
     <GameStage
@@ -357,8 +418,15 @@ function PartyRound({
           <span className="text-xs font-semibold uppercase tracking-[0.22em] text-caramel">
             Domanda {room.roundIndex + 1} di {room.totalRounds}
           </span>
-          <span className="text-sm text-crema/65">
-            {answered} su {voters.length} hanno risposto
+          <span className="flex flex-wrap items-center gap-2 text-sm text-crema/65">
+            {presenting ? (
+              <span className="rounded-full bg-caramel/20 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-caramel ring-1 ring-caramel/40">
+                Presentazione
+              </span>
+            ) : null}
+            <span>
+              {answered} su {voters.length} hanno risposto
+            </span>
           </span>
         </>
       }
@@ -379,16 +447,43 @@ function PartyRound({
       {canAnswer ? (
         <AnswerGrid
           options={round.options}
-          disabled={revealed || picked != null || left <= 0}
+          /* non bloccare su left<=0: il server ha ancora ~1.5s di grace; altrimenti
+             con orologio avanti / chat busy le tile restavano morte senza risposta */
+          disabled={revealed || picked != null}
           picked={picked}
           correctIndex={revealed ? round.correctIndex : null}
           timedOut={revealed && picked == null}
           onPick={(i) => {
+            if (revealed || picked != null || answering.current) return;
             setPicked(i);
-            /* chi non sente il brano: il tempo lo conta il server dall'inizio del round */
-            if (!hearsClip) return onAnswer(i);
-            const ms = clip.startedAt != null ? Math.round(performance.now() - clip.startedAt) : answerMs;
-            onAnswer(i, ms);
+            setHint(null);
+            answering.current = true;
+            const failSafe = window.setTimeout(() => {
+              if (!answering.current) return;
+              answering.current = false;
+              setPicked(null);
+              setHint(null);
+            }, 12_000);
+            void (async () => {
+              try {
+                /* chi non sente il brano: il tempo lo conta il server dall'inizio del round */
+                const res = !hearsClip
+                  ? await onAnswer(i)
+                  : await onAnswer(
+                      i,
+                      clip.startedAt != null ? Math.round(performance.now() - clip.startedAt) : answerMs,
+                    );
+                if (!res.ok) {
+                  setPicked(null);
+                  setHint(null);
+                  return;
+                }
+                if (typeof res.correct === "boolean") setHint(res.correct ? "correct" : "wrong");
+              } finally {
+                window.clearTimeout(failSafe);
+                answering.current = false;
+              }
+            })();
           }}
         />
       ) : (
@@ -407,6 +502,22 @@ function PartyRound({
           </p>
         </>
       )}
+
+      {waitingOthers ? (
+        <p
+          className={cn(
+            "text-sm font-medium",
+            hint === "correct" ? "text-emerald-300" : hint === "wrong" ? "text-ember" : "text-crema/70",
+          )}
+          role="status"
+        >
+          {hint === "correct"
+            ? "Giusto! Aspetta gli altri…"
+            : hint === "wrong"
+              ? "Sbagliato. La canzone esce a fine turno."
+              : "Risposta inviata. Aspetta gli altri…"}
+        </p>
+      ) : null}
 
       {!revealed ? (
         isHost && room.mode === "stream" ? (
@@ -599,7 +710,7 @@ function Podium({
           </button>
         ) : null}
         <SmartLink
-          href={page("/music-quiz/")}
+          href={page("/quiz/?t=music")}
           className="rounded-full px-5 py-3 text-sm font-semibold text-crema/80 ring-1 ring-sand/25 transition hover:bg-crema/[0.06]"
         >
           Altri quiz

@@ -6,7 +6,7 @@ const PROFILE_PM_ONLY = "pm_only";
 const PROFILE_BLOGGER_ONLY = "blogger_only";
 const PROFILE_PROSPECT = "prospect";
 const STAFF_ROLE_PRIORITY = [String(IDs.roles.Director), String(IDs.roles.SeniorModerator), String(IDs.roles.Mod), String(IDs.roles.Helper), String(IDs.roles.Staff)].filter(Boolean);
-const STAFF_PROFILE_DISPLAY_ROLE_PRIORITY = [IDs.roles.Founder, IDs.roles.Manager, IDs.roles.Admin, IDs.roles.Director, IDs.roles.HighStaff, String(IDs.roles.SeniorModerator), String(IDs.roles.Mod), String(IDs.roles.Helper), IDs.roles.PartnerManager, String(IDs.roles.Staff), IDs.roles.Blogger].filter(Boolean);
+const STAFF_PROFILE_DISPLAY_ROLE_PRIORITY = [IDs.roles.Founder, IDs.roles.Manager, IDs.roles.Admin, IDs.roles.Director,  String(IDs.roles.SeniorModerator), String(IDs.roles.Mod), String(IDs.roles.Helper), IDs.roles.PartnerManager, String(IDs.roles.Staff), IDs.roles.Blogger].filter(Boolean);
 
 function resolveStaffPartnerPointsDisplay(staffObj?) {
   return resolvePartnerTotalEarned(staffObj);
@@ -42,7 +42,6 @@ function staffProfileRoleBadgeKind(roleId?) {
   if (IDs.roles.Blogger && id === String(IDs.roles.Blogger)) return "blogger";
   if (IDs.roles.StafferDelMese && id === String(IDs.roles.StafferDelMese)) return "sdm";
   if (IDs.roles.StafferDellaSettimana && id === String(IDs.roles.StafferDellaSettimana)) return "sdw";
-  if (IDs.roles.HighStaff && id === String(IDs.roles.HighStaff)) return "highstaff";
   if (IDs.roles.Staff && id === String(IDs.roles.Staff)) return "staff";
   if (IDs.roles.Director && id === String(IDs.roles.Director)) return "director";
   if (IDs.roles.Admin && id === String(IDs.roles.Admin)) return "admin";
@@ -120,19 +119,15 @@ function buildStaffProfileRoleBadges(guild?, member?) {
   const pmId = String(IDs.roles.PartnerManager || "").trim();
   const sdmId = String(IDs.roles?.StafferDelMese || "").trim();
   const sdwId = String(IDs.roles?.StafferDellaSettimana || "").trim();
-  const highStaffId = String(IDs.roles.HighStaff || "").trim();
   const staffId = String(IDs.roles.Staff || "").trim();
   const badges = [];
   for (const roleId of STAFF_PROFILE_DISPLAY_ROLE_PRIORITY) {
     const rid = String(roleId || "").trim();
-    if (!rid || rid === pmId || rid === sdmId || rid === sdwId || rid === highStaffId || rid === staffId) continue;
+    if (!rid || rid === pmId || rid === sdmId || rid === sdwId || rid === staffId) continue;
     if (member.roles.cache.has(rid)) {
       pushRoleBadgeIfMissing(badges, guild, rid, "Staff");
       break;
     }
-  }
-    if (highStaffId && member.roles.cache.has(highStaffId)) {
-    pushRoleBadgeIfMissing(badges, guild, highStaffId, "High Staff");
   }
   if (staffId && member.roles.cache.has(staffId)) {
     pushRoleBadgeIfMissing(badges, guild, staffId, "Staff");

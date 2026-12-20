@@ -1,6 +1,23 @@
 "use strict";
 
 const DEFAULT_SITE_ORIGIN = "https://www.vinili.xyz";
+function canonicalSiteHost(hostname?) {
+  const h = String(hostname || "")
+    .trim()
+    .toLowerCase();
+  if (!h) return "";
+  if (h === "vinili.xyz") return "www.vinili.xyz";
+  if (h === "viniliecaffe.it" || h === "www.viniliecaffe.it" || h === "vinili.it" || h === "www.vinili.it") {
+    return "www.vinili.xyz";
+  }
+  if (h.endsWith(".viniliecaffe.it") || h.endsWith(".vinili.it")) {
+    const sub = h.split(".")[0];
+    if (sub === "www" || sub === "beta") return sub === "beta" ? "beta.vinili.xyz" : "www.vinili.xyz";
+    return `${sub}.vinili.xyz`;
+  }
+  return h;
+}
+
 function sitePublicOrigin() {
   const raw = String(
     process.env.WEBSITE_PUBLIC_ORIGIN ||
@@ -11,9 +28,10 @@ function sitePublicOrigin() {
   ).trim();
   try {
     const u = new URL(raw.includes("://") ? raw : `https://${raw}`);
-    return u.origin
-      .replace("://vinili.xyz", "://www.vinili.xyz")
-      .replace("://vinili.xyz", "://www.vinili.xyz");
+    const host = canonicalSiteHost(u.hostname);
+    if (host) u.hostname = host;
+    if (u.protocol !== "http:" && u.protocol !== "https:") u.protocol = "https:";
+    return u.origin;
   } catch {
     return DEFAULT_SITE_ORIGIN;
   }

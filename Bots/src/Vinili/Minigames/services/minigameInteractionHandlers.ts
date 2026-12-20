@@ -95,6 +95,21 @@ async function handleMinigameReaction(client?, reaction?, user?) {
           }
         }
         if (findGame._claiming) return true;
+        if (cfg.starWarsEventLive || swStagingGuild(client || message.client, message.guildId)) {
+          try {
+            const { noteSwClassicAttempt } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
+            await noteSwClassicAttempt(
+              client || message.client,
+              { ...cfg, guildId: String(message.guildId || ""), channelId: String(cfg.channelId || "") },
+              findGame,
+              user.id,
+              null,
+              null,
+            );
+          } catch (err) {
+            warnMinigame(err);
+          }
+        }
         findGame._claiming = true;
         const mapKey = [...activeGames.entries()].find(([, g]) => g === findGame)?.[0] || cfg.channelId;
         const winCfg = { ...cfg, channelId: mapKey };
@@ -496,6 +511,21 @@ async function handleMinigameVoiceState(oldState?, newState?, client?) {
   /* chi è nascosto (Vinili o Caffè/Groove) deve essere davvero in quella vocale */
   if (String(guild.voiceStates?.cache?.get(hiderId)?.channelId || "") !== botVoiceId) return false;
 
+  if (active.cfg?.starWarsEventLive) {
+    try {
+      const { noteSwClassicAttempt } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
+      await noteSwClassicAttempt(
+        client,
+        { ...active.cfg, guildId: String(guild.id || ""), channelId: String(active.mainChannelId || active.cfg.channelId || "") },
+        active.game,
+        member.id,
+        null,
+        null,
+      );
+    } catch (err) {
+      warnMinigame(err);
+    }
+  }
   return handleFindBotVoiceWin(client, guild, member, active.game, active.cfg);
 }
 

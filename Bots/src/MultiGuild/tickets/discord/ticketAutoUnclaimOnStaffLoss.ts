@@ -31,14 +31,14 @@ function buildTicketPanelUnclaimedButtonRow(guildId?, ticketDoc?) {
 
 async function applyChannelPermissionOverwritesAfterUnclaim(channel?, ticketType?) {
   const ROLE_STAFF = IDs.roles.Staff;
-  const ROLE_HIGHSTAFF = IDs.roles.HighStaff;
   const ROLE_PARTNERMANAGER = IDs.roles.PartnerManager;
+  const { highStaffRoleIds } = require("../../../Vinili/Staff/utils/staffRoleHierarchy") as typeof import("../../../Vinili/Staff/utils/staffRoleHierarchy");
   if (!channel?.permissionOverwrites) return;
   if (ticketType === "supporto") {
     if (ROLE_STAFF) {
       await editTicketRoleOverwrite(channel, ROLE_STAFF, TICKET_ROLE_UNCLAIMED_SPECTATE);
     }
-    await applyHighStaffTicketWriteOverwrite(channel, ROLE_HIGHSTAFF);
+    await applyHighStaffTicketWriteOverwrite(channel);
     if (ROLE_PARTNERMANAGER) {
       await editTicketRoleOverwrite(channel, ROLE_PARTNERMANAGER, { ViewChannel: false });
     }
@@ -48,8 +48,8 @@ async function applyChannelPermissionOverwritesAfterUnclaim(channel?, ticketType
       await editTicketRoleOverwrite(channel, ROLE_STAFF, { ViewChannel: false });
     }
   } else if (ticketType === "high") {
-    if (ROLE_HIGHSTAFF) {
-      await editTicketRoleOverwrite(channel, ROLE_HIGHSTAFF, TICKET_ROLE_UNCLAIMED_SPECTATE);
+    for (const roleId of highStaffRoleIds()) {
+      await editTicketRoleOverwrite(channel, roleId, TICKET_ROLE_UNCLAIMED_SPECTATE);
     }
     if (ROLE_STAFF) {
       await editTicketRoleOverwrite(channel, ROLE_STAFF, { ViewChannel: false });

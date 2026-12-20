@@ -928,7 +928,7 @@ function normalizeMinigameScoring(raw: unknown): MinigameScoring {
 function defaultActivityWinners(): ActivityWinnersConfig {
   try {
     const IDs = require("../../Vinili/Config/ids") as typeof import("../../Vinili/Config/ids");
-    const staffKeys = ["Staff", "HighStaff", "Helper", "Mod", "SeniorModerator", "Director", "Admin", "Manager", "Founder"];
+    const staffKeys = ["Staff", "Helper", "Mod", "SeniorModerator", "Director", "Admin", "Manager", "Founder"];
     return {
       channelId: T.isId((IDs as any)?.channels?.topWeeklyUser) ? String((IDs as any).channels.topWeeklyUser) : null,
       excludedRoleIds: staffKeys.map((k) => String((IDs as any)?.roles?.[k] || "")).filter((id) => T.isId(id)),

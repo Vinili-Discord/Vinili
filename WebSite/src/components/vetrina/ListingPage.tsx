@@ -205,7 +205,7 @@ export function ListingPage() {
       return;
     }
     setClientIndexable(true);
-    setClientCanonical(`/vetrina/scheda/?slug=${encodeURIComponent(listing.slug || listing.id)}`);
+    setClientCanonical(`/vetrina/?t=scheda&slug=${encodeURIComponent(listing.slug || listing.id)}`);
   }, [slug, listing, err]);
 
   useEffect(() => {
@@ -293,7 +293,7 @@ export function ListingPage() {
   const commands = Array.isArray(l.commands) ? l.commands : [];
   const socials = Object.entries(l.socials || {}).filter(([, v]) => v) as [SocialKey, string][];
   const KindIcon = l.kind === "bot" ? Bot : Server;
-  const voteHref = page(`/vetrina/vota/?slug=${encodeURIComponent(l.slug)}&id=${encodeURIComponent(l.id)}`);
+  const voteHref = page(`/vetrina/?t=vota&slug=${encodeURIComponent(l.slug)}&id=${encodeURIComponent(l.id)}`);
 
   async function ensureTurnstile(title: string, confirmLabel: string) {
     const cfg = await loadBoardsConfig("", token);
@@ -537,7 +537,7 @@ export function ListingPage() {
             </IconAction>
             {isOwner ? (
               <SmartLink
-                href={page(`/vetrina/modifica/?id=${encodeURIComponent(l.id)}`)}
+                href={page(`/vetrina/?t=modifica&id=${encodeURIComponent(l.id)}`)}
                 className="inline-flex items-center gap-2 rounded-full bg-crema/8 px-4 py-3 text-sm font-semibold text-crema/85 ring-1 ring-sand/25 transition hover:bg-crema/15"
               >
                 <Settings2 className="size-4" /> Gestisci
@@ -790,7 +790,7 @@ export function ListingPage() {
 
           {isBot && l.supportServer ? (
             <Panel title="Server di supporto">
-              <SmartLink href={page(`/vetrina/scheda/?slug=${encodeURIComponent(l.supportServer.slug)}`)} className="group flex items-center gap-3 rounded-2xl bg-espresso/50 p-3 ring-1 ring-sand/12 transition hover:ring-ember/40">
+              <SmartLink href={page(`/vetrina/?t=scheda&slug=${encodeURIComponent(l.supportServer.slug)}`)} className="group flex items-center gap-3 rounded-2xl bg-espresso/50 p-3 ring-1 ring-sand/12 transition hover:ring-ember/40">
                 <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-mocha">
                   {l.supportServer.iconUrl ? (
                      

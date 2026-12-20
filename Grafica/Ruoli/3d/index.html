@@ -196,7 +196,9 @@ function riduci(src, s) {
     card.append(v); const riga = document.createElement("div"); riga.className = "riga";
     const i1 = new Image(); i1.src = url; const i2 = new Image(); i2.src = url; i2.className = "m"; riga.append(i1, i2); card.append(riga);
     const n = document.createElement("div"); n.className = "n"; n.textContent = r.nome; card.append(n); G.append(card);
-    if (salva) await fetch(`/save/${r.id}.png`, { method: "POST", body: url });
+    /* il file prende il nome del ruolo (i caratteri vietati da Windows diventano «-») */
+    const file = r.nome.replace(/^༄\s*/, "").replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "");
+    if (salva) await fetch(`/save/${encodeURIComponent(file)}.png`, { method: "POST", body: url });
     fatti++; document.getElementById("stato").textContent = `${fatti}/${lista.length}${salva ? " salvate" : ""}`;
     await new Promise((q) => setTimeout(q, 0));
   }

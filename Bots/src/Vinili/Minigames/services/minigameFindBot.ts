@@ -45,6 +45,26 @@ async function finalizeFindMinigameTimeout(client?, cfg?, mainChannelId?, mainCh
   if (game.type === "findBot") {
     const won = await catchUpFindBotFromReactions(client, cfg, game).catch(() => false);
     if (won) return;
+    if (cfg?.starWarsEventLive) {
+      try {
+        const guild = mainChannel?.guild;
+        const hiddenChannelId = String(game.channelId || "").trim();
+        const hiddenMessageId = String(game.messageId || game.gameMessageId || "").trim();
+        const hiddenChannel = guild?.channels?.cache?.get(hiddenChannelId) || (await guild?.channels?.fetch?.(hiddenChannelId).catch(() => null));
+        const hiddenMsg = hiddenChannel?.messages?.fetch ? await hiddenChannel.messages.fetch(hiddenMessageId).catch(() => null) : null;
+        const { noteSwClassicAttempt } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
+        for (const reaction of hiddenMsg?.reactions?.cache?.values?.() || []) {
+          if (!findBotClaimEmojiMatches(reaction)) continue;
+          const users = await reaction.users.fetch().catch(() => null);
+          for (const user of users?.values?.() || []) {
+            if (!user || user.bot) continue;
+            await noteSwClassicAttempt(client, { ...cfg, channelId: String(mainChannelId || cfg.channelId || "") }, game, user.id, null, null);
+          }
+        }
+      } catch (err) {
+        warnMinigame(err);
+      }
+    }
   }
   if (game.type === "findBotVoice") {
     await leaveFindBotVoiceChannel(mainChannel?.guild?.id);

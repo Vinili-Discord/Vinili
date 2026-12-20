@@ -265,13 +265,20 @@ function normalizeTerm(term?) {
   return normalizeForHateMatch(String(term || "").trim());
 }
 
+function isIsraelFlagDeleteOnlyMatch(match?) {
+  if (!match || match.source !== "blocked_glyph") return false;
+  const term = stripVs16(String(match.term || "")).trim();
+  return term === "flag_il" || term === stripVs16("🇮🇱");
+}
+
 function findHateSpeechMatch(content?) {
   const raw = String(content || "");
   if (!raw.trim()) return null;
   const text = joinItalianSttSlurSplits(raw);
 
   const glyphHit = findBlockedGlyphMatch(text);
-  if (glyphHit) return glyphHit;
+  /* La bandiera da sola si cancella; un insulto nello stesso messaggio resta sanzione 1.2. */
+  if (glyphHit && !isIsraelFlagDeleteOnlyMatch(glyphHit)) return glyphHit;
 
   const scriptHit = findScriptSpamMatch(text);
   if (scriptHit) return scriptHit;
@@ -327,6 +334,7 @@ function findHateSpeechMatch(content?) {
     }
   }
 
+  if (glyphHit) return glyphHit;
   return null;
 }
 
@@ -428,7 +436,7 @@ function levenshteinAtMost1(a?, b?) {
  */
 function findHateSpeechMatchForVoice(content?) {
   const hit = findHateSpeechMatch(content);
-  if (hit) return hit;
+  if (hit && !isIsraelFlagDeleteOnlyMatch(hit)) return hit;
 
   const joined = joinItalianSttSlurSplits(content);
   const normalized = normalizeForHateMatch(joined);
@@ -497,6 +505,7 @@ export = {
   findHateSpeechMatchForVoice,
   findBlockedGlyphMatch,
   findScriptSpamMatch,
+  isIsraelFlagDeleteOnlyMatch,
   RACIST_WORD_PATTERNS,
   toLeetNormalized,
   compactAlnum,

@@ -16,7 +16,7 @@ const POLL_MS_BASE = 60_000;
 /**
  * Link footer → /status/ con pallino + etichetta dallo stato reale (Uptime Kuma).
  */
-export function FooterStatusLink({ active }: { active?: boolean }) {
+export function FooterStatusLink({ active, className }: { active?: boolean; className?: string }) {
   const { t } = useI18n();
   const [st, setSt] = useState<OverallStatus>(() => overallStatus(null));
 
@@ -39,7 +39,7 @@ export function FooterStatusLink({ active }: { active?: boolean }) {
   return (
     <SmartLink
       href={HREF}
-      className={cn(footerUnderlineClass(active), "inline-flex items-center gap-1.5")}
+      className={cn(footerUnderlineClass(active), "inline-flex items-center gap-1.5", className)}
       title={t("footer.statusTitle")}
     >
       <span className="relative flex size-1.5" aria-hidden>

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Pubblica file .ts dell'archivio eventi (Bots/archivio/…), che pubblica.sh non copre (lavora solo su Bots/src).
 # Compila sulla VPS con esbuild come pubblica.sh, salva un backup e riavvia i processi indicati.
-#   bash Deploy/pubblica-archivio.sh "archivio/starwars/src/Vinili/Services/Community/x.ts" "bots-vinyls bot-workers"
+#   bash Deploy/pubblica-archivio.sh "archivio/starwars/src/Vinili/Services/Community/x.ts" "bots-vinyls bot-workers site-api"
+# (site-api serve i webhook /webhooks/site-evento — senza riavvio resta il codice vecchio in RAM)
 set -euo pipefail
 FILES="${1:?file (relativi a Bots/, es. archivio/starwars/src/…/x.ts)}"
 PROCS="${2:?processi da riavviare}"

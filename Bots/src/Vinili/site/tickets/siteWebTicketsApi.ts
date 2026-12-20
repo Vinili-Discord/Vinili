@@ -7,7 +7,7 @@ const {
   nextWebTicketNumber,
 } = require("../../../MultiGuild/tickets/data/siteWebTicketSchemas") as typeof import("../../../MultiGuild/tickets/data/siteWebTicketSchemas");
 const { sendJsonWithEtag } = require("../http/siteHttpEtag") as typeof import("../http/siteHttpEtag");
-const { CATEGORY_LABELS, displayNameForMember, buildWebTicketChannelName, avatarForMember, liveTicketAvatarUrl, sanitizeText, normalizeCategory, resolveWebTicketCategories, resolveGuildId } = require("./ticketNames") as typeof import("./ticketNames");
+const { CATEGORY_LABELS, displayNameForMember, buildWebTicketChannelName, avatarForMember, liveTicketAvatarUrl, sanitizeText, normalizeCategory, isPartnershipWebTicketCategoryEnabled, resolveWebTicketCategories, resolveTicketCategoriesForRequest, ticketRequestLane, categoriesForTicketLane, resolveGuildId } = require("./ticketNames") as typeof import("./ticketNames");
 const { resolveCommunityRoleForMember, buildStaffRoleMapForUserIds, listAccessibleTicketCategories, resolveClientGuild, ticketHasAddedUser, buildTicketPermissions } = require("./ticketStaffAccess") as typeof import("./ticketStaffAccess");
 const { collectMentionUserIdsFromMessages, resolveTicketMentionScope, memberCanViewChannelId, listGuildMentionChannels } = require("./ticketMentions") as typeof import("./ticketMentions");
 const { MAX_IMAGES, saveTicketImages } = require("./ticketMedia") as typeof import("./ticketMedia");
@@ -82,7 +82,7 @@ const MAX_MESSAGES_FETCH = 120;
 
 async function handleSiteWebTicketsMetaGet(client?, req?, res?) {
   const guildId = resolveGuildId(client);
-  const categories = await resolveWebTicketCategories(guildId);
+  const categories = await resolveTicketCategoriesForRequest(guildId, req);
   const { publicTurnstileMeta } = require("../http/siteTurnstile") as typeof import("../http/siteTurnstile");
   const turnstile = publicTurnstileMeta(client);
   return res.status(200).json({
@@ -113,9 +113,11 @@ async function handleSiteWebTicketsListGet(client?, req?, res?) {
   }
 
   const statusFilter = String(req.query?.status || "").trim().toLowerCase();
+  const lane = ticketRequestLane(req);
+  const laneCategories = categoriesForTicketLane(lane);
   const categoryFilter = normalizeCategory(req.query?.category);
-  const filter: Record<string, any> = { guildId, listHidden: { $ne: true } };
-  const staffCategories = listAccessibleTicketCategories(actor.member);
+  const filter: Record<string, any> = { guildId, listHidden: { $ne: true }, category: { $in: laneCategories } };
+  const staffCategories = listAccessibleTicketCategories(actor.member).filter((cat?) => laneCategories.includes(cat));
 
   const pageRaw = Math.max(1, Math.floor(Number(req.query?.page) || 1));
   const pageSize = Math.min(50, Math.max(5, Math.floor(Number(req.query?.limit) || 20)));
@@ -135,7 +137,7 @@ async function handleSiteWebTicketsListGet(client?, req?, res?) {
         pageSize,
         totalPages: 1,
         tickets: [],
-        categories: await resolveWebTicketCategories(guildId),
+        categories: await resolveTicketCategoriesForRequest(guildId, req),
         staffCategories: [],
         error: "staff_roles_unavailable",
         message: "Ruoli staff non ancora disponibili. Riprova.",
@@ -184,7 +186,7 @@ async function handleSiteWebTicketsListGet(client?, req?, res?) {
         pageSize,
         totalPages: 1,
         tickets: [],
-        categories: await resolveWebTicketCategories(guildId),
+        categories: await resolveTicketCategoriesForRequest(guildId, req),
         staffCategories: [],
         error: "staff_roles_unavailable",
         message: "Accesso staff non pronto. Riprovo…",
@@ -207,6 +209,7 @@ async function handleSiteWebTicketsListGet(client?, req?, res?) {
     categoryFilter || "-",
     String(pageRaw),
     String(pageSize),
+    lane,
     staffCategories.slice().sort().join(","),
   ].join("|");
   const nowList = Date.now();
@@ -260,7 +263,7 @@ async function handleSiteWebTicketsListGet(client?, req?, res?) {
           permissions: perms,
         });
       });
-      const categories = await resolveWebTicketCategories(guildId);
+      const categories = await resolveTicketCategoriesForRequest(guildId, req);
       const payload = {
         ok: true,
         isStaff: actor.isStaff,
@@ -365,18 +368,34 @@ async function handleSiteWebTicketsCreatePost(client?, req?, res?) {
     const guild = scope.guild || (await resolveClientGuild(client, guildId));
     content = sanitizeWebTicketChannelMentions(content, actor.member, guild);
   }
-  if (!category) {
+  if (!category || !categoriesForTicketLane(ticketRequestLane(req)).includes(category)) {
     return res.status(400).json({ ok: false, error: "invalid_category", message: "Categoria non valida." });
+  }
+  if (category === "partnership" && !isPartnershipWebTicketCategoryEnabled(guildId)) {
+    return res.status(410).json({
+      ok: false,
+      error: "partnership_archived",
+      message: "I ticket partnership non sono più disponibili.",
+    });
   }
   const hasImages = Array.isArray(req.body?.images) && req.body.images.length > 0;
   if (!content && !hasImages) {
     return res.status(400).json({ ok: false, error: "empty", message: "Scrivi un messaggio o allega uno screen." });
+  }
+  const { perkFieldsFromBody, perkWelcomeText } = require("./webTicketPerkRequest") as typeof import("./webTicketPerkRequest");
+  const perkFields = category === "perks" ? perkFieldsFromBody(req.body, category) : null;
+  if (perkFields?.error) {
+    return res.status(400).json({ ok: false, error: perkFields.error, message: perkFields.message });
+  }
+  if (category === "perks" && !hasImages) {
+    return res.status(400).json({ ok: false, error: "proof_required", message: "Senza l’immagine della prova non puoi aprire il ticket." });
   }
 
   const openCount = await SiteWebTicket.countDocuments({
     guildId,
     userId: actor.userId,
     listHidden: { $ne: true },
+    category: { $in: categoriesForTicketLane(ticketRequestLane(req)) },
     status: { $in: [WEB_TICKET_STATUS.OPEN, WEB_TICKET_STATUS.CLAIMED] },
   });
   if (openCount >= MAX_OPEN_PER_USER) {
@@ -463,9 +482,15 @@ async function handleSiteWebTicketsCreatePost(client?, req?, res?) {
     lastAuthorKind: "user",
     messageCount: 0,
     ...shopOrderFields,
+    ...(perkFields && !perkFields.error ? perkFields : {}),
   });
 
   const imageUrls = await saveTicketImages(String(ticket._id), req.body?.images);
+  if (category === "perks" && !imageUrls.length) {
+    await SiteWebTicketMessage.deleteMany({ ticketId: ticket._id }).catch(() => null);
+    await SiteWebTicket.deleteOne({ _id: ticket._id }).catch(() => null);
+    return res.status(400).json({ ok: false, error: "proof_required", message: "Senza l’immagine della prova non puoi aprire il ticket." });
+  }
   /* Sponsor: una delle immagini allegate è il logo/banner dell'annuncio */
   if (ticket.shopOrderSponsor && ticket.shopOrderSponsor.imageIndex != null) {
     const img = imageUrls[Number(ticket.shopOrderSponsor.imageIndex)] || "";
@@ -508,7 +533,9 @@ async function handleSiteWebTicketsCreatePost(client?, req?, res?) {
   const shopPending = String(ticket.shopOrderStatus || "") === "pending";
   const welcomeText = shopPending
     ? `Ordine **${ticket.shopOrderLabel || "acquisto"}** ricevuto (ticket #${ticketNumber}). Lo staff controlla il pagamento e ti risponde qui: appena è confermato ${ticket.shopOrderKind === "sponsor" ? "la tua sponsor parte da sola" : "ricevi subito il ruolo"}.`
-    : `Ticket #${ticketNumber} aperto · ${CATEGORY_LABELS[category] || category}. Lo staff risponderà da qui.`;
+    : ticket.perkKind
+      ? perkWelcomeText(ticketNumber, ticket.perkKind)
+      : `Ticket #${ticketNumber} aperto · ${CATEGORY_LABELS[category] || category}. Lo staff risponderà da qui.`;
   const welcome = await createSystemMessage(ticket, welcomeText);
   if (!content && !imageUrls.length) {
     ticket.messageCount = Math.max(1, Number(ticket.messageCount) || 0);
@@ -701,6 +728,7 @@ export = {
   handleSiteWebTicketsListGet,
   handleSiteWebTicketsCreatePost,
   handleSiteWebTicketsShopOrderConfirmPost: require("./webTicketShopOrder").handleSiteWebTicketsShopOrderConfirmPost,
+  handleSiteWebTicketsPerkConfirmPost: require("./webTicketPerkRequest").handleSiteWebTicketsPerkConfirmPost,
   handleSiteWebTicketsDetailGet,
   handleSiteWebTicketsMessagePost,
   handleSiteWebTicketsMessagePatch,

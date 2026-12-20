@@ -933,10 +933,25 @@ fn path_label(path: &str) -> String {
         return "Home".into();
     }
     let last = p.split('/').next().unwrap_or(p);
-    let mut cs = last.chars();
-    match cs.next() {
-        Some(c) => format!("{}{}", c.to_uppercase(), cs.as_str()).chars().take(24).collect(),
-        None => "Vinili".into(),
+    match last {
+        "play" => "Minecraft".into(),
+        "store" => "Negozio".into(),
+        "pacchetti" => "Pacchetti".into(),
+        "key" => "Key".into(),
+        "spawner" => "Spawner".into(),
+        "giftcard" => "Giftcard".into(),
+        "appelli" => "Appelli".into(),
+        "sanzioni" => "Sanzioni".into(),
+        _ => {
+            let mut cs = last.chars();
+            match cs.next() {
+                Some(c) => format!("{}{}", c.to_uppercase(), cs.as_str())
+                    .chars()
+                    .take(24)
+                    .collect(),
+                None => "Vinili".into(),
+            }
+        }
     }
 }
 

@@ -22,33 +22,33 @@
     },
     "delete": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "subcommands": {
         "partnership": [
-          "roles.HighStaff"
+          "roles.Admin"
         ]
       }
     },
     "giveaway": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "subcommands": {
         "create": [
-          "roles.HighStaff"
+          "roles.Admin"
         ],
         "end": [
-          "roles.HighStaff"
+          "roles.Admin"
         ],
         "edit": [
-          "roles.HighStaff"
+          "roles.Admin"
         ],
         "delete": [
-          "roles.HighStaff"
+          "roles.Admin"
         ],
         "reroll": [
-          "roles.HighStaff"
+          "roles.Admin"
         ]
       }
     },
@@ -76,7 +76,7 @@
     },
     "backup": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "channels": [
         "channels.highCmds"
@@ -89,7 +89,7 @@
     },
     "security": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "channels": [
         "channels.highCmds"
@@ -122,7 +122,7 @@
     },
     "info": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "channels": [
         "channels.highCmds"
@@ -176,7 +176,7 @@
     },
     "swspawn": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "channels": [
         "channels.staffCmds",
@@ -637,7 +637,7 @@
       ]
     },
     "purge": [
-      "roles.HighStaff"
+      "roles.Admin"
     ],
     "quote": {
       "roles": [
@@ -812,30 +812,30 @@
     },
     "delwarn": {
       "roles": [
-        "roles.HighStaff",
-        "roles.Director"
+        "roles.Staff",
+        "roles.Admin"
       ],
       "channels": [
         "channels.highCmds",
         "channels.sanzioniUtenti",
-        "channels.highCmds"
+        "channels.staffCmds"
       ]
     },
     "clearwarn": {
       "roles": [
-        "roles.HighStaff",
-        "roles.Director"
+        "roles.Staff",
+        "roles.Admin"
       ],
       "channels": [
         "channels.highCmds",
         "channels.sanzioniUtenti",
-        "channels.highCmds"
+        "channels.staffCmds"
       ]
     },
     "duration": {
       "roles": [
         "roles.Director",
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "channels": [
         "channels.highCmds",
@@ -845,18 +845,18 @@
     },
     "kick": {
       "roles": [
-        "roles.Director",
-        "roles.HighStaff"
+        "roles.Staff",
+        "roles.Admin"
       ],
       "channels": [
         "channels.highCmds",
         "channels.sanzioniUtenti",
-        "channels.highCmds"
+        "channels.staffCmds"
       ]
     },
     "lock": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ]
     },
     "moderations": {
@@ -881,10 +881,8 @@
     },
     "mute": {
       "roles": [
-        "roles.Mod",
-        "roles.SeniorModerator",
-        "roles.Director",
-        "roles.HighStaff"
+        "roles.Staff",
+        "roles.Admin"
       ],
       "channels": [
         "channels.staffCmds",
@@ -895,7 +893,7 @@
     "reason": {
       "roles": [
         "roles.Director",
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "channels": [
         "channels.staffCmds",
@@ -911,7 +909,7 @@
     "unban": {
       "roles": [
         "roles.Director",
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "channels": [
         "channels.highCmds",
@@ -921,16 +919,16 @@
     },
     "unlock": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ]
     },
     "unmute": {
       "roles": [
-        "roles.HighStaff",
-        "roles.Director"
+        "roles.Staff",
+        "roles.Admin"
       ],
       "channels": [
-        "channels.highCmds",
+        "channels.staffCmds",
         "channels.sanzioniUtenti",
         "channels.highCmds"
       ]
@@ -964,7 +962,7 @@
           "roles.Member"
         ],
         "autojoin": [
-          "roles.HighStaff"
+          "roles.Admin"
         ]
       }
     },
@@ -1013,7 +1011,7 @@
     },
     "backup_load_*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "channels": [
         "channels.staffCmds"
@@ -1059,41 +1057,41 @@
       "roles.Member"
     ],
     "giveaway_reroll:*": [
-      "roles.HighStaff"
+      "roles.Admin"
     ],
     "level_panel:server_nav:*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "ownerSegment": 2
     },
     "level_panel:server_ch:*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "ownerSegment": 3
     },
     "level_panel:server_role:*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "ownerSegment": 3
     },
     "level_panel:server_btn:*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "ownerSegment": 3
     },
     "level_panel:user_btn:*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "ownerSegment": 3
     },
     "level_panel_modal:*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "ownerSegment": 3
     },
@@ -1143,17 +1141,17 @@
     },
     "claim_ticket": [
       "roles.Staff",
-      "roles.HighStaff",
+      "roles.Admin",
       "roles.PartnerManager"
     ],
     "close_ticket": [
       "roles.Staff",
-      "roles.HighStaff",
+      "roles.Admin",
       "roles.PartnerManager"
     ],
     "close_ticket_motivo": [
       "roles.Staff",
-      "roles.HighStaff",
+      "roles.Admin",
       "roles.PartnerManager"
     ],
     "ticket_autoclose_accept": null,
@@ -1426,7 +1424,7 @@
     ],
     "next": [
       "roles.PartnerManager",
-      "roles.HighStaff"
+      "roles.Admin"
     ],
     "ping": [
       "roles.Member"
@@ -1436,7 +1434,7 @@
     ],
     "prev": [
       "roles.PartnerManager",
-      "roles.HighStaff"
+      "roles.Admin"
     ],
     "regolamento": [
       "roles.Staff"
@@ -1509,7 +1507,7 @@
     },
     "siterolerequest:*": {
       "roles": [
-        "roles.HighStaff",
+        "roles.Admin",
         "roles.Founder"
       ]
     },
@@ -1518,14 +1516,14 @@
     ],
     "ticket_rate:*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "ownerFromMessageMention": true,
       "ownerOrRole": true
     },
     "ticket_transcript:*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "ownerFromMessageMention": true,
       "ownerOrRole": true
@@ -1535,38 +1533,38 @@
     ],
     "unclaim": [
       "roles.Staff",
-      "roles.HighStaff",
+      "roles.Admin",
       "roles.PartnerManager"
     ],
     "ticket_panel_add_member:*": [
       "roles.Staff",
-      "roles.HighStaff",
+      "roles.Admin",
       "roles.PartnerManager"
     ],
     "ticket_panel_remove_member:*": [
       "roles.Staff",
-      "roles.HighStaff",
+      "roles.Admin",
       "roles.PartnerManager"
     ],
     "ticket_panel_transfer_user:*": null,
     "ticket_panel_switch_category:*": [
-      "roles.HighStaff"
+      "roles.Admin"
     ],
     "ticket_panel_nav_add": [
       "roles.Staff",
-      "roles.HighStaff",
+      "roles.Admin",
       "roles.PartnerManager"
     ],
     "ticket_panel_nav_remove": [
       "roles.Staff",
-      "roles.HighStaff",
+      "roles.Admin",
       "roles.PartnerManager"
     ],
     "ticket_panel_nav_switch": [
-      "roles.HighStaff"
+      "roles.Admin"
     ],
     "ticket_panel_nav_rename": [
-      "roles.HighStaff"
+      "roles.Admin"
     ],
     "ticket_panel_nav_closerequest": null,
     "ticket_panel_nav_transfer": null,
@@ -1673,7 +1671,7 @@
     },
     "serverDescription": [
       "roles.PartnerManager",
-      "roles.HighStaff"
+      "roles.Admin"
     ],
     "top_channel_page_first*": {
       "ownerSegment": 1
@@ -1782,7 +1780,7 @@
     },
     "security_panel:pick:*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "ownerSegment": 2
     },
@@ -1815,7 +1813,7 @@
     },
     "backup_load_*": {
       "roles": [
-        "roles.HighStaff"
+        "roles.Admin"
       ],
       "channels": [
         "channels.staffCmds"
@@ -1885,7 +1883,7 @@
     },
     "vcsm:*": {
       "roles": [
-        "roles.HighStaff",
+        "roles.Admin",
         "roles.Founder"
       ]
     },
@@ -1905,7 +1903,7 @@
       "ownerSegment": 1
     },
     "modal_ticket_panel_rename": [
-      "roles.HighStaff"
+      "roles.Admin"
     ],
     "modal_ticket_panel_closerequest": null,
     "partnershipModal_*": {

@@ -1,9 +1,9 @@
 "use client";
 
 import { forwardRef } from "react";
-import { VenetianMask } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { colorMeta, type AlberoOrnament } from "@/lib/albero";
+import type { AlberoOrnament } from "@/lib/albero";
+import { AlberoBaubleVisual } from "@/components/albero/AlberoBaubleVisual";
 
 type Props = {
   ornament: AlberoOrnament;
@@ -37,7 +37,6 @@ export const AlberoBauble = forwardRef<HTMLButtonElement, Props>(function Albero
   },
   ref,
 ) {
-  const meta = colorMeta(ornament.color);
   const anonymous = Boolean(ornament.anonymous) || ornament.displayName === "Anonimo";
   const nick = anonymous
     ? "Anonimo"
@@ -53,7 +52,7 @@ export const AlberoBauble = forwardRef<HTMLButtonElement, Props>(function Albero
       onPointerDown={onPointerDown}
       onClick={onClick}
       className={cn(
-        "absolute touch-none select-none outline-none will-change-transform",
+        "absolute overflow-visible touch-none select-none outline-none will-change-transform",
         "focus-visible:ring-2 focus-visible:ring-caramel/80 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
         dragging ? "z-40 cursor-grabbing" : ornament.mine ? "z-20 cursor-grab" : "z-10 cursor-pointer",
         dimmed && "opacity-35",
@@ -65,60 +64,19 @@ export const AlberoBauble = forwardRef<HTMLButtonElement, Props>(function Albero
         height: size,
         left: xPct != null ? `${xPct * 100}%` : undefined,
         top: yPct != null ? `${yPct * 100}%` : undefined,
-        transform: xPct != null || yPct != null ? "translate(-50%, -50%)" : undefined,
+        ["--alb-size" as string]: `${size}px`,
         ...style,
+        transform: `${style?.position === "relative" ? "" : "translate(-50%, -50%) "}rotate(${ornament.design?.baubleRotate || 0}deg) scale(${ornament.design?.baubleScale || 1})`,
       }}
     >
-      {/* gancio */}
-      <span
-        className="pointer-events-none absolute left-1/2 top-0 z-20 h-[18%] w-[12%] -translate-x-1/2 -translate-y-[70%] rounded-[1px] bg-gradient-to-b from-[#f0d9a0] to-[#8a6430]"
-        aria-hidden
+      <AlberoBaubleVisual
+        color={ornament.color}
+        design={ornament.design}
+        displayName={ornament.displayName}
+        avatarUrl={ornament.avatarUrl}
+        anonymous={anonymous}
+        selected={selected || dragging}
       />
-
-      {/* sfera: relative → avatar centrato dentro */}
-      <span
-        className={cn(
-          "relative block size-full overflow-hidden rounded-full ring-1",
-          selected || dragging ? "ring-[#fff3c4]" : "ring-white/30",
-        )}
-        style={{
-          background: `linear-gradient(145deg, ${meta.hex}, #140c08 125%)`,
-          boxShadow: `0 0 12px ${meta.glow}, 0 4px 10px -3px rgba(0,0,0,0.65)`,
-        }}
-      >
-        {!anonymous && ornament.avatarUrl ? (
-           
-          <img
-            src={ornament.avatarUrl}
-            alt=""
-            draggable={false}
-            className="absolute left-1/2 top-1/2 size-[72%] -translate-x-1/2 -translate-y-1/2 rounded-full object-cover"
-          />
-        ) : anonymous ? (
-          <span
-            className="absolute left-1/2 top-1/2 flex size-[78%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
-            style={{
-              background: `radial-gradient(circle at 40% 32%, rgba(255,236,200,0.22), transparent 42%), linear-gradient(160deg, ${meta.hex}55, #140b28 78%)`,
-              boxShadow: "inset 0 0 0 1px rgba(255,236,200,0.18)",
-            }}
-            aria-hidden
-          >
-            <VenetianMask
-              className="size-[52%] text-[#f3e0b8]"
-              strokeWidth={1.6}
-              absoluteStrokeWidth
-            />
-          </span>
-        ) : (
-          <span className="absolute left-1/2 top-1/2 flex size-[72%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#2a1c12] text-[0.65em] font-semibold text-crema">
-            {(ornament.displayName[0] || "·").toUpperCase()}
-          </span>
-        )}
-        <span
-          className="pointer-events-none absolute left-[18%] top-[14%] size-[18%] rounded-full bg-white/45"
-          aria-hidden
-        />
-      </span>
 
       {showNick ? (
         <span

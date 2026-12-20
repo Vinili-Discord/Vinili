@@ -19,7 +19,6 @@ const STAFF_BYPASS_ROLE_IDS = new Set(
     IDs.roles.Mod,
     IDs.roles.SeniorModerator,
     IDs.roles.PartnerManager,
-    IDs.roles.HighStaff,
     IDs.roles.Director,
     IDs.roles.Admin,
     IDs.roles.Manager,

@@ -34,7 +34,7 @@ const STAFF_CMDS_THREAD_SPECS = [
   {
     key: "high",
     name: "༄🌡️︲high᲼cmds",
-    roleIds: () => [IDs.roles?.HighStaff].filter(Boolean).map(String),
+    roleIds: () => [IDs.roles?.Founder, IDs.roles?.Manager, IDs.roles?.Admin].filter(Boolean).map(String),
     introLines: (mentions?) => [
       `${mentions} **Commands High Staff**`,
       "Comandi riservati all'High Staff (backup, security, moderazione avanzata, giveaway, ecc.).",
@@ -72,9 +72,25 @@ function isTransientOverwriteError(err?) {
   );
 }
 
+/** Ruolo cancellato / ID non più valido (es. Partner Manager archiviato). */
+function isMissingOverwriteTargetError(err?) {
+  const msg = String(err?.message || err || "");
+  return /not a User nor a Role|Unknown Role|Unknown Member|Invalid Form Body/i.test(msg);
+}
+
+async function guildHasRole(guild?, roleId?) {
+  const rid = String(roleId || "").trim();
+  if (!guild || !rid) return false;
+  if (guild.roles?.cache?.get?.(rid)) return true;
+  if (typeof guild.roles?.fetch !== "function") return false;
+  const role = await guild.roles.fetch(rid).catch(() => null);
+  return Boolean(role);
+}
+
 async function ensureStaffCmdsParentRoleOverwrite(parent?, roleId?) {
   if (!parent?.permissionOverwrites?.edit || !roleId) return;
   const rid = String(roleId);
+  if (!(await guildHasRole(parent.guild, rid))) return;
   const perms = buildStaffCmdsParentRoleOverwrite(rid);
   const reason = "Accesso thread comandi staff (solo thread, non canale padre)";
   let lastErr = null;
@@ -84,20 +100,22 @@ async function ensureStaffCmdsParentRoleOverwrite(parent?, roleId?) {
       return;
     } catch (err) {
       lastErr = err;
+      if (isMissingOverwriteTargetError(err)) return;
       if (!isTransientOverwriteError(err) || attempt === 2) break;
       await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
     }
   }
-  if (lastErr && !isTransientOverwriteError(lastErr)) {
+  if (lastErr && !isTransientOverwriteError(lastErr) && !isMissingOverwriteTargetError(lastErr)) {
     global.logger?.warn?.("[STAFF CMDS THREAD] Overwrite ruolo fallito:", rid, lastErr?.message || lastErr);
   }
 }
 
 async function ensureStaffCmdsParentRoleOverwrites(parent?) {
-  const pmRole = String(IDs.roles?.PartnerManager || "").trim();
-  const highRole = String(IDs.roles?.HighStaff || "").trim();
-  if (pmRole) await ensureStaffCmdsParentRoleOverwrite(parent, pmRole);
-  if (highRole) await ensureStaffCmdsParentRoleOverwrite(parent, highRole);
+  /* Admin, Manager e CEO: Partner Manager è archiviato (ID ruolo non più valido su Discord). */
+  for (const roleId of [IDs.roles?.Founder, IDs.roles?.Manager, IDs.roles?.Admin]) {
+    const highRole = String(roleId || "").trim();
+    if (highRole) await ensureStaffCmdsParentRoleOverwrite(parent, highRole);
+  }
 }
 
 async function deleteThreadOpeningMessage(thread?) {

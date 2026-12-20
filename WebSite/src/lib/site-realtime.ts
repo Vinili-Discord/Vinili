@@ -90,6 +90,11 @@ function openShared() {
   }
   shared.onopen = () => {
     retry = 0;
+    try {
+      window.dispatchEvent(new Event("vc:site-realtime"));
+    } catch {
+      /* ignore */
+    }
   };
   shared.onmessage = (ev) => {
     try {
@@ -101,6 +106,7 @@ function openShared() {
         userId: d.userId ? String(d.userId) : undefined,
         unread: Number.isFinite(Number(d.unread)) ? Number(d.unread) : undefined,
         ticketId: d.ticketId ? String(d.ticketId) : undefined,
+        roomId: d.roomId ? String(d.roomId) : undefined,
         queue: d.queue ? String(d.queue) : undefined,
         stop: !!d.stop,
         readerId: d.readerId ? String(d.readerId) : undefined,
@@ -128,6 +134,11 @@ function openShared() {
   shared.onerror = () => {};
   shared.onclose = () => {
     shared = null;
+    try {
+      window.dispatchEvent(new Event("vc:site-realtime"));
+    } catch {
+      /* ignore */
+    }
     if (closed || !listeners.size) return;
     timer = setTimeout(openShared, Math.min(12_000, 800 * 2 ** retry++));
   };

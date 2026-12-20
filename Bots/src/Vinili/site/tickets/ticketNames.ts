@@ -1,6 +1,6 @@
 /** Ticket dal sito: nomi, etichette, categorie, avatar e nome del canale. */
 const IDs: any = require("../../Config/ids") as typeof import("../../Config/ids");
-const { WEB_TICKET_CATEGORIES } = require("../../../MultiGuild/tickets/data/siteWebTicketSchemas") as typeof import("../../../MultiGuild/tickets/data/siteWebTicketSchemas");
+const { WEB_TICKET_CATEGORIES, MC_WEB_TICKET_CATEGORIES } = require("../../../MultiGuild/tickets/data/siteWebTicketSchemas") as typeof import("../../../MultiGuild/tickets/data/siteWebTicketSchemas");
 const { guildMemberDisplayAvatarUrlDynamic, guildMemberDisplayAvatarUrlStatic, sitePreferredAvatarUrl } = require("../../../shared/discord/guildDiscordIdentity") as typeof import("../../../shared/discord/guildDiscordIdentity");
 const { resolveSiteAvatarUrl } = require("../http/siteLiveAvatars") as typeof import("../http/siteLiveAvatars");
 const { getTicketPanelConfig } = require("../../../MultiGuild/tickets/discord/ticketPanelConfig") as typeof import("../../../MultiGuild/tickets/discord/ticketPanelConfig");
@@ -11,6 +11,10 @@ const CATEGORY_LABELS = Object.freeze({
   partnership: "Partnership",
   high: "High Staff",
   perks: "Perks",
+  mc_report: "Segnalazioni player",
+  mc_tags: "Custom Tags",
+  mc_account: "Cambio account",
+  mc_password: "Reset password",
     segnalazione: "Supporto",
   tecnico: "Supporto",
   altro: "Supporto",
@@ -21,7 +25,11 @@ const CATEGORY_DESCRIPTIONS = Object.freeze({
     "Segnalazioni, problemi/bug, informazioni o qualunque richiesta che non rientra nelle altre categorie.",
   partnership: "Usalo per fare partnership con noi.",
   high: "Donazioni, sponsor a pagamento o per parlare con un amministratore.",
-  perks: "Verifica selfie o riscatto ruoli Supporter / Follower.",
+  perks: "Verifica selfie, ruolo Follower o ruolo Supporter. Scegli il tipo e manda subito la prova.",
+  mc_report: "Segnala un player del server Minecraft e allega le prove.",
+  mc_tags: "Chiedi la tag personalizzata in chat inclusa nel pacchetto.",
+  mc_account: "Chiedi di spostare i dati da un account Minecraft a un altro.",
+  mc_password: "Chiedi il reset della password del tuo account Minecraft.",
 });
 
 const LEGACY_CATEGORY_ALIASES = Object.freeze({
@@ -224,7 +232,48 @@ function normalizeCategory(value?) {
     .trim()
     .toLowerCase();
   if (LEGACY_CATEGORY_ALIASES[k]) k = LEGACY_CATEGORY_ALIASES[k];
-  return WEB_TICKET_CATEGORIES.includes(k) ? k : "";
+  return WEB_TICKET_CATEGORIES.includes(k) || MC_WEB_TICKET_CATEGORIES.includes(k) ? k : "";
+}
+
+function isMcWebTicketCategory(value?) {
+  return MC_WEB_TICKET_CATEGORIES.includes(normalizeCategory(value));
+}
+
+function ticketRequestLane(req?) {
+  const raw = String(req?.query?.lane || req?.body?.lane || "")
+    .trim()
+    .toLowerCase();
+  if (raw === "minecraft" || raw === "mc") return "minecraft";
+  if (raw === "discord") return "discord";
+  const origin = String(req?.headers?.origin || req?.headers?.referer || "").toLowerCase();
+  if (/https?:\/\/((www\.)?(minecraft|store|shop|appeal|vota|regolamento)\.vinili\.xyz)/.test(origin)) return "minecraft";
+  return "discord";
+}
+
+function categoriesForTicketLane(lane?) {
+  return lane === "minecraft" ? [...MC_WEB_TICKET_CATEGORIES] : [...WEB_TICKET_CATEGORIES];
+}
+
+function mcWebTicketCategoryCatalog() {
+  return MC_WEB_TICKET_CATEGORIES.map((id?) => ({
+    id,
+    label: CATEGORY_LABELS[id] || id,
+    description: CATEGORY_DESCRIPTIONS[id] || "",
+  }));
+}
+
+async function resolveTicketCategoriesForRequest(guildId?, req?) {
+  if (ticketRequestLane(req) === "minecraft") return mcWebTicketCategoryCatalog();
+  return resolveWebTicketCategories(guildId);
+}
+
+/** Link notifica: i ticket Minecraft aprono il sito Minecraft. */
+function ticketSiteOpenUrl(ticketOrCategory?, { staff = false, ticketId = "" } = {}) {
+  const category = typeof ticketOrCategory === "string" ? ticketOrCategory : ticketOrCategory?.category;
+  const sid = String(ticketId || ticketOrCategory?._id || ticketOrCategory?.id || "").trim();
+  const base = isMcWebTicketCategory(category) ? "https://minecraft.vinili.xyz/tickets/" : "/tickets/";
+  const query = staff ? `view=staff&ticketId=${sid}` : `ticketId=${sid}`;
+  return `${base}?${query}#${sid}`;
 }
 
 function defaultCategoryCatalog() {
@@ -235,10 +284,31 @@ function defaultCategoryCatalog() {
   }));
 }
 
+/** Categoria partnership nascosta sul main (programma PM archiviato); resta sui tenant MultiGuild. */
+function isPartnershipWebTicketCategoryEnabled(guildId?) {
+  try {
+    const {
+      isMainPartnerProgramDisabledForGuild,
+      isMainPartnerProgramEnabled,
+    } = require("../../Partner/core/partnerManagerProgramKillSwitch") as typeof import("../../Partner/core/partnerManagerProgramKillSwitch");
+    const gid = String(guildId || "").trim();
+    if (!gid) return isMainPartnerProgramEnabled();
+    return !isMainPartnerProgramDisabledForGuild(gid);
+  } catch (_) {
+    return true;
+  }
+}
+
+function filterWebTicketCategoryCatalog(categories?, guildId?) {
+  const list = Array.isArray(categories) ? categories : [];
+  if (isPartnershipWebTicketCategoryEnabled(guildId)) return list;
+  return list.filter((c?) => String(c?.id || "").trim().toLowerCase() !== "partnership");
+}
+
 async function resolveWebTicketCategories(guildId?) {
   const defaults = defaultCategoryCatalog();
   const gid = String(guildId || "").trim();
-  if (!gid) return defaults;
+  if (!gid) return filterWebTicketCategoryCatalog(defaults, gid);
   try {
     const { getGuildPanels } = require("../../../MultiGuild/tickets/tenant/tenantTicketPanels") as typeof import("../../../MultiGuild/tickets/tenant/tenantTicketPanels");
     const bucket = await getGuildPanels(gid);
@@ -263,11 +333,12 @@ async function resolveWebTicketCategories(guildId?) {
         put(opt?.ticketType, opt?.label || opt?.title || opt?.buttonText, opt?.description || opt?.content);
       }
     }
-    if (!byType.size) return defaults;
-    return WEB_TICKET_CATEGORIES.map((id?) => byType.get(id) || defaults.find((d?) => d.id === id)).filter(Boolean);
+    if (!byType.size) return filterWebTicketCategoryCatalog(defaults, gid);
+    const merged = WEB_TICKET_CATEGORIES.map((id?) => byType.get(id) || defaults.find((d?) => d.id === id)).filter(Boolean);
+    return filterWebTicketCategoryCatalog(merged, gid);
   } catch (err) {
     global.logger?.warn?.("[WEB TICKETS] resolveWebTicketCategories:", err?.message || err);
-    return defaults;
+    return filterWebTicketCategoryCatalog(defaults, gid);
   }
 }
 
@@ -283,4 +354,4 @@ function webCategoryFromPanelToken(value?) {
   return normalizeCategory(raw);
 }
 
-export = { CATEGORY_LABELS, knownBotDisplayName, displayNameForMember, looksLikeDiscordTicketName, extractTicketNameTail, formatWebTicketDisplayName, webTicketNameTail, buildWebTicketChannelName, syncWebTicketChannelName, avatarForMember, scrubStoredTicketAvatarUrl, liveTicketAvatarUrl, sanitizeText, normalizeCategory, resolveWebTicketCategories, resolveGuildId, webCategoryFromPanelToken };
+export = { CATEGORY_LABELS, knownBotDisplayName, displayNameForMember, looksLikeDiscordTicketName, extractTicketNameTail, formatWebTicketDisplayName, webTicketNameTail, buildWebTicketChannelName, syncWebTicketChannelName, avatarForMember, scrubStoredTicketAvatarUrl, liveTicketAvatarUrl, sanitizeText, normalizeCategory, isMcWebTicketCategory, ticketRequestLane, categoriesForTicketLane, mcWebTicketCategoryCatalog, resolveTicketCategoriesForRequest, ticketSiteOpenUrl, isPartnershipWebTicketCategoryEnabled, resolveWebTicketCategories, resolveGuildId, webCategoryFromPanelToken };

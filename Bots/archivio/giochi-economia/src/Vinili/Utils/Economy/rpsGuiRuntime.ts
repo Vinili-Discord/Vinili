@@ -38,13 +38,21 @@ function betStep(cfg?) {
   return Math.max(1, Math.floor(Number(cfg?.minBet) || 5));
 }
 
-function makeSession({ ownerId, guildId, bet, cfg, playerName, mode = "bot", opponentId = "", opponentName = "Rivale" }) {
+function makeSession({ ownerId, guildId, bet, cfg, playerName, mode = "bot", opponentId = "", opponentName = "Rivale", currency = null, client = null }) {
+  let cur = currency;
+  try {
+    const { defaultBetCurrency, resolveBetCurrency } = require("../../Services/Community/activeEconomyService") as typeof import("../../Services/Community/activeEconomyService");
+    cur = resolveBetCurrency(currency || defaultBetCurrency(client), client);
+  } catch {
+    cur = currency || "caffe";
+  }
   return {
     mode: mode === "pvp" ? "pvp" : "bot",
     ownerId: String(ownerId || ""),
     opponentId: String(opponentId || ""),
     guildId: String(guildId || ""),
     bet: clampBet(bet, cfg),
+    currency: cur,
     playerName: String(playerName || "Tu").trim() || "Tu",
     opponentName: String(opponentName || "Rivale").trim() || "Rivale",
     phase: mode === "pvp" ? "pending" : "bot",
@@ -458,6 +466,7 @@ async function finalizePvpMatch(client?, guild?, session?, actorId?) {
     session.opponentChoice,
     session.bet,
     actorId,
+    session.currency,
   );
   if (!settled.ok) return { ok: false, message: settled.message };
   settled.challengerId = session.ownerId;
@@ -474,8 +483,9 @@ async function finalizePvpMatch(client?, guild?, session?, actorId?) {
 async function refundLockedPvpStakes(client?, session?, actorId?, reason?) {
   if (!session.stakesLocked) return { ok: true, amount: 0 };
   const amount = Math.max(0, Math.floor(Number(session.bet) || 0));
-  await refundRpsPvpStake(client, session.guildId, session.ownerId, amount, actorId, reason);
-  await refundRpsPvpStake(client, session.guildId, session.opponentId, amount, actorId, reason);
+  const why = String(reason || "rps: rimborso pvp");
+  await refundRpsPvpStake(client, session.guildId, session.ownerId, amount, actorId, session.currency, why);
+  await refundRpsPvpStake(client, session.guildId, session.opponentId, amount, actorId, session.currency, why);
   session.stakesLocked = false;
   return { ok: true, amount };
 }
@@ -527,8 +537,17 @@ async function acceptPvpChallenge(client?, interaction?, session?, cfg?) {
   const guild = interaction.guild;
   const opponentId = String(interaction.user?.id || "");
   if (opponentId !== session.opponentId) return { ok: false, message: "Solo l'avversario sfidato può accettare." };
-  const locked = await lockRpsPvpStakes(client, guild, session.ownerId, session.opponentId, session.bet, opponentId);
+  const locked = await lockRpsPvpStakes(
+    client,
+    guild,
+    session.ownerId,
+    session.opponentId,
+    session.bet,
+    opponentId,
+    session.currency,
+  );
   if (!locked.ok) return locked;
+  if (locked.currency) session.currency = locked.currency;
   session.stakesLocked = true;
   session.phase = "pick";
   session.updatedAt = now();

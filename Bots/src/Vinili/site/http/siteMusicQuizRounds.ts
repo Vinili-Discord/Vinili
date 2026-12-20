@@ -10,9 +10,17 @@
 const axios = require("axios") as any;
 
 export const ROUNDS = 10;
+export const MAX_ROUNDS = 20;
 export const ANSWER_MS = 30_000;
 export const DIFF_MS = { "5s": 5000, "3s": 3000, "1s": 1000 } as const;
 export type DiffKey = keyof typeof DIFF_MS;
+
+export function parseRoundCount(raw?: unknown, fallback = ROUNDS): number {
+  const n = Math.floor(Number(raw));
+  if (n === 10 || n === 15 || n === 20) return n;
+  if (Number.isFinite(n) && n >= 4 && n <= MAX_ROUNDS) return n;
+  return fallback;
+}
 
 export type QuizRound = {
   index: number;
@@ -38,7 +46,12 @@ export function parseDifficulty(raw: unknown): DiffKey {
 export function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    let j: number;
+    try {
+      j = require("crypto").randomInt(0, i + 1);
+    } catch {
+      j = Math.floor(Math.random() * (i + 1));
+    }
     [a[i], a[j]] = [a[j]!, a[i]!];
   }
   return a;
@@ -84,7 +97,7 @@ export async function artistTitlesFor(tracks: any[]): Promise<Map<string, string
       const hit = artistCache.get(id);
       if (hit && Date.now() - hit.at < ARTIST_TTL) return void out.set(id, hit.titles);
       try {
-        const list = await deezer.artistTopTracks(id, 50);
+        const list = await deezer.artistTopTracks(id, 100);
         const seen = new Set<string>();
         const titles: string[] = [];
         for (const t of list || []) {
@@ -103,17 +116,25 @@ export async function artistTitlesFor(tracks: any[]): Promise<Map<string, string
   return out;
 }
 
-export function buildRounds(tracks: any[], artistTitles?: Map<string, string[]>, order?: string[]): QuizRound[] | null {
+export function buildRounds(
+  tracks: any[],
+  artistTitles?: Map<string, string[]>,
+  order?: string[],
+  roundCount = ROUNDS,
+): QuizRound[] | null {
   /* un brano per titolo: le versioni live/remix dello stesso pezzo confonderebbero le opzioni */
   const seen = new Set<string>();
-  const usable = tracks.filter((t) => {
-    if (!t?.previewUrl || !t?.title || !t?.id) return false;
-    const k = norm(t.title);
-    if (!k || seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+  const usable = shuffle(
+    tracks.filter((t) => {
+      if (!t?.previewUrl || !t?.title || !t?.id) return false;
+      const k = norm(t.title);
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    }),
+  );
   if (usable.length < 4) return null;
+  const want = parseRoundCount(roundCount, ROUNDS);
   /* quiz di un artista (anche con qualche featuring): solo titoli; playlist miste: «Titolo · Artista» */
   const counts = new Map<string, number>();
   for (const t of usable) counts.set(norm(t.artist), (counts.get(norm(t.artist)) || 0) + 1);
@@ -123,7 +144,7 @@ export function buildRounds(tracks: any[], artistTitles?: Map<string, string[]>,
   /* order: gli stessi brani già pescati (seconda passata, con i titoli degli artisti) */
   const picked = order?.length
     ? order.map((id) => usable.find((t) => String(t.id) === id)).filter(Boolean)
-    : shuffle(usable).slice(0, Math.min(ROUNDS, usable.length));
+    : shuffle(usable).slice(0, Math.min(want, usable.length));
   return picked.map((t, index) => {
     /* risposte scritte da chi ha creato il quiz: la giusta (se l'ha cambiata) e fino a 3 sbagliate; il resto si riempie con gli altri brani */
     const correct = String(t.answer || "").trim() || label(t);
@@ -157,12 +178,13 @@ export function buildRounds(tracks: any[], artistTitles?: Map<string, string[]>,
  * Le domande con le risposte sbagliate dello stesso artista: prima si pescano i brani della partita,
  * poi si chiedono a Deezer i titoli dei loro artisti (solo quelli, anche nelle playlist con tanti artisti).
  */
-export async function buildRoundsWithArtists(tracks: any[]): Promise<QuizRound[] | null> {
-  const first = buildRounds(tracks);
+export async function buildRoundsWithArtists(tracks: any[], roundCount = ROUNDS): Promise<QuizRound[] | null> {
+  const want = parseRoundCount(roundCount, ROUNDS);
+  const first = buildRounds(tracks, undefined, undefined, want);
   if (!first) return null;
   const ids = new Set(first.map((r) => r.trackId));
   const titles = await artistTitlesFor((tracks || []).filter((t) => ids.has(String(t?.id))));
-  return buildRounds(tracks, titles, first.map((r) => r.trackId)) || first;
+  return buildRounds(tracks, titles, first.map((r) => r.trackId), want) || first;
 }
 
 export async function refreshPreviews(rounds: QuizRound[]): Promise<QuizRound[]> {

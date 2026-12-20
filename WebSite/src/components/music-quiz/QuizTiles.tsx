@@ -8,7 +8,7 @@ import type { MusicQuizPackCard } from "@/lib/musicQuiz";
 import { QuizCardMenu } from "./QuizCardMenu";
 
 /** Schede dei quiz usate nella pagina principale e sotto ogni quiz. */
-export const packHref = (p: MusicQuizPackCard) => page(`/music-quiz/pack/?slug=${encodeURIComponent(p.slug)}`);
+export const packHref = (p: MusicQuizPackCard) => page(`/quiz/?t=music&view=pack&slug=${encodeURIComponent(p.slug)}`);
 export const COVER = "/images/logo-disco.png";
 
 function playsLabel(p: MusicQuizPackCard) {

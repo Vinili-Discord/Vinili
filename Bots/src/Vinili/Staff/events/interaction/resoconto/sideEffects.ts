@@ -164,13 +164,11 @@ async function applyPexSideEffects(guild?, member?, roleId?) {
   }
   if (roleId === ROLE_ADMIN) {
     const modRemoved = await ensureRoleRemoved(guild, member, ROLE_DIRECTOR);
-    const highStaffAdded = await ensureRoleAdded(guild, member, ROLE_HIGH_STAFF);
-    return modRemoved && highStaffAdded;
+    return modRemoved;
   }
   if (roleId === ROLE_MANAGER) {
     const adminRemoved = await ensureRoleRemoved(guild, member, ROLE_ADMIN);
-    const highStaffAdded = await ensureRoleAdded(guild, member, ROLE_HIGH_STAFF);
-    return adminRemoved && highStaffAdded;
+    return adminRemoved;
   }
   if (roleId === ROLE_CO_OWNER) return ensureRoleRemoved(guild, member, ROLE_ADMIN);
   if (roleId === ROLE_OWNER) {

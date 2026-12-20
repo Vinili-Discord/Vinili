@@ -520,14 +520,27 @@ async function persistAppealWorkflowFromMessage(guild?, message?, parsed?, statu
   });
 }
 
+function appealKindFallbackTitle(kind?) {
+  const k = String(kind || "").trim().toLowerCase();
+  if (k === "mc_unban") return "Richiesta Unban Minecraft";
+  if (k === "mc_unmute") return "Richiesta Unmute Minecraft";
+  if (k === "unmute") return "Richiesta Unmute";
+  return "Richiesta Unban";
+}
+
+function isAppealWorkflowKind(kind?) {
+  const k = String(kind || "").trim().toLowerCase();
+  return k === "unban" || k === "unmute" || k === "mc_unban" || k === "mc_unmute";
+}
+
 async function persistAppealWorkflowFromPayload(guild?, payload: Record<string, any> = {}) {
   if (!guild) return null;
   const messageId = String(payload.messageId || "").trim();
   const userId = String(payload.userId || "").trim();
   const kind = String(payload.kind || "").trim().toLowerCase();
-  if (!messageId || !userId || (kind !== "unban" && kind !== "unmute")) return null;
+  if (!messageId || !userId || !isAppealWorkflowKind(kind)) return null;
   const body = stripDiscordDecorations(String(payload.body || ""), { keepNewlines: true });
-  const fallbackTitle = kind === "unban" ? "Richiesta Unban" : "Richiesta Unmute";
+  const fallbackTitle = appealKindFallbackTitle(kind);
   const member = await getGuildMemberCached(guild, userId).catch(() => null);
   const subject = await resolveWorkflowSubject(guild?.client, guild, userId);
   const fromMember = memberToSubjectFields(member, userId);
@@ -559,6 +572,7 @@ async function persistAppealWorkflowFromPayload(guild?, payload: Record<string, 
     createdAt: payload.createdAt || new Date(),
     displayName,
     avatarUrl,
+    workflowFields: payload.workflowFields || payload.fields || null,
   });
 }
 

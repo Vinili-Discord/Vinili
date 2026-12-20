@@ -651,8 +651,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      /* Sessione cookie già attiva? */
+      /* Sessione locale, oppure solo cookie httpOnly (es. login su www → apri store.*). */
       if (!storedSessionAlive()) {
+        try {
+          const r = await fetch(apiUrl("/webhooks/site-auth/session"), {
+            credentials: "include",
+            cache: "no-store",
+            headers: { Authorization: `Bearer ${SESSION_MARKER}`, Accept: "application/json" },
+          });
+          if (r.ok) {
+            const d = (await r.json()) as { user?: DiscordUser };
+            if (d?.user?.id) {
+              applySession(d.user);
+              return;
+            }
+          }
+        } catch {
+          /* ignore */
+        }
         finishAnonymous();
         return;
       }

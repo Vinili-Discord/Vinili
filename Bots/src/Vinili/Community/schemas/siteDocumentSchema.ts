@@ -47,7 +47,7 @@ const SITE_DOCUMENT_TYPE = Object.freeze({
     STARWARS_EVENT_STATE: "starwars_event_state",
     /* siteAgeAttest1: autodichiarazione età sito (ok|blocked, immutabile) */
     SITE_AGE_ATTESTATION: "site_age_attestation",
-    /** Albero di Natale community — una palla per utente. */
+    /** Albero di Natale community — fino a 2 palle per utente. */
     XMAS_TREE_ORNAMENT: "xmas_tree_ornament",
     /** Music Quiz (High Staff): pack Deezer/community. */
     MUSIC_QUIZ_PACK: "music_quiz_pack",
@@ -59,6 +59,8 @@ const SITE_DOCUMENT_TYPE = Object.freeze({
     STAFF_REFERRAL_CODE: "staff_referral_code",
     /** Vendita attribuita a uno staffer (donazione/sponsor). */
     STAFF_REFERRAL_SALE: "staff_referral_sale",
+    /** Giftcard store MC: boardSlug = codice univoco. */
+    MC_GIFTCARD_CODE: "mc_giftcard_code",
 });
 
 const siteSuggestionCommentSchema = new Schema(
@@ -534,6 +536,19 @@ siteDocumentSchema.index(
     partialFilterExpression: { docType: SITE_DOC.BOARD_VOTE, dedupeKey: { $type: "string", $gt: "" } },
   },
 );
+/* Guerre/banche Star Wars: un solo doc per (ownerId, dedupeKey) — evita doppi report in race. */
+siteDocumentSchema.index(
+  { docType: 1, ownerId: 1, dedupeKey: 1 },
+  {
+    unique: true,
+    name: "starwars_event_state_owner_dedupe_unique",
+    partialFilterExpression: {
+      docType: SITE_DOC.STARWARS_EVENT_STATE,
+      ownerId: { $type: "string", $gt: "" },
+      dedupeKey: { $type: "string", $gt: "" },
+    },
+  },
+);
 siteDocumentSchema.index(
   { docType: 1, boardListingId: 1, userId: 1, createdAt: -1 },
   { name: "board_bump_listing_user", partialFilterExpression: { docType: SITE_DOC.BOARD_BUMP } },
@@ -568,8 +583,7 @@ siteDocumentSchema.index(
 siteDocumentSchema.index(
   { docType: 1, guildId: 1, userId: 1 },
   {
-    unique: true,
-    name: "xmas_tree_ornament_user_unique",
+    name: "xmas_tree_ornament_user_list",
     partialFilterExpression: {
       docType: SITE_DOC.XMAS_TREE_ORNAMENT,
       guildId: { $type: "string", $gt: "" },
@@ -618,6 +632,31 @@ siteDocumentSchema.index(
   {
     name: "staff_referral_sale_buyer_kind",
     partialFilterExpression: { docType: SITE_DOC.STAFF_REFERRAL_SALE },
+  },
+);
+siteDocumentSchema.index(
+  { docType: 1, boardSlug: 1 },
+  {
+    unique: true,
+    name: "mc_giftcard_code_slug_unique",
+    partialFilterExpression: {
+      docType: SITE_DOC.MC_GIFTCARD_CODE,
+      boardSlug: { $type: "string", $gt: "" },
+    },
+  },
+);
+siteDocumentSchema.index(
+  { docType: 1, userId: 1, createdAt: -1 },
+  {
+    name: "mc_giftcard_code_buyer_created",
+    partialFilterExpression: { docType: SITE_DOC.MC_GIFTCARD_CODE },
+  },
+);
+siteDocumentSchema.index(
+  { docType: 1, status: 1, orderId: 1 },
+  {
+    name: "mc_giftcard_code_status_order",
+    partialFilterExpression: { docType: SITE_DOC.MC_GIFTCARD_CODE },
   },
 );
 

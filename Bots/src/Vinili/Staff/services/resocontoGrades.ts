@@ -179,24 +179,36 @@ function buildStaffResocontoAzioneDisplay({
   if (canEvaluateWeeklyLimits) {
     const limitsByBot = hasStaffLimitsValutazioneForCycle(staffDoc, resocontoWeekKey, staffRoleId);
     if (reachedDoubleWeeklyLimits) {
-      pushPart(formatValutazioneLabel("positive", limitsByBot, "limiti settimanali superati almeno del doppio"));
+      pushPart(
+        formatValutazioneLabel(
+          "positive",
+          limitsByBot,
+          "limiti ≥ doppio + compito settimanale (se completato)",
+        ),
+      );
       if (!limitsByBot) {
         pushPendingManualAction(
           pendingManualActions,
           "vp",
-          "Limiti settimanali superati almeno del doppio.",
+          "Limiti settimanali superati almeno del doppio e compito settimanale completato.",
         );
       }
     } else if (reachedWeeklyLimits) {
-      /* Solo 1×: limiti ok, ma VP solo dal doppio (o da altri compiti). */
-      pushPart("Limiti settimanali rispettati (nessuna VP: serve almeno il doppio)");
+      /* Solo 1×: limiti ok; VP solo con doppio + compito; niente VN se manca solo il compito. */
+      pushPart("Limiti settimanali rispettati (VP solo con doppio + compito completato)");
     } else if (!inPauseDuringWeek) {
-      pushPart(formatValutazioneLabel("negative", limitsByBot, "limiti settimanali non raggiunti"));
+      pushPart(
+        formatValutazioneLabel(
+          "negative",
+          limitsByBot,
+          "limiti non raggiunti + compito non completato (se manca anche il compito)",
+        ),
+      );
       if (!limitsByBot) {
         pushPendingManualAction(
           pendingManualActions,
           "vn",
-          "Limiti settimanali non raggiunti.",
+          "Limiti settimanali non raggiunti e compito settimanale non completato.",
         );
       }
     }

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useAuth } from "@/lib/auth";
+import { isDesktopApp } from "@/lib/desktop-app";
 
 /** Same key as WebSite/js/vc-theme.js — shared when same origin. */
 export const THEME_PREF_KEY = "vc-theme-pref";
@@ -85,6 +86,18 @@ function applyDom(pref: ThemePref, resolved: ResolvedTheme) {
   } catch {}
 }
 
+/** Barra chrome dell'app desktop = stesso tema risolto del sito. */
+function syncDesktopBarTheme(resolved: ResolvedTheme) {
+  if (typeof window === "undefined" || !isDesktopApp()) return;
+  try {
+    const core = (window as unknown as { __TAURI__?: { core?: { invoke?: (c: string, a?: object) => unknown } } })
+      .__TAURI__?.core;
+    if (typeof core?.invoke === "function") void core.invoke("prefs_azione", { id: `tema:${resolved}` });
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Inline boot (layout): runs before paint to avoid dark flash when pref is light. */
 export const THEME_BOOT_SCRIPT = `(function(){try{var p=String(localStorage.getItem("${THEME_PREF_KEY}")||"auto").toLowerCase();if(p!=="light"&&p!=="dark"&&p!=="auto")p="auto";var light=p==="light"||(p!=="dark"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches);var t=light?"light":"dark";var r=document.documentElement;r.setAttribute("data-vc-theme-pref",p);r.setAttribute("data-vc-theme",t);r.setAttribute("data-theme",t);r.style.colorScheme=t;}catch(e){}})();`;
 
@@ -100,6 +113,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setPrefState(next);
     setResolved(r);
     applyDom(next, r);
+    syncDesktopBarTheme(r);
     return r;
   }, []);
 

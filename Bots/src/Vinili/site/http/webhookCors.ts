@@ -72,6 +72,7 @@ function createSiteCandidatureCorsMiddleware(candidatureCorsAllowlist?) {
     const isCandidature = pathStr.startsWith("/webhooks/site-candidature");
     const isUnban = pathStr.startsWith("/webhooks/site-unban");
     const isUnmute = pathStr.startsWith("/webhooks/site-unmute");
+    const isSiteMc = pathStr.startsWith("/webhooks/site-mc-");
     const isSiteRules = pathStr.startsWith("/webhooks/site-rules");
     const isSiteUsers = pathStr.startsWith("/webhooks/site-users");
     /* bachecaSite1: la Bacheca del sito ha le stesse regole (CORS, metodi) dei contenuti del profilo */
@@ -81,6 +82,7 @@ function createSiteCandidatureCorsMiddleware(candidatureCorsAllowlist?) {
     const isSiteRoles = pathStr.startsWith("/webhooks/site-roles");
     const isSiteRankCard = pathStr.startsWith("/webhooks/site-rank-card");
     const isSiteWikiHelp = pathStr.startsWith("/webhooks/site-wiki-help");
+    const isSiteVinny = pathStr.startsWith("/webhooks/site-vinny");
     const isSiteReviews = pathStr.startsWith("/webhooks/site-reviews");
     const isSiteNavActivity = pathStr.startsWith("/webhooks/site-nav-activity");
     const isSiteBoards = pathStr.startsWith("/webhooks/site-boards");
@@ -124,6 +126,7 @@ function createSiteCandidatureCorsMiddleware(candidatureCorsAllowlist?) {
       !isCandidature &&
       !isUnban &&
       !isUnmute &&
+      !isSiteMc &&
       !isSiteRules &&
       !isSiteUsers &&
       !isSiteUserBoards &&
@@ -132,6 +135,7 @@ function createSiteCandidatureCorsMiddleware(candidatureCorsAllowlist?) {
       !isSiteRoles &&
       !isSiteRankCard &&
       !isSiteWikiHelp &&
+      !isSiteVinny &&
       !isSiteReviews &&
       !isSiteNavActivity &&
       !isSiteBoards &&
@@ -168,7 +172,7 @@ function createSiteCandidatureCorsMiddleware(candidatureCorsAllowlist?) {
     if (allowOrigin) {
       res.setHeader("Access-Control-Allow-Origin", allowOrigin);
       res.append("Vary", "Origin");
-    } else if (isStatus || isSiteRules || isSiteUsers || isSiteUserBoards || isSiteVote || isSiteLiveEvent || isSiteRoles || isSiteRankCard || isSiteWikiHelp || isSiteReviews || isSiteNavActivity || isSiteBoards || isSiteSuggestions || isSiteBotFeedback || isSiteNotifications || isSiteSeratafilmAccess || isSiteStaffAccess || isSiteHogwartsSorting) {
+    } else if (isStatus || isSiteRules || isSiteUsers || isSiteUserBoards || isSiteVote || isSiteLiveEvent || isSiteRoles || isSiteRankCard || isSiteWikiHelp || isSiteVinny || isSiteReviews || isSiteNavActivity || isSiteBoards || isSiteSuggestions || isSiteBotFeedback || isSiteNotifications || isSiteSeratafilmAccess || isSiteStaffAccess || isSiteHogwartsSorting) {
       res.setHeader("Access-Control-Allow-Origin", "*");
     }
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");

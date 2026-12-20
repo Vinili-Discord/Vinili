@@ -99,12 +99,11 @@ const BADGE_ROLES: [string, string][] = [
   ["1442568886988963923", "Founder"],
   ["1521562607339704442", "Manager"],
   ["1442568893435478097", "Admin"],
-  ["1502322782602530977", "Director"],
-  ["1544831228690046976", "High Staff"],
-  ["1544831236868931636", "Senior Moderator"],
-  ["1442568901887000618", "Moderator"],
+  ["1442568910070349985", "Discord Staff"],
+  ["1442568901887000618", "Mod"],
   ["1442568904311570555", "Helper"],
-  ["1442568910070349985", "Staff"],
+  ["1502322782602530977", "Director"],
+  ["1544831236868931636", "Senior Moderator"],
   ["1544831242510270464", "Partner Manager"],
   ["1544831233404575835", "Staff del Mese"],
   ["1550462300291604551", "Staffer della Settimana"],
@@ -126,13 +125,12 @@ export function badges(roles: DiscordRole[]) {
   });
 }
 
-/** Ruoli con scheda staff (/staff/?tab=profilo). */
+/** Ruoli con scheda staff (/staff/?t=profilo). */
 const STAFF_PROFILE_ROLE_IDS = new Set([
   "1442568886988963923", // Founder
   "1521562607339704442", // Manager
   "1442568893435478097", // Admin
   "1502322782602530977", // Director
-  "1544831228690046976", // High Staff
   "1544831236868931636", // Senior Moderator
   "1442568901887000618", // Mod
   "1442568904311570555", // Helper

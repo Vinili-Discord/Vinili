@@ -28,6 +28,7 @@ import {
   type ManagePayload,
   type ManageProspectChoice,
 } from "@/lib/staffManage";
+import { PARTNER_MANAGER_PROGRAM_ENABLED } from "@/lib/staff";
 
 type CareerOpt = {
   action: string;
@@ -39,8 +40,26 @@ type CareerOpt = {
 function cleanRole(label: string | null | undefined) {
   return String(label || "")
     .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/^[\s༄✧✦★☆•·‧]+/u, "")
     .replace(/[^\p{L}\p{N}\s\-_/]/gu, "")
+    .replace(/\s+/g, " ")
     .trim();
+}
+
+/** API manda fromLabel + label destinazione: per i bottoni usa solo la destinazione. */
+function prospectTargetLabel(c: ManageProspectChoice) {
+  const dest = cleanRole(c.roleLabel);
+  if (dest) return dest;
+  const raw = String(c.label || "");
+  const parts = raw.split(/\s*→\s*|\s*->\s*/);
+  return cleanRole(parts[parts.length - 1] || raw);
+}
+
+function prospectFromHint(c: ManageProspectChoice) {
+  const from = cleanRole(c.fromLabel);
+  if (from && /partner\s*manager/i.test(from)) return "Da Partner Manager";
+  if (from && !/^member$/i.test(from)) return `Da ${from}`;
+  return "Ingresso in staff";
 }
 
 function buildCareerOpts(member: ManageMemberDetail, actions: string[]): CareerOpt[] {
@@ -56,15 +75,18 @@ function buildCareerOpts(member: ManageMemberDetail, actions: string[]): CareerO
   }
   for (const c of member.prospectPexChoices ?? []) {
     if (has(c.id)) {
+      const target = prospectTargetLabel(c);
+      if (!target) continue;
       opts.push({
         action: c.id,
-        label: `Pex a ${cleanRole(c.label)}`,
-        hint: "Ingresso in staff",
+        label: `Pex a ${target}`,
+        hint: prospectFromHint(c),
         tone: "up",
       });
     }
   }
-  if (member.canPexPm && has("pex_pm") && !member.isPm) {
+  /* Programma PM archiviato: niente nuove pex PM (depex resta per pulizia ruoli). */
+  if (PARTNER_MANAGER_PROGRAM_ENABLED && member.canPexPm && has("pex_pm") && !member.isPm) {
     opts.push({
       action: "pex_pm",
       label: ACTION_LABELS.pex_pm || "Pex → Partner Manager",
@@ -469,12 +491,6 @@ export function GestioneBoard() {
               </>
             )}
 
-            {(member.prospectPexChoices?.length ?? 0) > 0 && canWrite ? (
-              <p className="text-[0.7rem] text-crema/40">
-                Scelte prospect:{" "}
-                {(member.prospectPexChoices as ManageProspectChoice[]).map((c) => c.label).join(" · ")}
-              </p>
-            ) : null}
           </div>
         )}
       </section>
@@ -483,6 +499,11 @@ export function GestioneBoard() {
       token={token}
       member={member ? { userId: member.userId, displayName: member.displayName } : null}
       refreshKey={historyKey}
+      canWrite={canWrite}
+      onRestored={(userId) => {
+        setHistoryKey((n) => n + 1);
+        void reload(userId);
+      }}
     />
     </div>
   );

@@ -6,7 +6,14 @@ import { SmartLink } from "@/components/SmartLink";
  * Pagina gated non accessibile: resta sulla URL (niente bounce → home dopo soft-nav).
  * Prima faceva router.replace("/") a 350ms e confondeva la navigazione SPA.
  */
-export function AccessHomeRedirect({ active }: { active: boolean }) {
+export function AccessHomeRedirect({
+  active,
+  homeHref = "/",
+}: {
+  active: boolean;
+  /** Su host dedicati (es. store) punta a www. */
+  homeHref?: string;
+}) {
   if (!active) return null;
 
   return (
@@ -21,7 +28,7 @@ export function AccessHomeRedirect({ active }: { active: boolean }) {
         </p>
       </div>
       <SmartLink
-        href="/"
+        href={homeHref}
         className="inline-flex items-center justify-center self-center rounded-full bg-crema/10 px-6 py-3 text-sm font-semibold text-crema ring-1 ring-sand/25 transition hover:bg-crema/15"
       >
         Vai alla home

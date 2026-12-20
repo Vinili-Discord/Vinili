@@ -8,7 +8,8 @@ fs.mkdirSync(path.join(dir, "out"), { recursive: true });
 const tipi = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png" };
 http.createServer((req, res) => {
   if (req.method === "POST" && req.url.startsWith("/save/")) {
-    const name = path.basename(req.url.slice(6)).replace(/[^a-z0-9._-]/gi, "");
+    /* nomi dei ruoli: lettere accentate e apici sì, separatori di cartella e caratteri vietati no */
+    const name = path.basename(decodeURIComponent(req.url.slice(6))).replace(/[\\/:*?"<>|\x00-\x1f]/g, "-").replace(/^\.+/, "");
     const chunks = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {

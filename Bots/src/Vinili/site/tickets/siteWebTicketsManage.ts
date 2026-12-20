@@ -1,7 +1,7 @@
 /** Ticket dal sito, gestione: presa in carico, chiusura, membri, trasferimento, categoria, nome, richiesta di chiusura, voto allo staff; pulizia quando un utente o uno staffer esce. */
 const { WEB_TICKET_STATUS, SiteWebTicket } = require("../../../MultiGuild/tickets/data/siteWebTicketSchemas") as typeof import("../../../MultiGuild/tickets/data/siteWebTicketSchemas");
 const { removeSiteInAppNotificationsForTicket } = require("../notifications/siteInAppNotificationsService") as typeof import("../notifications/siteInAppNotificationsService");
-const { displayNameForMember, sanitizeText, resolveGuildId } = require("./ticketNames") as typeof import("./ticketNames");
+const { displayNameForMember, sanitizeText, resolveGuildId, ticketSiteOpenUrl } = require("./ticketNames") as typeof import("./ticketNames");
 const { memberCanBypassClaimedTicketManage, listAddedUsers, ticketHasAddedUser, buildTicketPermissions } = require("./ticketStaffAccess") as typeof import("./ticketStaffAccess");
 const { serializeMessage, resolveRateableStaffer, clampStarRating, serializeTicket } = require("./ticketSerialize") as typeof import("./ticketSerialize");
 const { emitTicketEvent, listStaffRecipientsForCategory, refreshStaffTicketQueueNotif, notifyUserTicketEvent, purgeTicketNotifications, createSystemMessage, ticketBroadcastPayload, clearTicketSlaNotifsForTicket } = require("./ticketNotify") as typeof import("./ticketNotify");
@@ -289,7 +289,7 @@ async function closeOpenWebTicketsForGuildUser(client?, guildId?, userId?, optio
               claimerId,
               {
                 mode: "closed",
-                openUrl: `/tickets/?view=staff&ticketId=${String(ticket._id)}#${String(ticket._id)}`,
+                openUrl: ticketSiteOpenUrl(ticket, { staff: true }),
               },
             );
           }
@@ -539,7 +539,7 @@ async function handleSiteWebTicketsClosePost(client?, req?, res?) {
           claimerId,
           {
             mode: "closed",
-            openUrl: `/tickets/?view=staff&ticketId=${String(ticket._id)}#${String(ticket._id)}`,
+            openUrl: ticketSiteOpenUrl(ticket, { staff: true }),
           },
         );
       }

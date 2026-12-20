@@ -4,7 +4,7 @@ const { WEB_TICKET_STATUS, SiteWebTicket, SiteWebTicketMessage } = require("../.
 const { enqueueSiteInAppNotification, removeInboxItemByDedupeKey, removeSiteInAppNotificationsForTicket } = require("../notifications/siteInAppNotificationsService") as typeof import("../notifications/siteInAppNotificationsService");
 const { shouldSkipWebTicketInAppNotif } = require("./webTicketPagePresence") as typeof import("./webTicketPagePresence");
 const { broadcastSiteWebTicketsEvent } = require("../suggestions/siteSuggestionsBroadcast") as typeof import("../suggestions/siteSuggestionsBroadcast");
-const { CATEGORY_LABELS, sanitizeText, normalizeCategory } = require("./ticketNames") as typeof import("./ticketNames");
+const { CATEGORY_LABELS, sanitizeText, normalizeCategory, ticketSiteOpenUrl } = require("./ticketNames") as typeof import("./ticketNames");
 const { memberCanAccessTicketCategory, listAddedUsers, ticketHasAddedUser } = require("./ticketStaffAccess") as typeof import("./ticketStaffAccess");
 const { parseMentionTargets, listTicketMessageAuthorIds } = require("./ticketMentions") as typeof import("./ticketMentions");
 const { serializeTicket, previewFromContent } = require("./ticketSerialize") as typeof import("./ticketSerialize");
@@ -120,7 +120,7 @@ async function refreshStaffTicketQueueNotif(
         body,
         kind: "web_ticket",
         channel: "inbox",
-        openUrl: `/tickets/?view=staff&ticketId=${sid}#${sid}`,
+        openUrl: ticketSiteOpenUrl(cat, { staff: true, ticketId: sid }),
         ticketId: sid,
         dedupeKey,
         replaceDedupe: true,
@@ -214,7 +214,7 @@ async function notifyUserTicketEvent(guildId?, ticket?, title?, body?, targetUse
     body,
     kind: "web_ticket",
     channel: isStaffTarget ? "inbox" : "personal",
-    openUrl: openUrl || `/tickets/?ticketId=${sid}#${sid}`,
+    openUrl: openUrl || ticketSiteOpenUrl(ticket),
     ticketId: sid,
     dedupeKey: key,
     dedupeWindowMs: 86_400_000,
@@ -230,8 +230,8 @@ function ticketChatOpenUrl(ticket?, userId?) {
   const sid = String(ticket?._id || ticket?.id || "");
   const owner = String(ticket?.userId || "").trim();
   const added = ticketHasAddedUser(ticket, userId);
-  if (String(userId) === owner || added) return `/tickets/?ticketId=${sid}#${sid}`;
-  return `/tickets/?view=staff&ticketId=${sid}#${sid}`;
+  if (String(userId) === owner || added) return ticketSiteOpenUrl(ticket);
+  return ticketSiteOpenUrl(ticket, { staff: true });
 }
 
 async function clearTicketNeedsReplyNotif(ticket?, userId?) {
@@ -364,7 +364,7 @@ async function notifyTicketChatMessage(
   const dmTargets = [];
 
   if (authorIsStaff && owner && !skip.has(owner)) {
-    const ownerOpen = `/tickets/?ticketId=${sid}#${sid}`;
+    const ownerOpen = ticketSiteOpenUrl(ticket);
     const ownerBody = previewText.startsWith(safeAuthor) ? previewText : `${safeAuthor}: ${previewText}`;
     /* Una sola notifica personale: risposta staff + CTA a rispondere (niente doppio staff_reply/needs_reply) */
     await enqueueSiteInAppNotification({

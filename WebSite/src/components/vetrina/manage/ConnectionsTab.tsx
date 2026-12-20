@@ -61,7 +61,7 @@ export function ConnectionsTab({ listing, token }: { listing: BoardListing; toke
         ) : list.length === 0 ? (
           <div className="mt-4 rounded-2xl bg-espresso/45 p-5 text-sm text-crema/60 ring-1 ring-sand/10">
             Nessun server tuo in vetrina.{" "}
-            <SmartLink href={page("/vetrina/invia/")} className="font-semibold text-ember hover:underline">
+            <SmartLink href={page("/vetrina/?t=invia")} className="font-semibold text-ember hover:underline">
               Metti in vetrina il server di supporto
             </SmartLink>{" "}
             e, una volta approvato, collegalo qui.

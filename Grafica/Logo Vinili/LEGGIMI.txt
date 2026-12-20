@@ -1,6 +1,0 @@
-﻿Logo Vinili
-===========
-- logo-vinili-1024.png ............ il logo vero (simbolo senza sfondo): sito, materiali.
-- logo-vinili-fondo-scuro-1024.png  versione su fondo scuro (dove serve un'icona piena).
-- Discord\ ........................ icone del server con lo sfondo del periodo (neon tutto l'anno, inverno, spazio).
-- sorgente-logo.html .............. il disegno: aprilo nel browser per rifare il simbolo o aggiungere sfondi di altri periodi.

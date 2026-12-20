@@ -76,6 +76,7 @@ function LightsaberSeek({
 }) {
   const railRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+  const pendingRatio = useRef(0);
   const [local, setLocal] = useState<number | null>(null);
   const shown = local ?? progress;
   const pct = Math.min(100, Math.max(0, shown * 100));
@@ -91,17 +92,19 @@ function LightsaberSeek({
   const finish = useCallback(() => {
     if (!dragging.current) return;
     dragging.current = false;
+    /* Un solo seek a fine drag: durante lo scrub solo UI (Range spam = buffer morto). */
+    onSeek(pendingRatio.current);
     setLocal(null);
     onScrubEnd();
-  }, [onScrubEnd]);
+  }, [onScrubEnd, onSeek]);
 
   useEffect(() => {
     if (disabled) return;
     const onMove = (e: PointerEvent) => {
       if (!dragging.current) return;
       const ratio = ratioFromClientX(e.clientX);
+      pendingRatio.current = ratio;
       setLocal(ratio);
-      onSeek(ratio);
     };
     const onUp = () => finish();
     window.addEventListener("pointermove", onMove);
@@ -112,15 +115,15 @@ function LightsaberSeek({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [disabled, finish, onSeek, ratioFromClientX]);
+  }, [disabled, finish, ratioFromClientX]);
 
   const startAt = (clientX: number) => {
     if (disabled) return;
     dragging.current = true;
     onScrubStart();
     const ratio = ratioFromClientX(clientX);
+    pendingRatio.current = ratio;
     setLocal(ratio);
-    onSeek(ratio);
   };
 
   return (
@@ -254,6 +257,9 @@ export function FilmPlayerBar({
   const [pipBtnOk, setPipBtnOk] = useState(false);
   const [pipHint, setPipHint] = useState("");
   const armedPipRef = useRef(false);
+  const wasPlayingRef = useRef(false);
+  const rangeScrubRef = useRef(false);
+  const rangePendingRef = useRef(0);
 
   useEffect(() => {
     setPipBtnOk(Boolean(onDocPipOpened || onDockPip));
@@ -303,11 +309,38 @@ export function FilmPlayerBar({
     if (!video || !Number.isFinite(dur) || dur <= 0) return;
     const next = Math.max(0, Math.min(dur, ratio * dur));
     try {
-      video.currentTime = next;
+      /* FastSeek se c’è: meno lavoro sul demuxer per salti grossi su MP4 lunghi. */
+      if (typeof video.fastSeek === "function") video.fastSeek(next);
+      else video.currentTime = next;
     } catch {
-      /* ignore */
+      try {
+        video.currentTime = next;
+      } catch {
+        /* ignore */
+      }
     }
     setT(next);
+  };
+
+  const beginScrub = () => {
+    if (!video) return;
+    wasPlayingRef.current = !video.paused;
+    if (wasPlayingRef.current) {
+      try {
+        video.pause();
+      } catch {
+        /* ignore */
+      }
+    }
+    setScrubbing(true);
+  };
+
+  const endScrub = () => {
+    setScrubbing(false);
+    if (!video) return;
+    if (wasPlayingRef.current) {
+      void video.play().catch(() => {});
+    }
   };
 
   const setVolume = (v: number) => {
@@ -445,8 +478,8 @@ export function FilmPlayerBar({
             dur={dur}
             disabled={dur <= 0}
             seekId={seekId}
-            onScrubStart={() => setScrubbing(true)}
-            onScrubEnd={() => setScrubbing(false)}
+            onScrubStart={beginScrub}
+            onScrubEnd={endScrub}
             onSeek={seekTo}
           />
         ) : (
@@ -462,10 +495,28 @@ export function FilmPlayerBar({
               step={1}
               value={Math.round(progress * 1000)}
               disabled={dur <= 0}
-              onPointerDown={() => setScrubbing(true)}
-              onPointerUp={() => setScrubbing(false)}
-              onPointerCancel={() => setScrubbing(false)}
-              onChange={(e) => seekTo(Number(e.target.value) / 1000)}
+              onPointerDown={() => {
+                rangeScrubRef.current = true;
+                beginScrub();
+              }}
+              onPointerUp={() => {
+                if (rangeScrubRef.current) {
+                  seekTo(rangePendingRef.current);
+                  rangeScrubRef.current = false;
+                }
+                endScrub();
+              }}
+              onPointerCancel={() => {
+                rangeScrubRef.current = false;
+                endScrub();
+              }}
+              onChange={(e) => {
+                const ratio = Number(e.target.value) / 1000;
+                rangePendingRef.current = ratio;
+                setT(ratio * dur);
+                /* Seek solo a fine drag (pointerup); qui solo anteprima tempo. */
+                if (!rangeScrubRef.current) seekTo(ratio);
+              }}
               className="vc-film-seek h-1.5 w-full cursor-pointer appearance-none rounded-full bg-sand/20 accent-caramel"
               style={{
                 background: `linear-gradient(to right, rgb(226 85 255 / 0.95) ${progress * 100}%, rgb(244 237 225 / 0.2) ${progress * 100}%)`,

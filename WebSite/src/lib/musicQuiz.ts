@@ -319,6 +319,8 @@ export type MusicQuizPartySettings = {
   answerMs: number;
   autoNext: boolean;
   presentationMode: boolean;
+  /** Quante domande per partita (10 o 20). */
+  roundCount?: 10 | 15 | 20;
   leaderboard: "always" | "end" | "never";
   queueActive: boolean;
   queueVisible: "all" | "host";
@@ -429,10 +431,14 @@ export async function musicQuizPartyAction(
   roomId: string,
   body: Record<string, unknown> & { action: string },
 ) {
-  return api<{ room: MusicQuizPartyRoom }>(`/party/${encodeURIComponent(roomId)}/action`, token, {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+  return api<{ room: MusicQuizPartyRoom; yourAnswer?: { correct: boolean } }>(
+    `/party/${encodeURIComponent(roomId)}/action`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+    },
+  );
 }
 
 export function formatPartyCode(roomId: string) {

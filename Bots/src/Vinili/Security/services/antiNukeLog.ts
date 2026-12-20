@@ -5,7 +5,8 @@ const { getGuildChannelCached } = require("../../../shared/discord/interactionEn
 const { UNKNOWN_EXECUTOR_ID } = require("./antiNukeWhitelist") as typeof import("./antiNukeWhitelist");
 
 const { E } = require("../../../shared/emojis/emojiCatalog") as typeof import("../../../shared/emojis/emojiCatalog");
-const HIGH_STAFF_MENTION = IDs.roles?.HighStaff ? `<@&${IDs.roles.HighStaff}>` : null;
+const HIGH_STAFF_ROLE_IDS = [IDs.roles?.Admin, IDs.roles?.Manager, IDs.roles?.Founder].map((id?) => String(id || "").trim()).filter(Boolean);
+const HIGH_STAFF_MENTION = HIGH_STAFF_ROLE_IDS.length ? HIGH_STAFF_ROLE_IDS.map((id) => `<@&${id}>`).join(" ") : null;
 const ANTINUKE_LOG_DEDUPE = new Map();
 const ANTINUKE_LOG_DEDUPE_TTL_MS = 12_000;
 
@@ -134,7 +135,7 @@ async function sendAntiNukeLog(guild?, title?, lines?, color = "#ED4245") {
       content: HIGH_STAFF_MENTION || undefined,
       embeds: [embed],
       allowedMentions: HIGH_STAFF_MENTION
-        ? { roles: [String(IDs.roles.HighStaff)] }
+        ? { roles: HIGH_STAFF_ROLE_IDS }
         : undefined,
     })
     .catch(() => { });

@@ -69,7 +69,7 @@ export function ReferralLanding() {
         <p className="mt-2 text-ember">{err}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <SmartLink href={page("/donazioni/")} className="rounded-full bg-crema/10 px-4 py-2 text-sm font-semibold text-crema">
-            Donazioni
+            Negozio
           </SmartLink>
           <SmartLink href={page("/sponsor/")} className="rounded-full bg-crema/10 px-4 py-2 text-sm font-semibold text-crema">
             Sponsor
@@ -115,7 +115,7 @@ export function ReferralLanding() {
           href={`${page("/donazioni/")}${code ? `?ref=${encodeURIComponent(code)}` : ""}`}
           className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-5 py-2.5 font-semibold text-ink"
         >
-          <Heart className="size-4" /> Donazioni
+          <Heart className="size-4" /> Negozio
         </SmartLink>
         <SmartLink
           href={`${page("/sponsor/")}${code ? `?ref=${encodeURIComponent(code)}` : ""}`}

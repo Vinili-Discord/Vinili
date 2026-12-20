@@ -4,29 +4,22 @@ import { DiscordComponentEmbed } from "@/components/DiscordComponentEmbed";
 import { SiteShell } from "@/components/SiteShell";
 import { pageSocialMeta } from "@/lib/og";
 
-const StaffShell = dynamic(
-  () => import("@/components/staff/StaffShell").then((m) => m.StaffShell),
-  { loading: () => null },
-);
-const StaffToolsHub = dynamic(
-  () => import("@/components/staff/StaffToolsHub").then((m) => m.StaffToolsHub),
-  { loading: () => null },
-);
+const StaffTabs = dynamic(() => import("@/components/staff/StaffTabs").then((m) => m.StaffTabs), {
+  loading: () => null,
+});
 
-const DESC = "Area staff Vinili: scheda, shop PM, punti tolti e notifiche.";
+const DESC = "Area staff Vinili: guida, gestione, compiti, vendite, pause e strumenti.";
 
 export const metadata: Metadata = {
-  ...pageSocialMeta({ path: "/staff/", title: "Profilo staff", description: DESC }),
+  ...pageSocialMeta({ path: "/staff/", title: "Area staff", description: DESC }),
   robots: { index: false },
 };
 
 export default function Page() {
   return (
     <SiteShell>
-      <DiscordComponentEmbed path="/staff/" title="Profilo staff" description={DESC} pageLabel="Apri area staff" />
-      <StaffShell title="Profilo" accent="staff" text="Scheda, shop PM, punti tolti e notifiche in un unico posto.">
-        <StaffToolsHub />
-      </StaffShell>
+      <DiscordComponentEmbed path="/staff/" title="Area staff" description={DESC} pageLabel="Apri area staff" />
+      <StaffTabs />
     </SiteShell>
   );
 }

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { useSitePathname } from "@/lib/locale-path";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
-import { Bot, ChevronDown, FolderHeart, House, LogIn, Server, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ChevronDown, FolderHeart, House, LogIn, ShieldCheck, type LucideIcon } from "lucide-react";
 import { avatarUrl, displayName, useAuth } from "@/lib/auth";
 import { checkStaffAccess, loadBoardsConfig } from "@/lib/boards";
 import { loadStaffAccess } from "@/lib/staff";
@@ -42,11 +43,6 @@ function useIsStaff() {
 
 /* ─────────── guscio della vetrina (come la dashboard: barra sua, niente navbar del sito) ─────────── */
 
-const TABS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/vetrina/server/", label: "Server", icon: Server },
-  { href: "/vetrina/bot/", label: "Bot", icon: Bot },
-];
-
 /** Pagina della vetrina: barra propria in alto, contenuto, footer del sito. */
 export const VETRINA_FROM_KEY = "vc_vetrina_from";
 
@@ -77,7 +73,9 @@ export function VetrinaShell({ children }: { children: ReactNode }) {
           className="pointer-events-none fixed inset-0 bg-[radial-gradient(60rem_30rem_at_50%_-10%,color-mix(in_srgb,var(--color-caramel)_10%,transparent),transparent_70%)]"
         />
         <SkipToContent />
-        <VetrinaTopBar />
+        <Suspense fallback={<div className="fixed inset-x-0 top-[calc(var(--vc-titlebar-h,0px)+var(--vc-view-as-h,0px))] z-50 h-16" aria-hidden />}>
+          <VetrinaTopBar />
+        </Suspense>
         <main id="vc-main" className="relative min-h-dvh">{children}</main>
         <Footer />
       </div>
@@ -99,7 +97,6 @@ function BotLogo() {
 
 /** Come la navbar delle pagine pubbliche: trasparente in cima, scura e sfocata scorrendo, sparisce e torna col mouse in alto. */
 function VetrinaTopBar() {
-  const pathname = cleanPath(useSitePathname() || "/");
   const { caps } = useDeviceFx();
   const softBlur = caps.blur;
   const headerRef = useRef<HTMLElement>(null);
@@ -120,40 +117,16 @@ function VetrinaTopBar() {
           : "border-b border-transparent bg-transparent",
       )}
     >
-      {/* tre colonne: logo e lingua | schede (al centro esatto) | notifiche e account */}
-      <div className="grid h-16 w-full grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3 justify-self-start">
-          <SmartLink href={page("/vetrina/")} className="group flex shrink-0 items-center gap-2.5">
-            <BotLogo />
-            <span className="hidden leading-none sm:block">
-              <span className="block font-display text-lg font-semibold uppercase tracking-[0.14em] text-crema transition-colors group-hover:text-ember">Vetrina</span>
-              <span className="block text-[0.6rem] font-semibold uppercase tracking-[0.22em] text-crema/40">Vinili</span>
-            </span>
-          </SmartLink>
-          <span className="hidden sm:block">
+      <div className="flex h-16 w-full items-center justify-between gap-3 px-4 sm:px-6">
+        <SmartLink href={page("/vetrina/")} className="group flex min-w-0 shrink-0 items-center gap-2.5">
+          <BotLogo />
+          <span className="hidden leading-none sm:block">
+            <span className="block font-display text-lg font-semibold uppercase tracking-[0.14em] text-crema transition-colors group-hover:text-ember">Vetrina</span>
+            <span className="block text-[0.6rem] font-semibold uppercase tracking-[0.22em] text-crema/40">Vinili</span>
           </span>
-        </div>
+        </SmartLink>
 
-        <nav aria-label="Vetrina" className="flex items-center rounded-full bg-roast p-1 ring-1 ring-sand/12">
-          {TABS.map((t) => {
-            const active = pathname.startsWith(t.href);
-            const Icon = t.icon;
-            return (
-              <SmartLink
-                key={t.href}
-                href={page(t.href)}
-                aria-current={active ? "page" : undefined}
-                className={cn("relative inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors sm:px-5", active ? "text-ink" : "text-crema/60 hover:text-crema")}
-              >
-                {active && <motion.span layoutId="vetrina-top-tab" className="absolute inset-0 rounded-full bg-crema" transition={{ type: "spring", stiffness: 450, damping: 36 }} />}
-                <Icon className="relative size-4" />
-                <span className="relative">{t.label}</span>
-              </SmartLink>
-            );
-          })}
-        </nav>
-
-        <div className="flex shrink-0 items-center gap-2 justify-self-end">
+        <div className="flex shrink-0 items-center gap-2">
           <NavNotifBell />
           <VetrinaAccountMenu />
         </div>
@@ -193,6 +166,8 @@ function VetrinaAccountMenu() {
   const { user, ready, login } = useAuth();
   const staff = useIsStaff();
   const pathname = cleanPath(useSitePathname() || "/");
+  const searchParams = useSearchParams();
+  const activeTab = searchParams.get("t") || "";
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -225,9 +200,9 @@ function VetrinaAccountMenu() {
     );
   }
 
-  const items: { href: string; label: string; icon: LucideIcon }[] = [
-    { href: "/vetrina/le-mie/", label: "Le mie · Seguiti", icon: FolderHeart },
-    ...(staff ? [{ href: "/vetrina/mod/", label: "Moderazione", icon: ShieldCheck }] : []),
+  const items: { id: string; href: string; label: string; icon: LucideIcon }[] = [
+    { id: "le-mie", href: "/vetrina/?t=le-mie", label: "Le mie · Seguiti", icon: FolderHeart },
+    ...(staff ? [{ id: "mod", href: "/vetrina/?t=mod", label: "Moderazione", icon: ShieldCheck }] : []),
   ];
 
   return (
@@ -271,10 +246,11 @@ function VetrinaAccountMenu() {
               <p className="px-2.5 pb-1 text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-crema/45">Vetrina</p>
               {items.map((n) => {
                 const Icon = n.icon;
-                const active = pathname.startsWith(n.href);
+                const onHub = (pathname.replace(/\/+$/, "") || "/") === "/vetrina";
+                const active = onHub && activeTab === n.id;
                 return (
                   <SmartLink
-                    key={n.href}
+                    key={n.id}
                     href={page(n.href)}
                     role="menuitem"
                     className={cn(

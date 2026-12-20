@@ -16,6 +16,21 @@ function normalizeNotifPathnameServer(url?) {
   }
 }
 
+/** Hub staff unico `/staff/?t=` → tab effettiva (pause, inbox, …). */
+function staffHubTabFromSearch(searchParams?) {
+  const t = String(searchParams?.get?.("t") || "")
+    .trim()
+    .toLowerCase();
+  if (!t) return "";
+  if (t === "notifiche" || t === "inbox") return "inbox";
+  if (t === "pause") return "pause";
+  if (t === "punti-tolti" || t === "pm" || t === "pm-punti") return t;
+  if (t === "compiti" || t === "vendite" || t === "gestione" || t === "guida" || t === "profilo" || t === "ordini") {
+    return t;
+  }
+  return t;
+}
+
 function pageContextFromUrlServer(pageUrl?) {
   try {
     const u = new URL(String(pageUrl || "/"), "https://vinili.xyz");
@@ -27,6 +42,10 @@ function pageContextFromUrlServer(pageUrl?) {
       .trim()
       .toLowerCase();
     if (/\/staff\/inbox$/i.test(path) && tab) inbox = tab;
+    const staffTab = /^\/staff$/i.test(path) ? staffHubTabFromSearch(u.searchParams) : "";
+    /* Redirect smart404: /staff/inbox → /staff/?t=notifiche */
+    if (staffTab === "inbox" && !inbox) inbox = "notifiche";
+    if (staffTab === "pause" && !inbox) inbox = "pause";
     let ticket =
       String(u.searchParams.get("ticketId") || "")
         .trim()
@@ -54,6 +73,7 @@ function pageContextFromUrlServer(pageUrl?) {
       inbox,
       ticket,
       staffOpen,
+      staffTab,
       profileUserId,
       pauseId,
       resoId,
@@ -65,6 +85,7 @@ function pageContextFromUrlServer(pageUrl?) {
       inbox: "",
       ticket: "",
       staffOpen: "",
+      staffTab: "",
       profileUserId: "",
       pauseId: "",
       resoId: "",
@@ -73,20 +94,97 @@ function pageContextFromUrlServer(pageUrl?) {
   }
 }
 
-/** Giochi del giorno: openUrl spesso è /quiz/, ma si gioca anche su /wordle/, /quiz/canzone/, … */
-function isDailyGamesVisitPath(path?) {
-  const p = String(path || "");
-  return (
-    /^\/quiz(\/|$)/i.test(p) ||
-    /^\/wordle(\/|$)/i.test(p) ||
-    /^\/quiz\/(canzone|copertina|angle|numeri)(\/|$)/i.test(p)
-  );
+function hubTabFromHref(href?) {
+  try {
+    const u = new URL(String(href || "/"), "https://vinili.xyz");
+    return String(u.searchParams.get("t") || u.searchParams.get("tab") || "")
+      .trim()
+      .toLowerCase();
+  } catch (_) {
+    return "";
+  }
 }
 
-/** Avvento: openUrl storico /evento/avvento/ ma la UI vive sull’hub /evento/. */
-function isAdventVisitPath(path?) {
+/**
+ * Giochi del giorno veri (non hub /quiz né music-quiz).
+ * openUrl storico è /quiz/, ma visitare l’hub o Music Quiz non deve consumare il promemoria.
+ */
+function isDailyGamesVisitPath(path?, href?) {
   const p = String(path || "");
-  return /^\/evento(\/|$)/i.test(p) || /^\/evento\/avvento(\/|$)/i.test(p);
+  if (/^\/wordle(\/|$)/i.test(p)) return true;
+  if (/^\/quiz\/(canzone|copertina|angle|numeri)(\/|$)/i.test(p)) return true;
+  if (/^\/quiz$/i.test(p)) {
+    const t = hubTabFromHref(href);
+    return t === "wordle" || t === "quad" || t === "quattro" || t === "angle" || t === "canzone" || t === "copertina" || t === "numeri";
+  }
+  return false;
+}
+
+/** Avvento: solo la casella avvento, non tutto l’hub /evento (guerra/shop). */
+function isAdventVisitPath(path?, href?) {
+  const p = String(path || "");
+  if (/^\/evento\/avvento$/i.test(p)) return true;
+  if (!/^\/evento$/i.test(p)) return false;
+  const t = hubTabFromHref(href);
+  return t === "avvento" || t === "advent";
+}
+
+/** Accademia: path legacy o hub ?t=accademia. */
+function isAccademiaVisitPath(path?, href?) {
+  const p = String(path || "");
+  if (/^\/evento\/accademia$/i.test(p)) return true;
+  if (!/^\/evento$/i.test(p)) return false;
+  return hubTabFromHref(href) === "accademia";
+}
+
+/** Guerra: hub fazione, dove si dichiara attacco o difesa. */
+function isWarVisitPath(path?, href?) {
+  const p = String(path || "");
+  if (/^\/evento\/fazione$/i.test(p)) return true;
+  if (!/^\/evento$/i.test(p)) return false;
+  return hubTabFromHref(href) === "fazione";
+}
+
+/** Gara: path legacy o hub ?t=gara. */
+function isGaraVisitPath(path?, href?) {
+  const p = String(path || "");
+  if (/^\/evento\/gara$/i.test(p)) return true;
+  if (!/^\/evento$/i.test(p)) return false;
+  return hubTabFromHref(href) === "gara";
+}
+
+/** Hub con ?t= : openUrl generico senza tab non si consuma aprendo un’altra tab. */
+function hubExactMatchRequiresTab(destPath?) {
+  return /^\/(staff|evento|quiz|vetrina|dashboard)$/i.test(String(destPath || ""));
+}
+
+/** Path legacy collassati → tab hub corrente. */
+function collapsedHubMatch(destPath?, ctx?) {
+  const dest = String(destPath || "");
+  const path = String(ctx?.path || "");
+  const staffTab = String(ctx?.staffTab || "");
+  const hubT = hubTabFromHref(ctx?.href);
+
+  if (/^\/staff\/compiti$/i.test(dest) && /^\/staff$/i.test(path) && staffTab === "compiti") return true;
+  if (/^\/staff\/organico$/i.test(dest) && /^\/staff$/i.test(path) && staffTab === "gestione") return true;
+  if (/^\/staff\/gestione$/i.test(dest) && /^\/staff$/i.test(path) && staffTab === "gestione") return true;
+  if (/^\/staff\/vendite$/i.test(dest) && /^\/staff$/i.test(path) && staffTab === "vendite") return true;
+  if (/^\/staff\/guida$/i.test(dest) && /^\/staff$/i.test(path) && staffTab === "guida") return true;
+  if (/^\/staff\/pm$/i.test(dest) && /^\/staff$/i.test(path) && (staffTab === "pm" || staffTab === "punti-tolti")) return true;
+  if (/^\/staff\/punti-tolti$/i.test(dest) && /^\/staff$/i.test(path) && staffTab === "punti-tolti") return true;
+  if (/^\/staff\/profilo$/i.test(dest) && /^\/staff$/i.test(path) && staffTab === "profilo") return true;
+
+  if (/^\/vetrina\/le-mie$/i.test(dest) && /^\/vetrina$/i.test(path) && hubT === "le-mie") return true;
+  if (/^\/vetrina\/mod$/i.test(dest) && /^\/vetrina$/i.test(path) && hubT === "mod") return true;
+  if (/^\/vetrina\/invia$/i.test(dest) && /^\/vetrina$/i.test(path) && hubT === "invia") return true;
+  if (/^\/vetrina\/vota$/i.test(dest) && /^\/vetrina$/i.test(path) && hubT === "vota") return true;
+  if (/^\/vetrina\/confronta$/i.test(dest) && /^\/vetrina$/i.test(path) && hubT === "confronta") return true;
+
+  if (/^\/dashboard\/(profilo|premium|server|sviluppatore)$/i.test(dest) && /^\/dashboard$/i.test(path)) {
+    const leaf = dest.split("/").pop() || "";
+    return hubT === leaf;
+  }
+  return false;
 }
 
 function openUrlMatchesPageContextServer(openUrl?, ticketId?, ctx?) {
@@ -129,7 +227,9 @@ function openUrlMatchesPageContextServer(openUrl?, ticketId?, ctx?) {
   if (destInbox && ctx.inbox && destInbox === ctx.inbox) {
     if (
       (/\/notifications$/i.test(destPath) || /\/staff\/inbox$/i.test(destPath)) &&
-      (/\/notifications$/i.test(ctx.path) || /\/staff\/inbox$/i.test(ctx.path))
+      (/\/notifications$/i.test(ctx.path) ||
+        /\/staff\/inbox$/i.test(ctx.path) ||
+        (/^\/staff$/i.test(ctx.path) && (ctx.staffTab === "inbox" || ctx.inbox === "notifiche" || ctx.inbox === "inbox")))
     ) {
       return true;
     }
@@ -142,7 +242,13 @@ function openUrlMatchesPageContextServer(openUrl?, ticketId?, ctx?) {
     /\/staff\/pause/i.test(destPath) ||
     /staffopen=pause\b/i.test(raw)
   ) {
-    if (/\/staff\/pause$/i.test(ctx.path) || ctx.inbox === "pause") return true;
+    if (
+      /\/staff\/pause$/i.test(ctx.path) ||
+      ctx.inbox === "pause" ||
+      (/^\/staff$/i.test(ctx.path) && ctx.staffTab === "pause")
+    ) {
+      return true;
+    }
     if (/\/user$/i.test(ctx.path) && String(ctx.staffOpen || "") === "pause") {
       try {
         const dest = new URL(raw || "/", "https://vinili.xyz");
@@ -214,14 +320,57 @@ function openUrlMatchesPageContextServer(openUrl?, ticketId?, ctx?) {
   if (destPath === ctx.path) {
     if (destTid) return Boolean(ctx.ticket && ctx.ticket === destTid);
     if (destInbox && ctx.inbox && destInbox !== ctx.inbox) return false;
+    /*
+     * Hub ?t= (staff/evento/quiz/vetrina/dashboard): openUrl generico senza tab
+     * NON si consuma aprendo un’altra sezione dello stesso hub.
+     */
+    if (hubExactMatchRequiresTab(destPath)) {
+      let destTab = "";
+      try {
+        const dest = new URL(raw || "/", "https://vinili.xyz");
+        destTab = /^\/staff$/i.test(destPath)
+          ? staffHubTabFromSearch(dest.searchParams)
+          : String(dest.searchParams.get("t") || dest.searchParams.get("tab") || "")
+              .trim()
+              .toLowerCase();
+      } catch (_) {}
+      if (/^\/staff$/i.test(destPath)) {
+        if (!destTab && !destInbox && !/staffopen=/i.test(raw)) return false;
+        if (destTab && ctx.staffTab && destTab === ctx.staffTab) return true;
+        if (destInbox && ctx.inbox && destInbox === ctx.inbox) return true;
+        return false;
+      }
+      if (!destTab) return false;
+      const ctxT = hubTabFromHref(ctx.href);
+      return Boolean(ctxT && destTab === ctxT);
+    }
     return true;
   }
-  /* Prefisso path solo per notif “di pagina” senza entity id (mai per ticket/feedback puntati). */
-  if (!destTid && ctx.path.indexOf(`${destPath}/`) === 0) return true;
-  /* /evento/avvento → hub /evento (redirect): stessa famiglia */
-  if (/^\/evento\/avvento$/i.test(destPath) && /^\/evento$/i.test(ctx.path)) return true;
-  /* /quiz → qualsiasi gioco del giorno (wordle incluso) */
-  if (/^\/quiz$/i.test(destPath) && isDailyGamesVisitPath(ctx.path)) return true;
+  /*
+   * Prefisso path: mai per hub root (/quiz/, /vetrina/, …) — altrimenti
+   * openUrl /quiz/ + visita /quiz/music-quiz/… mangia i promemoria giochi del giorno.
+   */
+  if (
+    !destTid &&
+    !hubExactMatchRequiresTab(destPath) &&
+    ctx.path.indexOf(`${destPath}/`) === 0
+  ) {
+    return true;
+  }
+  /* /evento/avvento → hub /evento solo con tab avvento */
+  if (/^\/evento\/avvento$/i.test(destPath) && isAdventVisitPath(ctx.path, ctx.href)) return true;
+  if (/^\/evento\/accademia$/i.test(destPath) && isAccademiaVisitPath(ctx.path, ctx.href)) return true;
+  if (/^\/evento\/gara$/i.test(destPath) && isGaraVisitPath(ctx.path, ctx.href)) return true;
+  /* legacy /staff/inbox → hub ?t=notifiche */
+  if (/^\/staff\/inbox$/i.test(destPath) && /^\/staff$/i.test(ctx.path) && (ctx.staffTab === "inbox" || ctx.inbox === "notifiche")) {
+    return true;
+  }
+  if (/^\/staff\/pause$/i.test(destPath) && /^\/staff$/i.test(ctx.path) && ctx.staffTab === "pause") {
+    return true;
+  }
+  if (collapsedHubMatch(destPath, ctx)) return true;
+  /* /quiz → solo tab/path dei giochi del giorno (non music-quiz) */
+  if (/^\/quiz$/i.test(destPath) && isDailyGamesVisitPath(ctx.path, ctx.href)) return true;
   return false;
 }
 
@@ -275,12 +424,32 @@ async function markSiteInAppNotificationsReadForPage(userId?, pageUrl?, extra: R
       if (!forceById && !forceByTicket && (kindPage === "vote_reminder" || /vote_reminder_/.test(dkPage))) continue;
 
       const byPage = openUrlMatchesPageContextServer(ou, tid, ctx);
-      const byDailyReminder = kindPage === "wordle_reminder" && isDailyGamesVisitPath(ctx.path);
-      const byAdventReminder = kindPage === "advent_reminder" && isAdventVisitPath(ctx.path);
-      if (!forceById && !forceByTicket && !byPage && !byDailyReminder && !byAdventReminder) continue;
+      const byDailyReminder = kindPage === "wordle_reminder" && isDailyGamesVisitPath(ctx.path, href);
+      const byAdventReminder = kindPage === "advent_reminder" && isAdventVisitPath(ctx.path, href);
+      const byAccademiaReminder = kindPage === "accademia_reminder" && isAccademiaVisitPath(ctx.path, href);
+      const byGaraReminder = kindPage === "gara_reminder" && isGaraVisitPath(ctx.path, href);
+      const byWarReminder = kindPage === "war_reminder" && isWarVisitPath(ctx.path, href);
+      if (
+        !forceById &&
+        !forceByTicket &&
+        !byPage &&
+        !byDailyReminder &&
+        !byAdventReminder &&
+        !byAccademiaReminder &&
+        !byGaraReminder &&
+        !byWarReminder
+      ) {
+        continue;
+      }
 
-      /* Promemoria quiz/avvento: visita = cancellazione (non solo “letta”). */
-      if (kindPage === "wordle_reminder" || kindPage === "advent_reminder") {
+      /* Promemoria giornalieri / evento: visita = cancellazione (non solo “letta”). */
+      if (
+        kindPage === "wordle_reminder" ||
+        kindPage === "advent_reminder" ||
+        kindPage === "accademia_reminder" ||
+        kindPage === "gara_reminder" ||
+        kindPage === "war_reminder"
+      ) {
         if (dkRaw) consumeKeys.push(dkRaw);
         if (nid) markedIds.push(nid);
         if (ou && !openUrls.includes(ou)) openUrls.push(ou);
@@ -321,6 +490,7 @@ async function markSiteInAppNotificationsReadForPage(userId?, pageUrl?, extra: R
     Boolean(ctx.inbox) ||
     Boolean(ctx.ticket) ||
     /\/staff\/(pause|inbox|resoconti)$/i.test(ctx.path) ||
+    (/^\/staff$/i.test(ctx.path) && (ctx.staffTab === "pause" || ctx.staffTab === "inbox")) ||
     /\/(appelli|candidature)$/i.test(ctx.path);
   if (hasHints) {
     fireNotifDismissPush(uid, {

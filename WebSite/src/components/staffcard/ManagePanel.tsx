@@ -20,7 +20,21 @@ export function ManagePanel({ token, userId, data, onDone }: { token: string; us
   const has = (a: string) => data.actions.includes(a);
   const opts: Opt[] = [];
   if (m.canPex && has("pex") && m.pexTargetLabel) opts.push({ action: "pex", label: `Pex a ${cleanRole(m.pexTargetLabel)}`, hint: `Da ${cleanRole(m.ladderRoleLabel) || "Member"}`, tone: "up" });
-  for (const c of m.prospectPexChoices ?? []) if (has(c.id)) opts.push({ action: c.id, label: `Pex a ${cleanRole(c.label)}`, hint: "Nuovo in staff", tone: "up" });
+  for (const c of m.prospectPexChoices ?? []) {
+    if (!has(c.id)) continue;
+    const target =
+      cleanRole(c.roleLabel) ||
+      cleanRole(String(c.label || "").split(/\s*→\s*|\s*->\s*/).pop());
+    if (!target) continue;
+    opts.push({
+      action: c.id,
+      label: `Pex a ${target}`,
+      hint: /partner\s*manager/i.test(String(c.fromLabel || c.label || ""))
+        ? "Da Partner Manager"
+        : "Ingresso in staff",
+      tone: "up",
+    });
+  }
   if (m.canPexPm && has("pex_pm") && !m.isPm) opts.push({ action: "pex_pm", label: "Pex a Partner Manager", hint: "Aggiunge il ruolo Partner Manager", tone: "pm" });
   if (m.canDepexLadder && has("depex") && m.depexTargetLabel) opts.push({ action: "depex", label: `Depex a ${cleanRole(m.depexTargetLabel)}`, hint: `Da ${cleanRole(m.ladderRoleLabel)}`, tone: "down" });
   if (m.canDepexPm && has("depex_pm")) opts.push({ action: "depex_pm", label: "Togli Partner Manager", hint: "Rimuove il ruolo Partner Manager", tone: "down" });

@@ -2,9 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { ArrowUpRight, Bot, Loader2, Store, Users, type LucideIcon } from "lucide-react";
-import { KINDS, loadReviews, type ReviewKind, type ReviewKindInfo, type ReviewsData } from "@/lib/reviews";
+import { ArrowUpRight, Bot, Loader2, MessageCircle, Network, Pickaxe, Store, Users, type LucideIcon } from "lucide-react";
+import {
+  loadReviews,
+  networkKindsFor,
+  reviewTabsFor,
+  type ReviewKind,
+  type ReviewsData,
+  type StaffScope,
+} from "@/lib/reviews";
+import { NETWORK_BOT_MC_PUBLIC, networkBotMcUnlocked } from "@/lib/site";
 import { useAuth } from "@/lib/auth";
+import { loadStaffAccess } from "@/lib/staff";
 import { cn } from "@/lib/cn";
 import { readDeepLink } from "@/lib/deeplink";
 import { Pagination, pageSlice } from "@/components/ui/Pagination";
@@ -16,7 +25,18 @@ import { Stars } from "./Stars";
 
 const PAGE_SIZE = 12;
 
-const KIND_ICONS: Record<ReviewKind, LucideIcon> = { server: Store, staff: Users, bot: Bot };
+const KIND_ICONS: Record<ReviewKind, LucideIcon> = {
+  server: Store,
+  staff: Users,
+  bot: Bot,
+  minecraft: Pickaxe,
+};
+
+const STAFF_SCOPES: { id: StaffScope; label: string; Icon: LucideIcon }[] = [
+  { id: "discord", label: "Discord", Icon: MessageCircle },
+  { id: "minecraft", label: "Minecraft", Icon: Pickaxe },
+];
+
 type Sort = "recent" | "liked" | "high" | "low";
 const SORTS: { id: Sort; label: string }[] = [
   { id: "recent", label: "Più recenti" },
@@ -25,59 +45,108 @@ const SORTS: { id: Sort; label: string }[] = [
   { id: "low", label: "Voto più basso" },
 ];
 
+type TabId = "network" | "staff";
+
+function tabForKind(k: ReviewKind): TabId {
+  return k === "staff" ? "staff" : "network";
+}
+
 /**
  * Recensioni con media, distribuzione, composer ed elenco.
- * `kinds`: tipi mostrati (sito: server e staff; dashboard del bot: solo "bot", senza schede).
+ * Tab: Network (Server/Bot/Minecraft) | Lo staff.
  */
 export function ReviewsBrowser({
   initial,
-  kinds = KINDS,
+  lockedKind,
   className = "mx-auto max-w-5xl px-6 pb-16",
 }: {
   initial: ReviewsData | null;
-  kinds?: ReviewKindInfo[];
+  /** Dashboard bot: solo quella voce, senza tab Network/Staff. */
+  lockedKind?: ReviewKind;
+  /** @deprecated usa lockedKind */
+  kinds?: { id: ReviewKind }[];
   className?: string;
 }) {
   const { ready, token, login } = useAuth();
-  const [kind, setKind] = useState<ReviewKind>(kinds[0]?.id ?? "server");
+  const fixedKind = lockedKind || undefined;
+  const [highStaff, setHighStaff] = useState(false);
+  const [kind, setKind] = useState<ReviewKind>(fixedKind || "server");
+  const [tab, setTab] = useState<TabId>(fixedKind === "staff" ? "staff" : "network");
+  const [staffScope, setStaffScope] = useState<StaffScope>("discord");
   const [data, setData] = useState<ReviewsData | null>(initial);
   const [loading, setLoading] = useState(false);
   const [sort, setSort] = useState<Sort>("recent");
   const [pageNum, setPageNum] = useState(1);
   const [round, setRound] = useState(0);
+  const networkOpen = networkBotMcUnlocked(highStaff);
+  const networkKinds = useMemo(() => networkKindsFor(highStaff), [highStaff]);
+  const reviewTabs = useMemo(() => reviewTabsFor(highStaff), [highStaff]);
+  /* Staff Minecraft solo quando MC è pubblico (niente preview HS su questa lane). */
+  const staffScopes = useMemo(
+    () => STAFF_SCOPES.filter((s) => s.id === "discord" || NETWORK_BOT_MC_PUBLIC),
+    [],
+  );
 
   const reload = useCallback(() => setRound((n) => n + 1), []);
 
+  useEffect(() => {
+    if (!token) {
+      setHighStaff(false);
+      return;
+    }
+    let alive = true;
+    loadStaffAccess(token).then((r) => {
+      if (!alive) return;
+      setHighStaff(Boolean(r.ok && (r.data.isHighStaff || r.data.canManage)));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [token]);
+
   useLiveRefresh(reload, { intervalMs: 90_000, enabled: ready, boot: false, topics: ["reviews"] });
 
-  // da notifica: /recensioni?board=staff#vc-review-<id> → scheda giusta e pagina che contiene la recensione
   const [focusId, setFocusId] = useState(() => readDeepLink().reviewId || "");
   useEffect(() => {
     const read = () => {
       const d = readDeepLink();
-      if (d.boardStaff && kinds.some((k) => k.id === "staff")) {
+      if (d.boardStaff) {
         setData(null);
+        setTab("staff");
         setKind("staff");
       }
-      /* /recensioni/#bot → le recensioni del bot (prima stavano in dashboard) */
-      if (location.hash === "#bot" && kinds.some((k) => k.id === "bot")) {
+      const hash = (typeof location !== "undefined" ? location.hash : "").replace(/^#/, "").toLowerCase();
+      if (hash === "bot" || hash.startsWith("bot")) {
         setData(null);
-        setKind("bot");
+        setTab("network");
+        setKind(networkOpen ? "bot" : "server");
+      } else if (hash === "minecraft" || hash.startsWith("minecraft")) {
+        setData(null);
+        setTab("network");
+        setKind(networkOpen ? "minecraft" : "server");
+      } else if (hash === "server") {
+        setData(null);
+        setTab("network");
+        setKind("server");
       }
       if (d.reviewId) setFocusId(d.reviewId);
     };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
-  }, []);
+  }, [networkOpen]);
 
-  // dopo un like il server avvisa in tempo reale e la lista si ricarica: se intanto la pagina si accorcia
-  // (lista vuota per un attimo, caricamento) il browser riporta in cima. L'altezza resta bloccata finché arriva
-  // la lista nuova, e un ricaricamento vuoto della stessa scheda non cancella le recensioni già a schermo.
+  useEffect(() => {
+    if (fixedKind) return;
+    if ((kind === "bot" || kind === "minecraft") && !networkOpen) {
+      setKind("server");
+      setTab("network");
+    }
+  }, [kind, networkOpen, fixedKind]);
+
   const listRef = useRef<HTMLDivElement>(null);
   const [holdHeight, setHoldHeight] = useState(0);
   const loadedKind = useRef<ReviewKind | null>(null);
-  /* dopo una tua azione (pubblica/elimina) la lista nuova vale anche se è vuota */
   const acceptEmpty = useRef(false);
   useEffect(() => {
     if (!ready) return;
@@ -96,7 +165,6 @@ export function ReviewsBrowser({
         loadedKind.current = kind;
       }
       setLoading(false);
-      // un frame dopo, quando la lista nuova è già disegnata
       requestAnimationFrame(() => alive && setHoldHeight(0));
     });
     return () => {
@@ -104,17 +172,21 @@ export function ReviewsBrowser({
     };
   }, [kind, token, ready, round]);
 
+  useEffect(() => {
+    if (!NETWORK_BOT_MC_PUBLIC && staffScope === "minecraft") setStaffScope("discord");
+  }, [staffScope]);
+
   const viewerId = String(data?.viewer?.id || "").trim();
-  // staff: nascondi recensioni verso chi non è più nella lista staffers (ex staff)
   const reviews = useMemo(() => {
     const list = data?.reviews ?? [];
     if (kind !== "staff") return list;
     const ids = new Set((data?.staffers ?? []).map((s) => String(s.id || "").trim()).filter(Boolean));
-    if (!ids.size) return list;
-    /* l'elenco staffers esclude chi guarda (non si recensisce da solo): le recensioni su di sé vanno viste lo stesso */
     if (viewerId) ids.add(viewerId);
-    return list.filter((r) => ids.has(String(r.staffUserId || "").trim()));
-  }, [data?.reviews, data?.staffers, viewerId, kind]);
+    return list.filter((r) => {
+      if (ids.size && !ids.has(String(r.staffUserId || "").trim())) return false;
+      return ((r.staffScope || "discord") as StaffScope) === staffScope;
+    });
+  }, [data?.reviews, data?.staffers, viewerId, kind, staffScope]);
   const sorted = useMemo(() => {
     const list = [...reviews];
     if (sort === "liked") list.sort((a, b) => b.likeCount - a.likeCount);
@@ -135,14 +207,59 @@ export function ReviewsBrowser({
     setFocusId("");
   }, [focusId, sorted]);
 
+  const selectTab = (next: TabId) => {
+    if (next === tab) return;
+    setData(null);
+    setTab(next);
+    setKind(next === "staff" ? "staff" : "server");
+    setPageNum(1);
+  };
+
+  const selectNetworkKind = (k: ReviewKind) => {
+    if (k === kind) return;
+    setData(null);
+    setTab("network");
+    setKind(k);
+    setPageNum(1);
+  };
+
   return (
     <div className={className}>
-      {/* tipo di recensione (solo se ce n'è più di uno) */}
-      {kinds.length > 1 ? (
-      <LayoutGroup id="review-kinds">
-        <div className={cn("grid gap-2", kinds.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")} role="tablist" aria-label="Tipo di recensioni">
-          {kinds.map((k) => {
-            const active = kind === k.id;
+      {!fixedKind ? (
+      <>
+      <LayoutGroup id="review-tabs">
+        <div className="grid gap-2 sm:grid-cols-2" role="tablist" aria-label="Tipo di recensioni">
+          {reviewTabs.map((t) => {
+            const active = tab === t.id;
+            const Icon = t.id === "staff" ? Users : Network;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => selectTab(t.id)}
+                className={cn("relative isolate flex items-center gap-3 rounded-2xl p-4 text-left transition-colors", active ? "text-espresso" : "text-crema/70 hover:text-crema")}
+              >
+                {active && (
+                  <motion.span layoutId="review-tab" className="absolute inset-0 -z-10 rounded-2xl bg-gradient-to-br from-crema to-sand" transition={{ type: "spring", stiffness: 380, damping: 32 }} />
+                )}
+                {!active && <span className="absolute inset-0 -z-10 rounded-2xl bg-gradient-to-b from-caramel/[0.08] via-roast/80 to-roast ring-1 ring-sand/12" />}
+                <Icon className="size-5 shrink-0" />
+                <span>
+                  <span className="block font-semibold">{t.label}</span>
+                  <span className={cn("block text-xs", active ? "text-espresso/60" : "text-crema/45")}>{t.hint}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </LayoutGroup>
+
+      {tab === "network" && networkKinds.length > 1 ? (
+        <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Dove lasciare la recensione">
+          {networkKinds.map((k) => {
+            const active = kind === k.id && tabForKind(kind) === "network";
             const Icon = KIND_ICONS[k.id];
             return (
               <button
@@ -150,36 +267,54 @@ export function ReviewsBrowser({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => {
-                  if (k.id === kind) return;
-                  /* niente recensioni né "la tua recensione" dell'altra scheda mentre carica */
-                  setData(null);
-                  setKind(k.id);
-                  setPageNum(1);
-                }}
-                className={cn("relative isolate flex items-center gap-3 rounded-2xl p-4 text-left transition-colors", active ? "text-espresso" : "text-crema/70 hover:text-crema")}
-              >
-                {active && (
-                  <motion.span layoutId="review-kind" className="absolute inset-0 -z-10 rounded-2xl bg-gradient-to-br from-crema to-sand" transition={{ type: "spring", stiffness: 380, damping: 32 }} />
+                onClick={() => selectNetworkKind(k.id)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 transition-colors",
+                  active ? "bg-crema/15 text-crema ring-sand/35" : "text-crema/55 ring-sand/12 hover:text-crema",
                 )}
-                {!active && <span className="absolute inset-0 -z-10 rounded-2xl bg-gradient-to-b from-caramel/[0.08] via-roast/80 to-roast ring-1 ring-sand/12" />}
-                <Icon className="size-5 shrink-0" />
-                <span>
-                  <span className="block font-semibold">{k.label}</span>
-                  <span className={cn("block text-xs", active ? "text-espresso/60" : "text-crema/45")}>{k.hint}</span>
-                </span>
+              >
+                <Icon className="size-3.5" />
+                {k.label}
               </button>
             );
           })}
         </div>
-      </LayoutGroup>
       ) : null}
 
-      {/* media + composer */}
-      <div className={cn("grid gap-4 lg:grid-cols-[18rem_1fr]", kinds.length > 1 && "mt-8")}>
+      {tab === "staff" && staffScopes.length > 1 ? (
+        <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Staff Discord o Minecraft">
+          {staffScopes.map((s) => {
+            const active = staffScope === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  if (active) return;
+                  setStaffScope(s.id);
+                  setPageNum(1);
+                }}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 transition-colors",
+                  active ? "bg-crema/15 text-crema ring-sand/35" : "text-crema/55 ring-sand/12 hover:text-crema",
+                )}
+              >
+                <s.Icon className="size-3.5" />
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      </>
+      ) : null}
+
+      <div className={cn("grid gap-4 lg:grid-cols-[18rem_1fr]", !fixedKind && "mt-8")}>
         <div className="rounded-3xl bg-gradient-to-b from-caramel/[0.1] via-roast/85 to-roast p-6 ring-1 ring-sand/12">
           <AnimatePresence mode="wait">
-            <motion.div key={`${kind}-${reviews.length}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div key={`${kind}-${staffScope}-${reviews.length}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <p className="font-display text-6xl font-semibold lining-nums">{reviews.length ? avg.toFixed(1).replace(".", ",") : "—"}</p>
               <Stars value={avg} size="size-5" className="mt-2" />
               <p className="mt-2 text-sm text-crema/50">
@@ -209,13 +344,30 @@ export function ReviewsBrowser({
             </motion.div>
           </AnimatePresence>
         </div>
-        <Composer key={kind} kind={kind} token={token} viewer={viewer} staffers={data?.staffers ?? []} onLogin={login} onSaved={() => {
+        <Composer
+          key={`${kind}-${staffScope}`}
+          kind={kind}
+          token={token}
+          viewer={viewer}
+          staffers={data?.staffers ?? []}
+          preferredStaffScope={kind === "staff" ? staffScope : undefined}
+          staffScopeOptions={kind === "staff" ? staffScopes.map((s) => s.id) : undefined}
+          onStaffScopeChange={
+            kind === "staff" && staffScopes.length > 1
+              ? (scope) => {
+                  setStaffScope(scope);
+                  setPageNum(1);
+                }
+              : undefined
+          }
+          onLogin={login}
+          onSaved={() => {
             acceptEmpty.current = true;
             reload();
-          }} />
+          }}
+        />
       </div>
 
-      {/* elenco */}
       <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-3xl font-semibold">Dalle recensioni</h2>
         <div className="flex flex-wrap gap-1.5">

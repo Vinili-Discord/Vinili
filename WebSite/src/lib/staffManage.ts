@@ -34,7 +34,13 @@ export type ManageSection = {
 
 export type ManageReasonEntry = { id: number; text: string };
 
-export type ManageProspectChoice = { id: string; label: string; roleId?: string; roleLabel?: string };
+export type ManageProspectChoice = {
+  id: string;
+  label: string;
+  fromLabel?: string;
+  roleId?: string;
+  roleLabel?: string;
+};
 
 export type ManageMemberDetail = ManageIdentity & {
   displayRoleLabel?: string;
@@ -100,12 +106,10 @@ export type ManageAction =
   | "pex"
   | "pex_pm"
   | "pex_blogger"
-  | "pex_helper"
-  | "pex_mod"
-  | "pex_senior_moderator"
-  | "pex_director"
+  | "pex_staff"
   | "pex_admin"
   | "pex_manager"
+  | "restore_leave"
   | "depex"
   | "depex_pm"
   | "depex_blogger"
@@ -149,12 +153,10 @@ export const ACTION_LABELS: Record<string, string> = {
   pex: "Pex",
   pex_pm: "Pex → Partner Manager",
   pex_blogger: "Pex → Blogger",
-  pex_helper: "Pex → Helper",
-  pex_mod: "Pex → Mod",
-  pex_senior_moderator: "Pex → Senior Moderator",
-  pex_director: "Pex → Director",
+  pex_staff: "Pex → Discord Staff",
   pex_admin: "Pex → Admin",
   pex_manager: "Pex → Manager",
+  restore_leave: "Ripristina dopo uscita",
   depex: "Depex (scala)",
   depex_pm: "Depex Partner Manager",
   depex_blogger: "Depex Blogger",
@@ -182,6 +184,10 @@ export type PexHistoryItem = {
   imported?: boolean;
   dateIso?: string | null;
   dateLabel?: string | null;
+  /** Depex automatico uscita server: si può ripristinare subito da Gestione. */
+  canRestoreLeave?: boolean;
+  restoreRoleId?: string | null;
+  restoreRoleLabel?: string | null;
 };
 
 export type PexHistoryPayload = {

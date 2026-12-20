@@ -36,6 +36,7 @@ const REASON_MESSAGES = {
   quota_multis: `Quota multi-panel raggiunta (max ${MAX_MULTIS}).`,
   invalid_type: "Tipo ticket non valido.",
   invalid_panels: "Seleziona pannelli validi.",
+  partnership_archived: "I ticket partnership sul server ufficiale non sono più disponibili.",
 };
 
 function reasonToMessage(reason?) {
@@ -193,6 +194,15 @@ async function createDashboardTicketPanel(client?, accessToken?, guildId?, body?
     updatedAt: now,
   });
   if (!panelDraft.ticketType) return fail(400, "invalid_type", reasonToMessage("invalid_type"));
+  try {
+    const { isMainPartnerProgramDisabledForGuild } = require("../../../Vinili/Partner/core/partnerManagerProgramKillSwitch") as typeof import("../../../Vinili/Partner/core/partnerManagerProgramKillSwitch");
+    if (
+      panelDraft.ticketType === "partnership" &&
+      isMainPartnerProgramDisabledForGuild(gid)
+    ) {
+      return fail(410, "partnership_archived", reasonToMessage("partnership_archived"));
+    }
+  } catch (_) {}
 
   const created = await mutateGuildPanels(gid, (prev?) => ({
     ...prev,
@@ -231,9 +241,17 @@ async function updateDashboardTicketPanel(client?, accessToken?, guildId?, panel
   const now = new Date().toISOString();
 
   const before = await getGuildPanels(gid);
-  if (!(before.singles || []).some((s?) => String(s.id) === pid)) {
+  const existing = (before.singles || []).find((s?) => String(s.id) === pid);
+  if (!existing) {
     return fail(404, "not_found", reasonToMessage("not_found"));
   }
+  try {
+    const { isMainPartnerProgramDisabledForGuild } = require("../../../Vinili/Partner/core/partnerManagerProgramKillSwitch") as typeof import("../../../Vinili/Partner/core/partnerManagerProgramKillSwitch");
+    const nextType = String(src.ticketType || existing.ticketType || "").trim().toLowerCase();
+    if (nextType === "partnership" && isMainPartnerProgramDisabledForGuild(gid)) {
+      return fail(410, "partnership_archived", reasonToMessage("partnership_archived"));
+    }
+  } catch (_) {}
 
   const updated = await mutateGuildPanels(gid, (prev?) => {
     const idx = (prev.singles || []).findIndex((s?) => String(s.id) === pid);

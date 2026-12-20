@@ -9,7 +9,7 @@ import { SmartLink } from "@/components/SmartLink";
 import { Highlight } from "@/components/Highlight";
 
 export const listingHref = (l: BoardListing) =>
-  page(`/vetrina/scheda/?slug=${encodeURIComponent(l.slug || l.id)}`);
+  page(`/vetrina/?t=scheda&slug=${encodeURIComponent(l.slug || l.id)}`);
 
 const accentOf = (l: BoardListing) => (/^#[0-9a-f]{6}$/i.test(l.accent || "") ? l.accent : "#e255ff");
 

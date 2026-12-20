@@ -46,14 +46,25 @@ function resolveClipConfig(client?) {
   };
 }
 
+function parseClipDurationToken(raw?) {
+  const token = String(raw || "").trim().toLowerCase();
+  if (!token) return null;
+  /* Accetta 30, 30s, 30sec, 30secs, 30 secondi */
+  const m = token.match(/^(\d+(?:\.\d+)?)\s*(?:secondi?|secs|sec|s)?$/);
+  if (!m) return NaN;
+  return Number(m[1]);
+}
+
 function parseClipDurationSec(rawArgs?, client?) {
   const cfg = resolveClipConfig(client);
   const prefix = resolveBotPrefix(client);
+  const exampleSec = cfg.defaultDurationSec;
+  const help = `es. \`${prefix}clip ${exampleSec}\` o \`${prefix}clip ${exampleSec}s\` (min ${CLIP_MIN_SEC}, max ${cfg.maxDurationSec})`;
   const token = String(Array.isArray(rawArgs) ? rawArgs[0] : rawArgs || "").trim();
   if (!token) return { ok: true, seconds: cfg.defaultDurationSec };
-  const n = Number(token);
-  if (!Number.isFinite(n) || n <= 0) {
-    return { ok: false, message: `Indica i secondi da estrarre, es. \`${prefix}clip 30\` (min ${CLIP_MIN_SEC}, max ${cfg.maxDurationSec}).` };
+  const n = parseClipDurationToken(token);
+  if (!Number.isFinite(n) || n == null || n <= 0) {
+    return { ok: false, message: `Indica i secondi da estrarre, ${help}.` };
   }
   const seconds = Math.floor(n);
   if (seconds < CLIP_MIN_SEC || seconds > cfg.maxDurationSec) {
@@ -73,16 +84,35 @@ function rmDirSafe(dir?) {
   }
 }
 
-function runFfmpeg(args?) {
+function runFfmpeg(args?, timeoutMs = 60_000) {
   return new Promise((resolve?, reject?) => {
     const ffmpeg = ffmpegStatic || "ffmpeg";
     const proc = spawn((ffmpeg as any), args, { stdio: ["ignore", "ignore", "pipe"] });
     let err = "";
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        /* ignore */
+      }
+      reject(new Error("ffmpeg_timeout"));
+    }, Math.max(5_000, Number(timeoutMs) || 60_000));
     proc.stderr?.on("data", (chunk?) => {
       err += String(chunk || "");
     });
-    proc.on("error", reject);
+    proc.on("error", (e?) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(e);
+    });
     proc.on("close", (code?) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       if (code === 0) ((resolve as any)() as any);
       else reject(new Error(err.trim() || `ffmpeg exit ${code}`));
     });
@@ -384,11 +414,26 @@ async function exportClipFromCommand(ctx?) {
     const cfg = resolveClipConfig(client);
     let transcription = "";
     if (isTenantClipTranscriptionEnabledSync(guildId)) {
-      const transcribed = await transcribeClipAudioFile(mp3Path, {
-        language: cfg.language,
-        provider: cfg.provider,
-      });
-      transcription = transcribed.ok ? transcribed.text : "";
+      /* Non bloccare la clip se STT è lento/appeso: pubblichiamo senza testo. */
+      const sttBudgetMs = Math.max(8_000, Number(process.env.VC_CLIP_STT_BUDGET_MS) || 25_000);
+      try {
+        const transcribed = await Promise.race([
+          transcribeClipAudioFile(mp3Path, {
+            language: cfg.language,
+            provider: cfg.provider,
+            groqMaxWaitMs: Math.min(8_000, sttBudgetMs),
+          }),
+          new Promise<{ ok: false; text: string; reason: string }>((resolve) => {
+            setTimeout(() => resolve({ ok: false, text: "", reason: "stt_budget" }), sttBudgetMs);
+          }),
+        ]);
+        transcription = transcribed.ok ? transcribed.text : "";
+        if (!transcribed.ok && transcribed.reason === "stt_budget") {
+          global.logger?.warn?.("[clip] STT saltata: budget tempo esaurito");
+        }
+      } catch (err: any) {
+        global.logger?.warn?.("[clip] STT:", err?.message || err);
+      }
     }
 
     /* bachecaSite1: sul server principale la clip va sulla Bacheca del sito, non nel canale */

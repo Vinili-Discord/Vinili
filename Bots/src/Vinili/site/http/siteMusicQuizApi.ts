@@ -6,6 +6,8 @@ const deezer = require("./siteMusicQuizDeezer") as typeof import("./siteMusicQui
 const { buildMusicQuizHub } = require("./siteMusicQuizHub") as typeof import("./siteMusicQuizHub");
 const { SiteDocument, SITE_DOCUMENT_TYPE } =
   require("../../Community/schemas/communitySchemas") as typeof import("../../Community/schemas/communitySchemas");
+const { broadcastSiteMusicQuizChanged } =
+  require("../suggestions/siteSuggestionsBroadcast") as typeof import("../suggestions/siteSuggestionsBroadcast");
 
 const {
   ROUNDS,
@@ -352,7 +354,8 @@ async function handleMusicQuizSessionStartPost(client?, req?, res?) {
     const mode = String(body.mode || "solo").trim() || "solo";
     const loaded = await loadPackTracks(slug);
     if (!loaded) return res.status(404).json({ ok: false, error: "not_found", message: "Quiz non trovato." });
-    const built = await buildRoundsWithArtists(loaded.tracks);
+    const { parseRoundCount } = require("./siteMusicQuizRounds") as typeof import("./siteMusicQuizRounds");
+    const built = await buildRoundsWithArtists(loaded.tracks, parseRoundCount(body.roundCount, ROUNDS));
     const rounds = built ? await refreshPreviews(built) : null;
     if (!rounds || rounds.length < 4) {
       return res.status(400).json({ ok: false, error: "not_enough_tracks", message: "Servono almeno 4 brani con l'anteprima disponibile." });
@@ -515,6 +518,7 @@ async function handleMusicQuizSessionFinishPost(client?, req?, res?) {
       best = Math.max(prev, score);
     }
     sessions.delete(sessionId);
+    if (saved) broadcastSiteMusicQuizChanged("score");
     /* nel server Discord: EXP in base a come è andata (con un tetto al giorno per tutti i quiz) */
     const { claimQuizExp } = require("./siteQuizRewards") as typeof import("./siteQuizRewards");
     const reward = auth.inGuild

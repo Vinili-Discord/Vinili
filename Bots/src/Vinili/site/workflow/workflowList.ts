@@ -34,11 +34,24 @@ async function listStaffWorkflowFromDb(client?, guildId?, queue?, opts: Record<s
   const roleFilter = String(opts.filter || "").trim().toLowerCase();
   if (roleFilter && roleFilter !== "all") {
     if (q === "candidature") {
-      if (roleFilter === "helper" || roleFilter === "partnermanager" || roleFilter === "pm" || roleFilter === "blogger") {
+      if (
+        roleFilter === "helper" ||
+        roleFilter === "partnermanager" ||
+        roleFilter === "pm" ||
+        roleFilter === "blogger" ||
+        roleFilter === "mchelper"
+      ) {
         filter.workflowType = roleFilter === "pm" ? "partnermanager" : roleFilter;
       }
     } else if (q === "appelli") {
-      if (roleFilter === "unban" || roleFilter === "unmute") filter.workflowKind = roleFilter;
+      if (
+        roleFilter === "unban" ||
+        roleFilter === "unmute" ||
+        roleFilter === "mc_unban" ||
+        roleFilter === "mc_unmute"
+      ) {
+        filter.workflowKind = roleFilter;
+      }
     } else if (q === "revisione") {
       if (roleFilter === "server" || roleFilter === "bot") filter.workflowKind = roleFilter;
     } else if (q === "pause") {
@@ -73,8 +86,39 @@ async function listStaffWorkflowFromDb(client?, guildId?, queue?, opts: Record<s
       if (roleFilter === "staff" || roleFilter === "s") filter.workflowKind = "s";
       else if (roleFilter === "pm" || roleFilter === "p" || roleFilter === "partnermanager") {
         filter.workflowKind = "p";
+      } else if (roleFilter === "blogger" || roleFilter === "b") {
+        filter.workflowKind = "b";
       }
     }
+  }
+
+  /* Inbox HS: niente resoconti blogger (e PM se programma archiviato). Cronologia profilo (userId) resta completa. */
+  if (q === "resoconti" && !/^\d{16,22}$/.test(scopedUserId)) {
+    try {
+      const {
+        excludedHighStaffResocontoWorkflowKinds,
+        isResocontoSegmentActiveForHighStaff,
+      } = require("../../Staff/utils/resocontoAccess") as typeof import("../../Staff/utils/resocontoAccess");
+      const excluded = excludedHighStaffResocontoWorkflowKinds();
+      if (excluded.length) {
+        const want = String(filter.workflowKind || "").trim().toLowerCase();
+        if (want && excluded.includes(want)) {
+          /* filtro esplicito su segmento archiviato → lista vuota */
+          filter.workflowKind = "__archived__";
+        } else if (!want) {
+          filter.workflowKind = { $nin: excluded };
+        }
+      }
+      if (
+        (roleFilter === "pm" || roleFilter === "p" || roleFilter === "partnermanager") &&
+        !isResocontoSegmentActiveForHighStaff("pm")
+      ) {
+        filter.workflowKind = "__archived__";
+      }
+      if ((roleFilter === "blogger" || roleFilter === "b") && !isResocontoSegmentActiveForHighStaff("blogger")) {
+        filter.workflowKind = "__archived__";
+      }
+    } catch (_) {}
   }
 
   let weeks = [];

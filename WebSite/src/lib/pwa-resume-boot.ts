@@ -30,6 +30,10 @@ function safePath(path){var raw=String(path||"");if(!raw||raw.charAt(0)!=="/")re
 
 function wantHome(){try{if(sessionStorage.getItem(WANT_HOME_KEY)==="1")return true}catch(e){}try{var raw=localStorage.getItem(WANT_HOME_KEY);if(!raw)return false;var d=null;try{d=JSON.parse(raw)}catch(eP){}var at=Number(d&&d.t)||0;return!at||Date.now()-at<60000}catch(e2){return false}}
 
+/* App desktop Tauri: multi-scheda + ultima_pagina lato nativo. Non riprendere da
+   vc-pwa-resume (localStorage condiviso) o +/Home riaprono la scheda attiva. */
+function isDesktopApp(){try{var id=String(sessionStorage.getItem("vc-pwa-cold-app-id")||"");if(id==="desktop"||id==="kiosk")return true}catch(e){}try{var q=new URLSearchParams(String(location.search||"").replace(/^\\?/,""));var a=String(q.get("app")||"").trim();return a==="desktop"||a==="kiosk"}catch(e2){return false}}
+
 function isColdHome(){try{var ia=Number(sessionStorage.getItem("vc-pwa-inapp-nav")||"0")||0;if(ia>0&&Date.now()-ia<15000){sessionStorage.removeItem("vc-pwa-inapp-nav");return false}}catch(eI){}try{if(window.__vcPwaColdApp)return true;var coldAt=Number(sessionStorage.getItem("vc-pwa-cold-app")||"0")||0;if(coldAt>0&&Date.now()-coldAt<20000)return true}catch(eC){}try{if(/[?&]app=/.test(String(location.search||"")))return true}catch(e){}try{var nav=performance.getEntriesByType&&performance.getEntriesByType("navigation");if(nav&&nav[0]&&nav[0].type==="reload")return false}catch(eN){}try{if(document.referrer){var ref=new URL(document.referrer);var h=String(ref.hostname||"").toLowerCase();if(h==="vinili.xyz"||h==="www.vinili.xyz"||h==="vinili.xyz"||h==="www.vinili.xyz"||h===location.hostname)return false}}catch(eR){}return isPwa()}
 
 function pathOnly(p){return String(p||"/").split("?")[0].split("#")[0].replace(/\\/+$/,"")||"/"}
@@ -48,7 +52,7 @@ if(herePath!=="/"){
   return;
 }
 
-if(wantHome()){try{localStorage.setItem(RESUME_KEY,JSON.stringify({p:"/",t:Date.now()}))}catch(eW){}return}
+if(wantHome()||isDesktopApp()){try{localStorage.setItem(RESUME_KEY,JSON.stringify({p:"/",t:Date.now()}))}catch(eW){}try{sessionStorage.removeItem(WANT_HOME_KEY);localStorage.removeItem(WANT_HOME_KEY)}catch(eWh){}return}
 if(!isColdHome())return;
 
 var data=null;

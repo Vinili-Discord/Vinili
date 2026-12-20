@@ -166,18 +166,35 @@ function buildMultiPanelRichPayload(multi?, options: Record<string, any> = {}) {
   return buildVcRichFromClassicFields({ ...classic, rows });
 }
 
-function resolveLinkedSingles(multi?, bucket?) {
+function isPartnershipTicketTypeArchivedForGuild(guildId?) {
+  try {
+    const { isMainPartnerProgramDisabledForGuild } = require("../../../Vinili/Partner/core/partnerManagerProgramKillSwitch") as typeof import("../../../Vinili/Partner/core/partnerManagerProgramKillSwitch");
+    return isMainPartnerProgramDisabledForGuild(guildId);
+  } catch (_) {
+    return false;
+  }
+}
+
+function resolveLinkedSingles(multi?, bucket?, guildId = null) {
   const byId = new Map((bucket.singles || []).map((s?) => [String(s.id), s]));
+  const hidePartnership = isPartnershipTicketTypeArchivedForGuild(guildId);
   const linked = [];
   for (const id of multi.panelIds || []) {
     const hit: any = byId.get(String(id));
     if (!hit || hit.disabled) continue;
+    if (hidePartnership && String(hit.ticketType || "").toLowerCase() === "partnership") continue;
     linked.push(hit);
   }
   return linked;
 }
 
-function buildSingleComponents(panel?) {
+function buildSingleComponents(panel?, guildId = null) {
+  if (
+    isPartnershipTicketTypeArchivedForGuild(guildId) &&
+    String(panel?.ticketType || "").toLowerCase() === "partnership"
+  ) {
+    return [];
+  }
   const customId = panel.openCustomId || ticketTypeToCustomId(panel.ticketType);
   if (!customId) return [];
   const btn = new ButtonBuilder()
@@ -277,7 +294,13 @@ async function publishSinglePanel(client?, guildId?, panelId?, options: Record<s
   const channel = await resolveChannel(client, panel.channelId);
   if (!channel?.isTextBased?.()) return { ok: false, reason: "invalid_channel" };
 
-  const components = panel.disabled ? [] : buildSingleComponents(panel);
+  if (
+    isPartnershipTicketTypeArchivedForGuild(guildId) &&
+    String(panel.ticketType || "").toLowerCase() === "partnership"
+  ) {
+    return { ok: false, reason: "partnership_archived" };
+  }
+  const components = panel.disabled ? [] : buildSingleComponents(panel, guildId);
   const guild = client?.guilds?.cache?.get?.(String(guildId)) || null;
   const lang = resolveTicketBotLanguage(guildId, guild);
   const editOnly = options.editOnly === true;
@@ -331,7 +354,7 @@ async function publishMultiPanel(client?, guildId?, multiId?, options: Record<st
   const multi = (bucket.multis || []).find((m?) => String(m.id) === String(multiId));
   if (!multi) return { ok: false, reason: "not_found" };
   if (!multi.channelId) return { ok: false, reason: "missing_channel" };
-  const linked = resolveLinkedSingles(multi, bucket);
+  const linked = resolveLinkedSingles(multi, bucket, guildId);
   if (linked.length < 2) return { ok: false, reason: "need_two_panels" };
 
   const channel = await resolveChannel(client, multi.channelId);

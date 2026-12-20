@@ -9,6 +9,7 @@ import { listenChromeOpen } from "@/lib/chrome-open";
 import { usePastHero } from "@/lib/use-past-hero";
 import { Range } from "@/components/ui";
 import { useMediaSession } from "@/lib/media-session";
+import { desktopSetMusicPath, isDesktopApp } from "@/lib/desktop-app";
 import { MiniPlayerPip, usePipPlayer } from "@/components/MiniPlayerPip";
 
 const BOTTOM = "bottom-[max(0.75rem,env(safe-area-inset-bottom))]";
@@ -87,6 +88,14 @@ export function MusicDock({
   useEffect(() => {
     (window as Window & { __vcMusic?: { volume: number; seek: number; duration: number } }).__vcMusic = { volume, seek, duration };
   }, [volume, seek, duration]);
+  useEffect(() => {
+    if (!isDesktopApp() || typeof window === "undefined") return;
+    try {
+      desktopSetMusicPath(`${window.location.pathname}${window.location.search}` || "/");
+    } catch {
+      /* ignore */
+    }
+  }, [on, label]);
   useEffect(() => {
     const onMedia = (e: Event) => {
       const d = (e as CustomEvent).detail;
@@ -282,6 +291,7 @@ export function MusicDock({
     <MiniPlayerPip win={pip.win} label={label} on={on} onToggle={onToggle} seek={seek} />
     <div
       ref={wrap}
+      data-vc-music-dock="1"
       className={cn(
         "scheme-dark fixed right-3 z-[60] sm:right-4",
         BOTTOM,

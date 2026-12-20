@@ -219,7 +219,8 @@ export async function detectPwaAlreadyInstalled(token?: string | null): Promise<
     };
     if (typeof nav.getInstalledRelatedApps === "function") {
       const apps = await nav.getInstalledRelatedApps();
-      if (Array.isArray(apps) && apps.length > 0) {
+      /* l'app Windows dello Store non è la PWA: non va segnata come installata sul telefono/PC */
+      if (Array.isArray(apps) && apps.some((app) => app.platform === "webapp" || (!app.platform && Boolean(app.url)))) {
         markPwaInstalled();
         void syncPwaInstalledToChromePrefs(token);
         return true;

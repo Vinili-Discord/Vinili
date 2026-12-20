@@ -176,51 +176,78 @@ async function ensurePagesProject(token, accountId) {
   return created.result;
 }
 
-async function ensureCustomDomains(token, accountId) {
-  const domains = ["www.vinili.xyz", "vinili.xyz"];
-  const list = await cfApi(token, `/accounts/${accountId}/pages/projects/${PROJECT}/domains`);
-  const have = new Set((list.result || []).map((d) => String(d.name || "").toLowerCase()));
-  for (const name of domains) {
-    if (have.has(name.toLowerCase())) {
-      console.log(`Dominio Pages già collegato: ${name}`);
-      continue;
-    }
+async function ensureCustomDomains(pagesToken, accountId, dnsToken = pagesToken) {
+  const domains = [
+    "www.vinili.xyz",
+    "vinili.xyz",
+    "store.vinili.xyz",
+    "shop.vinili.xyz",
+    "minecraft.vinili.xyz",
+    "appeal.vinili.xyz",
+    "vota.vinili.xyz",
+    "regolamento.vinili.xyz",
+  ];
+  if (pagesToken) {
     try {
-      await cfApi(token, `/accounts/${accountId}/pages/projects/${PROJECT}/domains`, {
-        method: "POST",
-        body: { name },
-      });
-      console.log(`Dominio Pages aggiunto: ${name}`);
+      const list = await cfApi(pagesToken, `/accounts/${accountId}/pages/projects/${PROJECT}/domains`);
+      const have = new Set((list.result || []).map((d) => String(d.name || "").toLowerCase()));
+      for (const name of domains) {
+        if (have.has(name.toLowerCase())) {
+          console.log(`Dominio Pages già collegato: ${name}`);
+          continue;
+        }
+        try {
+          await cfApi(pagesToken, `/accounts/${accountId}/pages/projects/${PROJECT}/domains`, {
+            method: "POST",
+            body: { name },
+          });
+          console.log(`Dominio Pages aggiunto: ${name}`);
+        } catch (e) {
+          console.warn(`Dominio ${name}: ${e.message}`);
+        }
+      }
     } catch (e) {
-      console.warn(`Dominio ${name}: ${e.message}`);
+      console.warn(`Pages domains: ${e.message}`);
     }
   }
 
-  /* DNS: CNAME www → project.pages.dev (proxied). Apex: CNAME flattening se possibile. */
+  /* DNS: CNAME www/store/shop/minecraft/appeal/vota/regolamento → project.pages.dev (proxied). */
+  const zoneTok = dnsToken || pagesToken;
+  if (!zoneTok) return;
   try {
-    const zones = await cfApi(token, `/zones?name=vinili.xyz`);
+    const zones = await cfApi(zoneTok, `/zones?name=vinili.xyz`);
     const zoneId = zones?.result?.[0]?.id;
-    if (!zoneId) return;
+    if (!zoneId) {
+      console.warn("DNS: zona vinili.xyz non visibile con CF_ZONE_DNS_TOKEN (collega CNAME in Dashboard).");
+      return;
+    }
     const target = `${PROJECT}.pages.dev`;
-    const recs = await cfApi(token, `/zones/${zoneId}/dns_records?type=CNAME&name=www.vinili.xyz`);
-    const www = recs?.result?.[0];
-    if (www && String(www.content).toLowerCase() === target.toLowerCase()) {
-      console.log("DNS www già → Pages");
-    } else if (www) {
-      await cfApi(token, `/zones/${zoneId}/dns_records/${www.id}`, {
-        method: "PATCH",
-        body: { type: "CNAME", name: "www", content: target, proxied: true },
-      });
-      console.log(`DNS www aggiornato → ${target}`);
-    } else {
-      await cfApi(token, `/zones/${zoneId}/dns_records`, {
-        method: "POST",
-        body: { type: "CNAME", name: "www", content: target, proxied: true },
-      });
-      console.log(`DNS www creato → ${target}`);
+    for (const name of ["www", "store", "shop", "minecraft", "appeal", "vota", "regolamento"]) {
+      const fqdn = `${name}.vinili.xyz`;
+      try {
+        const recs = await cfApi(zoneTok, `/zones/${zoneId}/dns_records?type=CNAME&name=${fqdn}`);
+        const row = recs?.result?.[0];
+        if (row && String(row.content).toLowerCase() === target.toLowerCase()) {
+          console.log(`DNS ${name} già → Pages`);
+        } else if (row) {
+          await cfApi(zoneTok, `/zones/${zoneId}/dns_records/${row.id}`, {
+            method: "PATCH",
+            body: { type: "CNAME", name, content: target, proxied: true },
+          });
+          console.log(`DNS ${name} aggiornato → ${target}`);
+        } else {
+          await cfApi(zoneTok, `/zones/${zoneId}/dns_records`, {
+            method: "POST",
+            body: { type: "CNAME", name, content: target, proxied: true },
+          });
+          console.log(`DNS ${name} creato → ${target}`);
+        }
+      } catch (e) {
+        console.warn(`DNS ${name}: ${e.message}`);
+      }
     }
   } catch (e) {
-    console.warn(`DNS www: ${e.message} (collega a mano in Dashboard → Pages → Custom domains)`);
+    console.warn(`DNS: ${e.message} (collega a mano in Dashboard → Pages → Custom domains)`);
   }
 }
 
@@ -290,11 +317,12 @@ function publishPages() {
       process.exit(r.status || 1);
     }
 
-    /* DNS www/apex → *.pages.dev (gestito a parte con CF_ZONE_DNS_TOKEN). */
-    const dnsTok = String(process.env.CF_ZONE_DNS_TOKEN || token || "").trim();
-    if (dnsTok) {
+    /* Pages domains: token account; DNS zona: CF_ZONE_DNS_TOKEN (spesso separato). */
+    const pagesTok = String(process.env.CLOUDFLARE_API_TOKEN || process.env.CF_API_TOKEN || token || "").trim();
+    const dnsTok = String(process.env.CF_ZONE_DNS_TOKEN || "").trim() || pagesTok;
+    if (pagesTok || dnsTok) {
       try {
-        await ensureCustomDomains(dnsTok, account);
+        await ensureCustomDomains(pagesTok || dnsTok, account, dnsTok || pagesTok);
       } catch (e) {
         console.warn(`Domini/DNS: ${e.message}`);
       }

@@ -57,6 +57,60 @@ function getRecentActivityStats(activityScopeKey?, windowMs?) {
   return { count, uniqueUsers, avgPerUser };
 }
 
+/** Autori dei messaggi recenti (per gate fazioni SW). */
+function getRecentActivityUserIds(activityScopeKey?, windowMs?) {
+  if (!activityScopeKey) return { count: 0, userIds: [] };
+  const safeWindowMs = Math.max(60 * 1000, Number(windowMs || 30 * 60 * 1000));
+  const now = Date.now();
+  const list = recentMessages.get(activityScopeKey) || [];
+  const cutoff = now - safeWindowMs;
+  const trimmed = [];
+  const set = new Set();
+  for (const raw of list) {
+    const e = normalizeActivityEntry(raw);
+    if (!e || e.t < cutoff) continue;
+    trimmed.push(e);
+    if (e.u) set.add(String(e.u));
+  }
+  recentMessages.set(activityScopeKey, trimmed);
+  return { count: trimmed.length, userIds: [...set] };
+}
+
+/**
+ * Stats solo per autori ammessi (es. smistati SW).
+ * Allowlist vuota / assente = zero (fail-closed: non contare “tutti” per sbaglio).
+ */
+function getRecentActivityStatsForUsers(activityScopeKey?, windowMs?, allowedUserIds?) {
+  if (!activityScopeKey) return { count: 0, uniqueUsers: 0, avgPerUser: 0, userIds: [] };
+  const allow =
+    allowedUserIds instanceof Set
+      ? allowedUserIds
+      : new Set((Array.isArray(allowedUserIds) ? allowedUserIds : []).map((u) => String(u || "").trim()).filter(Boolean));
+  if (!allow.size) return { count: 0, uniqueUsers: 0, avgPerUser: 0, userIds: [] };
+  const safeWindowMs = Math.max(60 * 1000, Number(windowMs || 30 * 60 * 1000));
+  const now = Date.now();
+  const list = recentMessages.get(activityScopeKey) || [];
+  const cutoff = now - safeWindowMs;
+  const kept = [];
+  const trimmed = [];
+  for (const raw of list) {
+    const e = normalizeActivityEntry(raw);
+    if (!e || e.t < cutoff) continue;
+    trimmed.push(e);
+    if (!e.u || !allow.has(String(e.u))) continue;
+    kept.push(e);
+  }
+  recentMessages.set(activityScopeKey, trimmed);
+  const set = new Set();
+  for (const e of kept) {
+    if (e.u) set.add(String(e.u));
+  }
+  const count = kept.length;
+  const uniqueUsers = Math.max(0, Math.min(count, set.size));
+  const avgPerUser = uniqueUsers > 0 ? count / uniqueUsers : 0;
+  return { count, uniqueUsers, avgPerUser, userIds: [...set] };
+}
+
 function getTimeFactorAdaptive(at?, client?) {
   const h = getMinigameRomeTime(new Date(), client).hour;
   const nightStart = Number(at.nightHourStart ?? 2);
@@ -204,6 +258,29 @@ async function backfillRecentChatActivityFromHistory(client?, cfg?) {
     warnMinigame(err);
     return { ok: false, count: 0 };
   }
+  const swLive = Boolean(cfg?.starWarsEventLive);
+  let sortedOnly = null;
+  if (swLive) {
+    try {
+      const {
+        isStarWarsSortedParticipant,
+      } = require("../../../../archivio/starwars/src/Vinili/Services/Community/starWarsDiscordMinigamesService") as typeof import("../../../../archivio/starwars/src/Vinili/Services/Community/starWarsDiscordMinigamesService");
+      const guildId = String(cfg?.guildId || channel?.guildId || "").trim();
+      const uniq = new Set();
+      for (const msg of fetched.values()) {
+        const uid = msg?.author?.bot ? "" : String(msg?.author?.id || "").trim();
+        if (uid) uniq.add(uid);
+      }
+      sortedOnly = new Set();
+      for (const uid of uniq) {
+        if (await isStarWarsSortedParticipant(client, guildId, uid)) sortedOnly.add(uid);
+      }
+    } catch (err) {
+      warnMinigame(err);
+      /* fail-closed in SW: senza gate smistati non backfillare rumore */
+      return { ok: false, count: 0 };
+    }
+  }
   const entries = [];
   for (const msg of fetched.values()) {
     if (!msg || msg.author?.bot) continue;
@@ -211,6 +288,7 @@ async function backfillRecentChatActivityFromHistory(client?, cfg?) {
     if (!t || t < cutoff) continue;
     const uid = msg.author?.id != null ? String(msg.author.id).trim() : null;
     if (!uid) continue;
+    if (sortedOnly && !sortedOnly.has(uid)) continue;
     entries.push({ t, u: uid });
   }
   entries.sort((a?, b?) => a.t - b.t);
@@ -262,4 +340,20 @@ function getRecentQuestionKey(questionKey?) {
   return String(questionKey || "").trim().toLowerCase();
 }
 
-export = { lastSentAtByChannel, getActivityWindowMs, getMinMessages, getRecentActivityStats, computeAdaptiveMinMessages, isReadyByActivity, assessFreshSpawnChatActivity, getActivityScopeKey, recordActivity, backfillRecentChatActivityFromHistory, isFailsafeDue, canCountMessageForActivity, getRecentQuestionKey };
+export = {
+  lastSentAtByChannel,
+  getActivityWindowMs,
+  getMinMessages,
+  getRecentActivityStats,
+  getRecentActivityUserIds,
+  getRecentActivityStatsForUsers,
+  computeAdaptiveMinMessages,
+  isReadyByActivity,
+  assessFreshSpawnChatActivity,
+  getActivityScopeKey,
+  recordActivity,
+  backfillRecentChatActivityFromHistory,
+  isFailsafeDue,
+  canCountMessageForActivity,
+  getRecentQuestionKey,
+};

@@ -120,7 +120,7 @@ export function EmbedTab({ listing }: { listing: BoardListing }) {
             <ExternalLink className="size-3.5 opacity-60" />
           </a>
           <SmartLink
-            href={page(`/vetrina/scheda/?slug=${encodeURIComponent(listing.slug)}`)}
+            href={page(`/vetrina/?t=scheda&slug=${encodeURIComponent(listing.slug)}`)}
             className="inline-flex items-center gap-1.5 rounded-full bg-crema/8 px-4 py-2 text-sm font-semibold text-crema/80 ring-1 ring-sand/20 hover:bg-crema/12"
           >
             Vedi la scheda
@@ -142,7 +142,7 @@ export function EmbedTab({ listing }: { listing: BoardListing }) {
             </li>
           </ol>
           <SmartLink
-            href={page(`/vetrina/modifica/?id=${encodeURIComponent(listing.id)}&tab=bump`)}
+            href={page(`/vetrina/?t=modifica&id=${encodeURIComponent(listing.id)}&tab=bump`)}
             className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-caramel/15 px-4 py-2 text-sm font-semibold text-ember ring-1 ring-caramel/30 hover:bg-caramel/25"
           >
             Apri impostazioni Bump
@@ -154,7 +154,7 @@ export function EmbedTab({ listing }: { listing: BoardListing }) {
           text="Collega un server di supporto in Connessioni, poi lì attiva Bump sulla scheda server (se in vetrina) e metti questo widget nella bio del bot."
         >
           <SmartLink
-            href={page(`/vetrina/modifica/?id=${encodeURIComponent(listing.id)}&tab=connessioni`)}
+            href={page(`/vetrina/?t=modifica&id=${encodeURIComponent(listing.id)}&tab=connessioni`)}
             className="inline-flex items-center gap-1.5 rounded-full bg-crema/8 px-4 py-2 text-sm font-semibold text-crema/80 ring-1 ring-sand/20 hover:bg-crema/12"
           >
             Vai a Connessioni

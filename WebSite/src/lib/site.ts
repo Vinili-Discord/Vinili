@@ -1,8 +1,42 @@
 // Dati condivisi del sito: link, sezioni, testi. Un solo posto da aggiornare.
 
+import { PARTNER_MANAGER_CANDIDATURE_ENABLED } from "@/lib/applications";
 import { isAlberoSeason, isPropositiSeason, isWrappedSeason, isWrappedSeasonLive } from "@/lib/site-effects";
 
 export const SITE_ORIGIN = "https://www.vinili.xyz";
+/** Host brand Minecraft (negozio). Alias storici: store/shop. */
+export const MINECRAFT_ORIGIN = "https://minecraft.vinili.xyz";
+export const STORE_ORIGIN = "https://store.vinili.xyz";
+export const SHOP_ORIGIN = "https://shop.vinili.xyz";
+/** Host dedicato appelli Minecraft. */
+export const APPEAL_ORIGIN = "https://appeal.vinili.xyz";
+/** Host dedicato voto liste Minecraft. */
+export const VOTA_ORIGIN = "https://vota.vinili.xyz";
+/** Host dedicato regolamento Minecraft. */
+export const REGOLAMENTO_ORIGIN = "https://regolamento.vinili.xyz";
+
+const MC_HOST_RE =
+  /^(minecraft|www\.minecraft|store|www\.store|shop|www\.shop|appeal|www\.appeal|vota|www\.vota|regolamento|www\.regolamento)\.vinili\.xyz$/i;
+
+/** Host sito Minecraft (minecraft/store/shop/appeal/vota/regolamento, anche www.*). Cookie Domain=.vinili.xyz. */
+export function isMcStoreHost(hostname?: string | null): boolean {
+  return MC_HOST_RE.test(String(hostname || "").trim());
+}
+
+/** Solo appeal.* → landing appelli. */
+export function isMcAppealHost(hostname?: string | null): boolean {
+  return /^(appeal|www\.appeal)\.vinili\.xyz$/i.test(String(hostname || "").trim());
+}
+
+/** Solo vota.* → landing voto liste. */
+export function isMcVoteHost(hostname?: string | null): boolean {
+  return /^(vota|www\.vota)\.vinili\.xyz$/i.test(String(hostname || "").trim());
+}
+
+/** Solo regolamento.* → landing regole MC. */
+export function isMcRegolamentoHost(hostname?: string | null): boolean {
+  return /^(regolamento|www\.regolamento)\.vinili\.xyz$/i.test(String(hostname || "").trim());
+}
 /**
  * Host API stabile (VPS nginx → site-api:3020). Path: `/webhooks/site-*`, alias `/v1/site-*`, `/health`.
  * `USE_API_ORIGIN` + `apiUrl` / boot fetch in `@/lib/api` spostano il traffico qui.
@@ -45,13 +79,30 @@ export const SOCIAL_LINKS = [
   { id: "tiktok", label: "TikTok", href: "https://www.tiktok.com/@vinili.ds" },
 ] as const;
 
+/**
+ * Quando dashboard e vetrina saranno aperte a tutti, metti `true`:
+ * sblocca anche recensioni + feedback (nav, explore, homepage).
+ */
+export const DASHBOARD_VETRINA_PUBLIC = false;
+
+/**
+ * Sotto-voci Network Bot + Minecraft (recensioni/feedback):
+ * pubbliche per tutti se true; altrimenti solo high staff.
+ */
+export const NETWORK_BOT_MC_PUBLIC = false;
+
+/** Bot/MC Network: aperti a tutti oppure solo high staff in preview. */
+export function networkBotMcUnlocked(highStaff?: boolean | null): boolean {
+  return NETWORK_BOT_MC_PUBLIC || Boolean(highStaff);
+}
+
 /** labelKey / hintKey → `t()` da `@/lib/i18n` (shell chrome). */
 export type NavLink = {
   labelKey: string;
   href: string;
   hintKey?: string;
-  /** SOON blur: highStaff | evento | albero | wrapped | propositi */
-  gate?: "highStaff" | "evento" | "albero" | "wrapped" | "propositi";
+  /** SOON blur: highStaff | evento | albero | wrapped | propositi | dashVetrina */
+  gate?: "highStaff" | "evento" | "albero" | "wrapped" | "propositi" | "dashVetrina";
   /** bollino «Novità» sulla voce e «!» sul gruppo, solo per chi la può aprire */
   isNew?: boolean;
   /** bollino rosso «Aperto» (es. candidature) */
@@ -63,6 +114,7 @@ export function navLinkLocked(
   l: NavLink,
   opts: { highStaff?: boolean; eventoNavOpen?: boolean } = {},
 ): boolean {
+  if (l.gate === "dashVetrina") return !DASHBOARD_VETRINA_PUBLIC;
   if (l.gate === "highStaff") return !opts.highStaff;
   if (l.gate === "evento") return !opts.eventoNavOpen;
   /* Albero / Wrapped / Propositi: pubblici in stagione; fuori stagione solo high staff (link normali, niente SOON). */
@@ -82,7 +134,7 @@ export function navLinkSeasonLive(l: NavLink, now = new Date()): boolean {
   return false;
 }
 
-/** Chi ha già staff + PM + blogger non vede il bollino «Aperte» sulle candidature. */
+/** Chi ha già tutti i percorsi candidatura aperti non vede il bollino «Aperte». */
 export type NavOpenBadgeTracks = {
   hasStaffTrack?: boolean;
   isPm?: boolean;
@@ -90,7 +142,10 @@ export type NavOpenBadgeTracks = {
 } | null;
 
 export function candidatureTracksComplete(tracks?: NavOpenBadgeTracks): boolean {
-  return Boolean(tracks?.hasStaffTrack && tracks?.isPm && tracks?.isBlogger);
+  if (!tracks?.hasStaffTrack || !tracks?.isBlogger) return false;
+  /* PM archiviato: basta staff + blogger (non serve più isPm). */
+  if (!PARTNER_MANAGER_CANDIDATURE_ENABLED) return true;
+  return Boolean(tracks.isPm);
 }
 
 /** Bollino rosso fisso «Aperto» (candidature, ecc.). */
@@ -150,8 +205,6 @@ export type NavGroup = { labelKey: string; links: NavLink[] };
 /** Catalogo percorsi (sitemap e smart 404). Non è un gate: `page()` è sempre un link interno. */
 export const REACT_PAGES = new Set([
   "/",
-  "/chi-siamo/",
-  "/server-discord-italiano/",
   "/faq/",
   "/regole/",
   "/wiki/",
@@ -165,6 +218,8 @@ export const REACT_PAGES = new Set([
   "/ruoli/",
   "/donazioni/",
   "/sponsor/",
+  "/store/",
+  "/play/",
   "/user/",
   "/profilo/",
   "/feedback/",
@@ -174,65 +229,26 @@ export const REACT_PAGES = new Set([
   "/bacheca/",
   "/candidature/",
   "/appelli/",
+  "/vota/",
+  "/sanzioni/",
   "/tickets/",
-  "/wordle/",
-  "/wordle/quattro/",
-  "/music-quiz/",
-  "/music-quiz/crea/",
-  "/music-quiz/pack/",
-  "/music-quiz/party/",
   "/quiz/",
-  "/quiz/numeri/",
-  "/quiz/numeri/gioca/",
-  "/quiz/angle/",
-  "/quiz/canzone/",
-  "/quiz/copertina/",
-  "/puzzle/",
   "/evento/",
-  "/evento/accademia/",
-  "/evento/gara/",
-  "/evento/miniera/",
+
   "/privacy/",
   "/cookie/",
   "/terms/",
   "/copyright/",
   "/dati/",
   "/vetrina/",
-  "/vetrina/bot/",
-  "/vetrina/server/",
-  "/vetrina/scheda/",
-  "/vetrina/invia/",
-  "/vetrina/le-mie/",
-  "/vetrina/vota/",
-  "/vetrina/mod/",
-  "/vetrina/linee-guida-recensioni/",
+  "/vetrina/embed/",
+
   "/seratafilm/",
-  "/seratafilm/grazie/",
-  "/seratafilm/accesso-richiesto/",
   "/notifications/",
   "/app/",
   "/personalizza/",
   "/dashboard/",
-  "/dashboard/server/",
-  "/dashboard/guild/",
-  "/dashboard/faq/",
-  "/dashboard/feedback/",
-  "/dashboard/recensioni/",
-  "/dashboard/transcript/",
-  "/dashboard/premium/",
-  "/dashboard/premium/crediti/",
-  "/dashboard/premium/vantaggi/",
-  "/dashboard/profilo/",
-  "/dashboard/profilo/abbonamento/",
   "/staff/",
-  "/staff/compiti/",
-  "/staff/gestione/",
-  "/staff/guida/",
-  "/staff/pause/",
-  "/staff/pm/",
-  "/staff/punti-tolti/",
-  "/staff/inbox/",
-  "/staff/profilo/",
 ]);
 /** Percorso interno con slash finale (`trailingSlash`), query e hash invariati. */
 export function page(path: string): string {
@@ -328,8 +344,8 @@ export const LEGAL: NavLink[] = [
   { labelKey: "footer.privacy", href: page("/privacy/") },
   { labelKey: "footer.cookies", href: page("/cookie/") },
   { labelKey: "footer.yourData", href: page("/dati/") },
-  { labelKey: "footer.guidelines", href: page("/vetrina/linee-guida-recensioni/") },
-  { labelKey: "footer.about", href: page("/chi-siamo/") },
+  { labelKey: "footer.guidelines", href: page("/vetrina/?t=linee-guida") },
+
 ];
 
 export const COPYRIGHT_HREF = page("/copyright/");

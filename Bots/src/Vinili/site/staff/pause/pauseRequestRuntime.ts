@@ -14,7 +14,9 @@ const PAUSE_REQUEST_ROLE_IDS = [
   IDs.roles.Staff,
   IDs.roles.SeniorModerator,
   IDs.roles.Director,
-  IDs.roles.HighStaff,
+  IDs.roles.Admin,
+  IDs.roles.Manager,
+  IDs.roles.Founder,
 ].filter(Boolean);
 
 /** "oggi" in ora di Roma (non UTC: tra mezzanotte e l'una sarebbe ancora ieri) */

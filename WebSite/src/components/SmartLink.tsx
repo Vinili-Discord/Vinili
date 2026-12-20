@@ -7,6 +7,7 @@ import { useEffect, useState, type ComponentProps, type MouseEvent, type Pointer
 import { useDeviceFx } from "@/components/effects/DeviceFxProvider";
 import { reportSiteEvent } from "@/lib/site-report";
 import { navProbeSnapshot, startNavProbe } from "@/lib/nav-probe";
+import { rewriteHubLegacyHref } from "@/lib/hub-legacy";
 import { stripLocale, useUrlLocale, withLocale } from "@/lib/locale-path";
 import { isDiscordActivity } from "@/lib/discordActivity";
 import { markNavigation } from "@/lib/device-fx";
@@ -43,6 +44,20 @@ function pathKey(href: string) {
     return `${p}${u.search}${u.hash}`;
   } catch {
     return href;
+  }
+}
+
+/** Stesso path HTML, solo `?` / `#` diversi → tab hub, non nuova pagina. */
+function samePathQueryOnly(a: string, b: string): boolean {
+  try {
+    const origin = typeof location !== "undefined" ? location.origin : "https://www.vinili.xyz";
+    const ua = new URL(a, origin);
+    const ub = new URL(b, origin);
+    const pa = withTrailingSlash(stripLocale(ua.pathname || "/"));
+    const pb = withTrailingSlash(stripLocale(ub.pathname || "/"));
+    return pa === pb && (ua.search !== ub.search || ua.hash !== ub.hash);
+  } catch {
+    return false;
   }
 }
 
@@ -159,9 +174,12 @@ export function SmartLink({ href: rawHref, onClick, onPointerDown, ...rest }: Pr
   const prefetch = usePrefetchOnce();
   const router = useRouter();
   const urlLocale = useUrlLocale();
-  /* soft-nav Next = path italiano; href “vero” con lingua per hard load / nuova scheda */
-  const bare = rawHref.startsWith("/") ? withTrailingSlash(stripLocale(rawHref)) : rawHref;
-  const hrefLocale = rawHref.startsWith("/") ? withLocale(bare, urlLocale) : rawHref;
+  /* soft-nav Next = path italiano; href “vero” con lingua per hard load / nuova scheda.
+   * Prima togli lingua, poi path legacy hub → ?t= (così SoftLink non apre stub come pagine). */
+  const stripped = rawHref.startsWith("/") ? stripLocale(rawHref) : rawHref;
+  const rewritten = stripped.startsWith("/") ? rewriteHubLegacyHref(stripped) : stripped;
+  const bare = rewritten.startsWith("/") ? withTrailingSlash(rewritten) : rewritten;
+  const hrefLocale = rewritten.startsWith("/") ? withLocale(bare, urlLocale) : rewritten;
   const href = bare;
 
   if (!href.startsWith("/")) {
@@ -180,6 +198,31 @@ export function SmartLink({ href: rawHref, onClick, onPointerDown, ...rest }: Pr
     if (destKey === fromKey) return;
 
     clearSoftFallback();
+
+    /*
+     * Hub tab (`/dashboard/?t=`, `/vetrina/?t=scheda`, `/quiz/?view=`…): stesso HTML, solo query.
+     * Hard-nav / fallback SoftLink ricaricano tutta la pagina — qui solo router.replace.
+     */
+    const fromHere = `${location.pathname}${location.search}${location.hash}`;
+    if (samePathQueryOnly(destSoft, fromHere)) {
+      e.preventDefault();
+      markNavigation();
+      try {
+        sessionStorage.setItem("vc-pwa-inapp-nav", String(Date.now()));
+      } catch {
+        /* ignore */
+      }
+      try {
+        router.replace(destSoft, { scroll: false });
+      } catch {
+        try {
+          window.history.replaceState(null, "", destSoft);
+        } catch {
+          /* ignore */
+        }
+      }
+      return;
+    }
 
     /* Ancore (#articolo): soft-nav Next spesso non scrolla.
        Hard load sul path italiano (export statico): /it/terms/ su Pages può rompersi. */

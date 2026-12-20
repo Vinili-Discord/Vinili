@@ -103,6 +103,12 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
             <uap3:Host Name="vinili.xyz" />
             <uap3:Host Name="www.vinili.xyz" />
             <uap3:Host Name="beta.vinili.xyz" />
+            <uap3:Host Name="minecraft.vinili.xyz" />
+            <uap3:Host Name="store.vinili.xyz" />
+            <uap3:Host Name="shop.vinili.xyz" />
+            <uap3:Host Name="appeal.vinili.xyz" />
+            <uap3:Host Name="vota.vinili.xyz" />
+            <uap3:Host Name="regolamento.vinili.xyz" />
             <uap3:Host Name="vinili.it" />
             <uap3:Host Name="www.vinili.it" />
             <uap3:Host Name="viniliecaffe.it" />

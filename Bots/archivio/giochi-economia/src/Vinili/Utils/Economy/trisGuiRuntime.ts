@@ -52,14 +52,22 @@ function betStep(cfg?) {
   return Math.max(1, Math.floor(Number(cfg?.minBet) || 5));
 }
 
-function makeSession({ ownerId, guildId, bet, cfg, playerName, mode = "bot", opponentId = "", opponentName = "Rivale" }) {
+function makeSession({ ownerId, guildId, bet, cfg, playerName, mode = "bot", opponentId = "", opponentName = "Rivale", currency = null, client = null }) {
   const isPvp = mode === "pvp";
+  let cur = currency;
+  try {
+    const { defaultBetCurrency, resolveBetCurrency } = require("../../Services/Community/activeEconomyService") as typeof import("../../Services/Community/activeEconomyService");
+    cur = resolveBetCurrency(currency || defaultBetCurrency(client), client);
+  } catch {
+    cur = currency || "caffe";
+  }
   return {
     mode: isPvp ? "pvp" : "bot",
     ownerId: String(ownerId || ""),
     opponentId: String(opponentId || ""),
     guildId: String(guildId || ""),
     bet: clampBet(bet, cfg),
+    currency: cur,
     playerName: String(playerName || "Tu").trim() || "Tu",
     opponentName: String(opponentName || "Rivale").trim() || "Rivale",
     phase: isPvp ? "pending" : "idle",
@@ -379,7 +387,17 @@ async function settlePvpRound(client?, guild?, session?, winnerMark?, actorId?) 
   if (winnerMark === "draw") draw = true;
   else if (winnerMark === PLAYER) winnerId = session.ownerId;
   else if (winnerMark === BOT) winnerId = session.opponentId;
-  const settled = await settleTrisPvp(client, guild, session.ownerId, session.opponentId, winnerId, draw, session.wager, actorId);
+  const settled = await settleTrisPvp(
+    client,
+    guild,
+    session.ownerId,
+    session.opponentId,
+    winnerId,
+    draw,
+    session.wager,
+    actorId,
+    session.currency,
+  );
   if (!settled.ok) return { ok: false, message: settled.message };
   settled.challengerId = session.ownerId;
   settled.opponentId = session.opponentId;
@@ -396,8 +414,9 @@ async function settlePvpRound(client?, guild?, session?, winnerMark?, actorId?) 
 async function refundLockedPvpStakes(client?, session?, actorId?, reason?) {
   if (!session.stakesLocked) return { ok: true, amount: 0 };
   const amount = Math.max(0, Math.floor(Number(session.wager || session.bet) || 0));
-  await refundTrisPvpStake(client, session.guildId, session.ownerId, amount || session.bet, actorId, reason);
-  await refundTrisPvpStake(client, session.guildId, session.opponentId, amount || session.bet, actorId, reason);
+  const why = String(reason || "tris: rimborso pvp");
+  await refundTrisPvpStake(client, session.guildId, session.ownerId, amount || session.bet, actorId, session.currency, why);
+  await refundTrisPvpStake(client, session.guildId, session.opponentId, amount || session.bet, actorId, session.currency, why);
   session.stakesLocked = false;
   return { ok: true, amount: amount || Math.max(0, Math.floor(Number(session.bet) || 0)) };
 }
@@ -519,8 +538,17 @@ async function acceptPvpChallenge(client?, interaction?, session?, cfg?) {
     actionLabel: "le sfide PvP",
   });
   if (!houseGate.ok) return { ok: false, message: houseGate.message };
-  const locked = await lockTrisPvpStakes(client, interaction.guild, session.ownerId, session.opponentId, session.bet, opponentId);
+  const locked = await lockTrisPvpStakes(
+    client,
+    interaction.guild,
+    session.ownerId,
+    session.opponentId,
+    session.bet,
+    opponentId,
+    session.currency,
+  );
   if (!locked.ok) return locked;
+  if (locked.currency) session.currency = locked.currency;
   session.stakesLocked = true;
   session.wager = locked.amount;
   session.board = emptyBoard();

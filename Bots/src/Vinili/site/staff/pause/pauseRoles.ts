@@ -7,26 +7,26 @@ const STAFF_ROLE_PRIORITY = [
   IDs.roles.Founder,
   IDs.roles.Manager,
   IDs.roles.Admin,
+  IDs.roles.Staff,
   IDs.roles.Director,
-  IDs.roles.HighStaff,
   IDs.roles.SeniorModerator,
   IDs.roles.Mod,
   IDs.roles.Helper,
-  IDs.roles.Staff,
   IDs.roles.PartnerManager,
 ].filter(Boolean);
 
 const PAUSE_ROLE_LIMITS = {
+  Staff: 2,
+  /* Legacy gradi medi → stesso tetto Staff. */
   Helper: 2,
   Mod: 2,
   "Senior Moderator": 2,
   SeniorModerator: 2,
-  Director: 1,
+  Director: 2,
   HighStaff: 1,
   Admin: 1,
   Manager: 1,
   Founder: 1,
-  Staff: null,
   PartnerManager: null,
 };
 const PAUSE_ROLE_STAFF = "Staff";
@@ -36,7 +36,6 @@ const STAFF_RANK_LIMIT_KEY_BY_ROLE_ID = {
   [String(IDs.roles.Helper || "")]: "Helper",
   [String(IDs.roles.Mod || "")]: "Mod",
   [String(IDs.roles.SeniorModerator || "")]: "SeniorModerator",
-  [String(IDs.roles.HighStaff || "")]: "HighStaff",
   [String(IDs.roles.Director || "")]: "Director",
   [String(IDs.roles.Admin || "")]: "Admin",
   [String(IDs.roles.Manager || "")]: "Manager",

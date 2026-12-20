@@ -118,7 +118,19 @@ function buildDeferredStartupTasks(client?, primaryScheduler?, engagementTick?, 
     {
       label: "sync partner description cache",
       weight: 16,
-      enabled: startupEnabled(primaryScheduler && (fullSync || shouldRunMediumStartup("partner-desc")), true),
+      enabled: startupEnabled(
+        primaryScheduler &&
+          (fullSync || shouldRunMediumStartup("partner-desc")) &&
+          (() => {
+            try {
+              const { isMainPartnerProgramEnabled } = require("../../../Partner/core/partnerManagerProgramKillSwitch") as typeof import("../../../Partner/core/partnerManagerProgramKillSwitch");
+              return isMainPartnerProgramEnabled();
+            } catch (_) {
+              return true;
+            }
+          })(),
+        true,
+      ),
       run: async () => {
         await syncPartnerDescription(client);
         markMediumStartup("partner-desc");

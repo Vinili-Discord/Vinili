@@ -203,7 +203,11 @@ function scheduleDiscadiaVoteReminder(client?, guildId?, userId?, lastVoteAt?, v
   discadiaVoteTimers.set(key, timer);
 }
 
-/** Dopo downtime lungo: non floodare reminder scaduti — marca silenzioso e basta. */
+/**
+ * Solo reminder «fossili» (oltre un intero ciclo cooldown): silenzia senza inviare.
+ * Prima (rebrand 10/12) il taglio era 2h → a ogni restart/sweep un po’ in ritardo
+ * molti promemoria sparivano «a caso» senza DM/push.
+ */
 async function markVoteReminderSilent(guildId?, userId?, voteListing?) {
   const gid = String(guildId || "").trim();
   const uid = String(userId || "").trim();
@@ -221,12 +225,16 @@ async function markVoteReminderSilent(guildId?, userId?, voteListing?) {
   ).catch(() => null);
 }
 
+/** Quanto ritardo tolleriamo ancora inviando: 1 ciclo cooldown (min 12h, max 36h). */
+function voteReminderLateGraceMs(client?, voteListing?) {
+  const cooldownMs = getVoteCooldownMs(client, voteListing);
+  return Math.min(36 * 60 * 60 * 1000, Math.max(12 * 60 * 60 * 1000, cooldownMs));
+}
+
 async function restorePendingVoteReminders(client?) {
   const enabled = client?.config?.discadiaVoteReminder?.enabled;
   if (!enabled) return;
 
-  /* Solo reminder ancora «in orario» (≤2h di ritardo). Oltre: niente catch-up di massa al boot. */
-  const SEND_IMMEDIATELY_IF_LATE_MS = 2 * 60 * 60 * 1000;
   let docs = [];
   const mainGuildId = String(IDs.guilds.main || "").trim();
   if (!mainGuildId) return;
@@ -266,30 +274,25 @@ async function restorePendingVoteReminders(client?) {
       if (!Number.isFinite(lastVoteAt.getTime())) continue;
       if (!shouldSendVoteReminderForListing(state, listing, getVoteCooldownMs(client, listing))) continue;
       const cooldownMs = getVoteCooldownMs(client, listing);
+      const graceMs = voteReminderLateGraceMs(client, listing);
 
       const targetTime = lastVoteAt.getTime() + cooldownMs;
       const lateBy = Date.now() - targetTime;
 
-      if (lateBy <= 0) {
+      if (lateBy <= graceMs) {
         scheduleDiscadiaVoteReminder(client, guildId, userId, lastVoteAt, listing);
         scheduled += 1;
         continue;
       }
 
-      if (lateBy <= SEND_IMMEDIATELY_IF_LATE_MS) {
-        scheduleDiscadiaVoteReminder(client, guildId, userId, lastVoteAt, listing);
-        scheduled += 1;
-        continue;
-      }
-
-      /* late > 2h: silenzia (prima sparava a raffica con jitter 5–15 min dopo ogni restart lungo) */
+      /* oltre un ciclo intero: silenzia (evita flood post-downtime di giorni) */
       await markVoteReminderSilent(guildId, userId, listing);
       silenced += 1;
     }
   }
-  /* log del ripristino tolto: era solo rumore a ogni avvio */
-  void scheduled;
-  void silenced;
+  if (scheduled || silenced) {
+    global.logger?.info?.("[DISCADIA VOTE REMINDER] restore:", { scheduled, silenced });
+  }
 }
 
 async function sendDueDiscadiaVoteReminders(client?) {
@@ -299,7 +302,6 @@ async function sendDueDiscadiaVoteReminders(client?) {
   const guildId = String(IDs.guilds.main || "").trim();
   if (!guildId) return;
   if (!isBotPresentInGuild(client, guildId)) return;
-  const SKIP_IF_TOO_OLD_MS = 2 * 60 * 60 * 1000;
   const minCooldownMs = Math.min(getVoteCooldownMs(client, "topgg"), getVoteCooldownMs(client, "discadia"));
   const cutoff = new Date(Date.now() - minCooldownMs);
 
@@ -335,7 +337,8 @@ async function sendDueDiscadiaVoteReminders(client?) {
       if (!shouldSendVoteReminderForListing(state, voteListing, cooldownMs)) continue;
 
       const lateBy = Date.now() - (lastVoteAt + cooldownMs);
-      if (lateBy > SKIP_IF_TOO_OLD_MS) {
+      const graceMs = voteReminderLateGraceMs(client, voteListing);
+      if (lateBy > graceMs) {
         await markVoteReminderSilent(guildId, userId, voteListing);
         state[voteListing === "topgg" ? "lastRemindedAtTopgg" : "lastRemindedAtDiscadia"] = new Date();
         state.lastRemindedAt = new Date();
@@ -355,7 +358,14 @@ async function sendDueDiscadiaVoteReminders(client?) {
         lastVoteAtMs: lastVoteAt,
         cooldownMs,
       });
-      if (result.ok) {
+      /* non segnare «reminded» in memoria se non abbiamo proprio tentato l'invio */
+      if (
+        result.ok &&
+        !result.skippedBotAbsent &&
+        !result.skippedNotInGuild &&
+        !result.siteEnqueueFailed &&
+        !result.pushAllFailed
+      ) {
         userHadVotePushThisTick = true;
         const remindedAt = new Date();
         state[voteListing === "topgg" ? "lastRemindedAtTopgg" : "lastRemindedAtDiscadia"] = remindedAt;

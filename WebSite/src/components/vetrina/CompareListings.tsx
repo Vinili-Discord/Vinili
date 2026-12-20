@@ -7,7 +7,7 @@ import { page } from "@/lib/site";
 import { SmartLink } from "@/components/SmartLink";
 
 /**
- * /vetrina/confronta/?ids=… → redirect alla scheda con tab Confronta (stile top.gg).
+ * /vetrina/?t=confronta&ids=… → redirect alla scheda con tab Confronta (stile top.gg).
  * La pagina standalone non esiste più.
  */
 export function CompareListings() {
@@ -36,7 +36,7 @@ export function CompareListings() {
       const slug = encodeURIComponent(r.data.listing.slug || r.data.listing.id);
       const peers = ids.slice(1).filter((id) => id !== r.data.listing.id);
       const withQ = peers.length ? `&with=${peers.map(encodeURIComponent).join(",")}` : "";
-      const next = page(`/vetrina/scheda/?slug=${slug}&tab=confronta${withQ}`);
+      const next = page(`/vetrina/?t=scheda&slug=${slug}&tab=confronta${withQ}`);
       setHref(next);
       try {
         location.replace(next);

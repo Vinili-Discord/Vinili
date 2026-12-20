@@ -14,11 +14,10 @@ const LEGACY_TASK_IDS = new Set(Object.keys(LEGACY_TASK_LABELS));
 
 const MAX_WEEKS = 16;
 const MAX_NOTE = 1200;
-const REASON_OK = "Compito settimanale completato";
-const REASON_FAIL = "Compito settimanale non completato";
 /** Soft launch: niente valutazione automatica negativa in queste settimane (miss/rifiuto). */
 const SKIP_NEGATIVE_VAL_WEEK_KEYS = new Set(["2026-W37", "2026-W38"]);
 /* Marker: compitiSwapGrace1 — swap 1/mese + bonus staffer + grace nuovi staff */
+/* Marker: compitiComboVal1 — VP = doppio+compito; VN = limiti mancati+compito mancato */
 
 function shouldSkipNegativeValutazione(weekKey?) {
   return SKIP_NEGATIVE_VAL_WEEK_KEYS.has(String(weekKey || "").trim());
@@ -200,19 +199,20 @@ async function revertUnreviewedRandomAutoPicks(guildId?, userId?, monthKey?, wee
   return { map: await loadMap(guildId, userId), plan };
 }
 
+/**
+ * Esito compito → valutazione combo (limiti + compito).
+ * positive senza doppio: false (il resoconto domenica ritenta).
+ * negative con limiti ok: true skipped (nessuna VN; caller marca applied).
+ */
 async function applyValutazione(client?, guildId?, userId?, type?, weekKey?) {
   try {
-    if (type === "negative" && shouldSkipNegativeValutazione(weekKey)) {
-      return { ok: true, skipped: true };
+    const { applyWeeklyComboFromCompitoOutcome } = require("./compitiWeeklyCombo") as typeof import("./compitiWeeklyCombo");
+    const out = await applyWeeklyComboFromCompitoOutcome(client, guildId, userId, weekKey, type);
+    if (type === "positive") {
+      /* solo true se applicata o già presente; need_double resta false per ritentare */
+      if (out?.skipped === "need_double_limits" || out?.skipped === "limits_unavailable") return false;
+      return Boolean(out?.ok);
     }
-    const guild = await client.guilds.fetch(guildId).catch(() => null);
-    if (!guild) return false;
-    const member = await guild.members.fetch(userId).catch(() => null);
-    if (!member) return false;
-    const { ensureAutoValutazione } = require("../../Staff/services/staffAutoValutazioniService") as typeof import("../../Staff/services/staffAutoValutazioniService");
-    const key = `staff_compiti:${weekKey}`;
-    const reason = type === "positive" ? REASON_OK : REASON_FAIL;
-    const out = await ensureAutoValutazione(guild, member, key, type, reason);
     return Boolean(out?.ok);
   } catch (err) {
     global.logger?.warn?.("[COMPITI] valutazione", err?.message || err);

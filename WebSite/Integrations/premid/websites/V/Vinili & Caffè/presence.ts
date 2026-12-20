@@ -71,7 +71,8 @@ const ROUTES: Array<[string, string]> = [
   ['vetrina/bot', 'Vetrina bot'],
   ['vetrina/server', 'Vetrina server'],
   ['vetrina/mod', 'Moderazione vetrina'],
-  ['vetrina/linee-guida-recensioni', 'Linee guida recensioni'],
+  ['vetrina/linee-guida', 'Linee guida'],
+
   ['vetrina', 'Guarda la vetrina'],
   ['dashboard/server', 'Dashboard · server'],
   ['dashboard/faq', 'Dashboard · FAQ'],
@@ -184,6 +185,7 @@ presence.on('UpdateData', async () => {
   ])
 
   const presenceData: PresenceData = {
+    name: 'Vinili',
     largeImageKey: ActivityAssets.Logo,
     startTimestamp: browsingTimestamp,
   }
@@ -201,7 +203,7 @@ presence.on('UpdateData', async () => {
     if (site.image && /^https:\/\//.test(site.image)) {
       presenceData.largeImageKey = site.image
       presenceData.smallImageKey = ActivityAssets.Logo
-      presenceData.smallImageText = site.imageText || 'Vinili & Caffè'
+      presenceData.smallImageText = site.imageText || 'Vinili'
     }
     if (site.startedAt)
       presenceData.startTimestamp = Math.floor(site.startedAt / 1000)

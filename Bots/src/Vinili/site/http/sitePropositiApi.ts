@@ -19,7 +19,7 @@ const MAX_COMMENTS = 80;
 const LIST_LIMIT = 80;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX = 5;
-const HIGH_STAFF_ROLE_ID = String(IDs?.roles?.HighStaff || "").trim();
+const { memberIsHighStaffEligible } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
 const PM_ROLE_ID = String(IDs?.roles?.PartnerManager || "").trim();
 const ANON_LABEL = "Anonimo";
 
@@ -64,7 +64,7 @@ function sanitizeContent(value?, maxLen = MAX_CONTENT_LEN) {
 
 function memberIsHighStaff(member?) {
   if (!member || member.user?.bot) return false;
-  return Boolean(HIGH_STAFF_ROLE_ID && member.roles?.cache?.has?.(HIGH_STAFF_ROLE_ID));
+  return memberIsHighStaffEligible(member);
 }
 
 function memberDisplayName(member?) {

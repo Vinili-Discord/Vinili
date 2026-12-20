@@ -205,7 +205,9 @@ export function EventoFactionHub() {
       ? "Stato battaglia: in attacco"
       : data.stance === "defend"
         ? "Stato battaglia: in difesa"
-        : "Stato battaglia: in attesa";
+        : data.hourActed
+          ? "Stato battaglia: ora già chiusa"
+          : "Stato battaglia: in attesa";
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-6 pb-4">

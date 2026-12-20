@@ -37,8 +37,8 @@ const PANEL_PREFIX = "blacklist_ui";
 function hasBlacklistManageRole(member?) {
   const roles = member?.roles?.cache;
   if (!roles) return false;
-  const highStaffRoleId = IDs?.roles?.HighStaff;
-  return Boolean(highStaffRoleId && roles.has(highStaffRoleId));
+  const { memberIsHighStaffEligible } = require("../../../Staff/utils/staffRoleHierarchy") as typeof import("../../../Staff/utils/staffRoleHierarchy");
+  return memberIsHighStaffEligible(member);
 }
 
 function hasBlacklistViewRole(member?) {
@@ -48,11 +48,11 @@ function hasBlacklistViewRole(member?) {
   const { getPartnerManagerRoleId } = require("../../core/partnershipConfigResolver") as typeof import("../../core/partnershipConfigResolver");
   const partnerManagerRoleId = getPartnerManagerRoleId(guildId);
   const staffRoleId = IDs?.roles?.Staff;
-  const highStaffRoleId = IDs?.roles?.HighStaff;
+  const { memberIsHighStaffEligible } = require("../../../Staff/utils/staffRoleHierarchy") as typeof import("../../../Staff/utils/staffRoleHierarchy");
   const legacyPartnerManagerRoleId = IDs?.roles?.PartnerManager;
   return Boolean(
     (staffRoleId && roles.has(staffRoleId)) ||
-      (highStaffRoleId && roles.has(highStaffRoleId)) ||
+      memberIsHighStaffEligible(member) ||
       (legacyPartnerManagerRoleId && roles.has(legacyPartnerManagerRoleId)) ||
       (partnerManagerRoleId && roles.has(partnerManagerRoleId)),
   );

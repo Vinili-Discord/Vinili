@@ -8,6 +8,7 @@ const { getClientChannelCached } = require("../../../shared/discord/interactionE
 const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
 const { siteTicketsPageDiscordRef } = require("../../../shared/web/siteTicketsPageRef") as typeof import("../../../shared/web/siteTicketsPageRef");
 const { isChatHubMinigameActive } = require("../../../shared/discord/chatHubMinigameGate") as typeof import("../../../shared/discord/chatHubMinigameGate");
+const { isChatHubChannelAlive, countConversationMessages } = require("../../../shared/discord/chatHubRecentActivity") as typeof import("../../../shared/discord/chatHubRecentActivity");
 const { E } = require("../../../shared/emojis/emojiCatalog") as typeof import("../../../shared/emojis/emojiCatalog");
 const {
   CHAT_HUB_SOURCES,
@@ -503,16 +504,7 @@ async function getRecentChannelMessageCount(client?, channelId?, windowMs = 60 *
   if (!client || !channelId) return 0;
   const channel = await getClientChannelCached(client, channelId);
   if (!channel?.isTextBased?.()) return 0;
-  const messages = await channel.messages.fetch({ limit: 100 }).catch(() => null);
-  if (!messages?.size) return 0;
-  const cutoff = Date.now() - windowMs;
-  let count = 0;
-  for (const msg of messages.values()) {
-    if (msg?.author?.bot) continue;
-    const ts = msg?.createdTimestamp || 0;
-    if (ts >= cutoff) count += 1;
-  }
-  return count;
+  return countConversationMessages(channel, windowMs);
 }
 
 async function hasMinimumChatActivity45m(client?) {
@@ -571,7 +563,9 @@ function deferScheduledReminder(client?, scheduleId?, kind?) {
 async function sendReminder(client?, scheduleId?, kind = "first") {
   clearScheduleTimeout(scheduleId);
   const hasActivity = await hasMinimumChatActivity45m(client);
-  if (!hasActivity) {
+  const reminderChannelId = getReminderChannelId(client);
+  const chatAlive = reminderChannelId ? await isChatHubChannelAlive(client, reminderChannelId) : false;
+  if (!hasActivity || !chatAlive) {
     if (scheduleId)
       await chatReminderScheduleDeleteOne({ scheduleId }).catch(() => { });
     clearScheduleTimeout(scheduleId);
@@ -638,8 +632,9 @@ async function sendReminderAtFixedSlot(client?, parts?, slotKey?) {
   if (!channelId) return;
   const hasActivity = await hasMinimumChatActivity45m(client);
   if (!hasActivity) return;
+  if (!(await isChatHubChannelAlive(client, channelId))) return;
   const { count30m: activityCount30m } = await getActivityCounts(client);
-  const minForSlot = Math.max(1, Number(getCfg(client)?.minMessagesForFixedSlot ?? 1));
+  const minForSlot = Math.max(5, Number(getCfg(client)?.minMessagesForFixedSlot ?? 5));
   if (activityCount30m < minForSlot) return;
   const channel = await getClientChannelCached(client, channelId);
   if (!channel) return;

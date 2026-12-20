@@ -74,8 +74,17 @@ async function ensureWeeklyLimitAutoValutazione({ guild, member, key, type, reas
   const weeklyLimitReasons = Array.isArray(equivalentReasonNeedles)
     ? equivalentReasonNeedles
     : type === "negative"
-      ? ["limiti settimanali non raggiunti", "limiti settimanali non rispettati"]
-      : ["limiti settimanali completati", "limiti settimanali rispettati", "limiti settimanali superati almeno del doppio"];
+      ? [
+          "limiti settimanali non raggiunti e compito settimanale non completato",
+          "limiti settimanali non raggiunti",
+          "limiti settimanali non rispettati",
+        ]
+      : [
+          "limiti settimanali superati almeno del doppio e compito settimanale completato",
+          "limiti settimanali superati almeno del doppio",
+          "limiti settimanali completati",
+          "limiti settimanali rispettati",
+        ];
   const isWeeklyLimitsKey = keyStr.startsWith("weekly_limits:");
   const isWeeklySanzioniKey = keyStr.startsWith("weekly_sanzioni:");
   const isResocontoReviewerKey = keyStr.startsWith("resoconto_reviewer_task:");
@@ -297,15 +306,9 @@ async function applyWeeklyStaffAutoValutazioniForMember({
         STAFF_LIMITS_POSITIVE_MULTIPLIER,
       )
     : null;
-  const tripleLimitsEvaluation = limits
-    ? evaluateStaffWeeklyLimitsAtMultiplier(weeklyMessages, weeklyVoiceHours, limits, 3)
-    : null;
   const reachedWeeklyLimits = Boolean(canEvaluateWeeklyLimits && limitsEvaluation?.reached);
   const reachedDoubleWeeklyLimits = Boolean(
     canEvaluateWeeklyLimits && doubleLimitsEvaluation?.reached,
-  );
-  const reachedTripleWeeklyLimits = Boolean(
-    canEvaluateWeeklyLimits && tripleLimitsEvaluation?.reached,
   );
     await hydrateStaffPausesFromWorkflowIfMissing(guild?.id, userId, staffDoc).catch(() => null);
   const inPauseAtLeastOneDay = hadPauseAtLeastOneDayDuringWeek(
@@ -317,24 +320,38 @@ async function applyWeeklyStaffAutoValutazioniForMember({
 
   let limitsResult: Record<string, any> = { ok: true, skipped: skipLimitAutovalutazione ? "skip_context" : "ineligible" };
   if (canEvaluateWeeklyLimits && !skipLimitAutovalutazione) {
-            const shouldApplyPositive =
-      reachedDoubleWeeklyLimits && !inPauseAtLeastOneDay && !graceNewStaffRole;
-    const shouldApplyNegative =
-      !reachedWeeklyLimits && !inPauseAtLeastOneDay && !graceNewStaffRole;
+    const {
+      currentRomeIsoWeekKey,
+      loadCompitoWeekEntry,
+      decideComboFromResoconto,
+      REASON_COMBO_POSITIVE,
+      REASON_COMBO_NEGATIVE,
+      POSITIVE_NEEDLES,
+      NEGATIVE_NEEDLES,
+      markCompitoValutazioneApplied,
+    } = require("../../site/staff/compitiWeeklyCombo") as typeof import("../../site/staff/compitiWeeklyCombo");
+    const isoWeekKey = currentRomeIsoWeekKey(weekEnd instanceof Date ? weekEnd : new Date());
+    const compitoEntry = await loadCompitoWeekEntry(guild?.id, userId, isoWeekKey).catch(() => null);
+    const decision = decideComboFromResoconto({
+      reachedWeeklyLimits,
+      reachedDoubleWeeklyLimits,
+      canEvaluateWeeklyLimits,
+      compitoStatus: compitoEntry?.status || "",
+      inPause: inPauseAtLeastOneDay,
+      graceNewStaff: graceNewStaffRole,
+    });
     limitsResult = {
       ok: true,
-      skipped: inPauseAtLeastOneDay ? "pause_week" : "ineligible",
+      skipped: decision.skipped || (inPauseAtLeastOneDay ? "pause_week" : "ineligible"),
     };
-    if (shouldApplyPositive) {
+    if (decision.apply === "positive") {
       limitsResult = await ensureWeeklyLimitAutoValutazione({
         guild,
         member,
         key: `weekly_limits:${resocontoWeekKey}:${staffRoleId}`,
         type: "positive",
-        reason: "Limiti settimanali superati almeno del doppio.",
-        equivalentReasonNeedles: [
-          "limiti settimanali superati almeno del doppio",
-        ],
+        reason: REASON_COMBO_POSITIVE,
+        equivalentReasonNeedles: POSITIVE_NEEDLES,
         force,
       }).catch((err?) => {
         global.logger?.warn?.(
@@ -344,13 +361,17 @@ async function applyWeeklyStaffAutoValutazioniForMember({
         );
         return { ok: false };
       });
-    } else if (shouldApplyNegative) {
+      if (limitsResult?.ok && guild?.id && userId) {
+        await markCompitoValutazioneApplied(guild.id, userId, isoWeekKey).catch(() => null);
+      }
+    } else if (decision.apply === "negative") {
       limitsResult = await ensureWeeklyLimitAutoValutazione({
         guild,
         member,
         key: `weekly_limits:${resocontoWeekKey}:${staffRoleId}`,
         type: "negative",
-        reason: "Limiti settimanali non raggiunti.",
+        reason: REASON_COMBO_NEGATIVE,
+        equivalentReasonNeedles: NEGATIVE_NEEDLES,
         force,
       }).catch((err?) => {
         global.logger?.warn?.(
@@ -360,10 +381,13 @@ async function applyWeeklyStaffAutoValutazioniForMember({
         );
         return { ok: false };
       });
+      if (limitsResult?.ok && guild?.id && userId) {
+        await markCompitoValutazioneApplied(guild.id, userId, isoWeekKey).catch(() => null);
+      }
     } else if (!reachedWeeklyLimits && graceNewStaffRole) {
       limitsResult = { ok: true, skipped: "grace_new_role" };
-    } else if (reachedWeeklyLimits && !reachedDoubleWeeklyLimits) {
-      limitsResult = { ok: true, skipped: "below_double_limits" };
+    } else if (decision.skipped) {
+      limitsResult = { ok: true, skipped: decision.skipped };
     }
   }
 
@@ -393,6 +417,13 @@ async function applyWeeklyStaffAutoValutazioniForMember({
     sanctionsResult = { ok: true, skipped: "grace_new_role" };
   }
 
+  /* Compito automatico «limiti del triplo»: auto ok/fail a ×3 (la VP settimanale resta sul doppio + compito). */
+  const tripleLimitsEvaluation = limits
+    ? evaluateStaffWeeklyLimitsAtMultiplier(weeklyMessages, weeklyVoiceHours, limits, 3)
+    : null;
+  const reachedTripleWeeklyLimits = Boolean(
+    canEvaluateWeeklyLimits && tripleLimitsEvaluation?.reached,
+  );
   if (reachedTripleWeeklyLimits && !inPauseAtLeastOneDay && guild?.id && userId) {
     try {
       const { tryAutoSubmitCompito } = require("../../site/staff/siteStaffCompitiAutoComplete") as typeof import("../../site/staff/siteStaffCompitiAutoComplete");
@@ -406,7 +437,7 @@ async function applyWeeklyStaffAutoValutazioniForMember({
       global.logger?.warn?.("[WEEKLY STAFF RESOCONTO] compiti limits_triple:", err?.message || err);
     }
   } else if (canEvaluateWeeklyLimits && !reachedTripleWeeklyLimits && !inPauseAtLeastOneDay && guild?.id && userId) {
-    /* resoconto fatto e triplo NON raggiunto: se era il compito della settimana, è fallito subito */
+    /* triplo NON raggiunto: se era il compito della settimana, fallisce subito */
     try {
       const { tryAutoFailCompito } = require("../../site/staff/siteStaffCompitiAutoComplete") as typeof import("../../site/staff/siteStaffCompitiAutoComplete");
       await tryAutoFailCompito(global.botClient || guild?.client, {

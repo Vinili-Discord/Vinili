@@ -35,27 +35,52 @@ const PODS = Object.freeze([
   { id: "ben", label: "Ben Quadinaros", speed: 70, luck: 75 },
 ]);
 const garaReminderPurgeAt = new Map();
+const accademiaReminderPurgeAt = new Map();
 const GARA_REMINDER_PURGE_GAP_MS = 60_000;
+const ACCADEMIA_REMINDER_PURGE_GAP_MS = 60_000;
+const ACCADEMIA_SLOT_MS = 4 * 60 * 60 * 1000;
 
-function purgeGaraReadyReminders(userId?) {
+async function purgeGaraReadyReminders(userId?) {
   const u = normalizeId(userId);
-  if (!u) return;
+  if (!u) return { removed: 0 };
   const now = Date.now();
   const last = Number(garaReminderPurgeAt.get(u) || 0);
-  if (now - last < GARA_REMINDER_PURGE_GAP_MS) return;
+  if (now - last < GARA_REMINDER_PURGE_GAP_MS) return { removed: 0, throttled: true };
   garaReminderPurgeAt.set(u, now);
   try {
     const { removeSiteInAppNotificationsMatching } = require(__eventCoreVinili(
       "site/notifications/siteInAppNotificationsService",
     )) as typeof import("../../../../../../src/Vinili/site/notifications/siteInAppNotificationsService");
-    void removeSiteInAppNotificationsMatching({
+    return await removeSiteInAppNotificationsMatching({
       userId: u,
       kinds: ["gara_reminder"],
-      prefixes: ["gara_ready_"],
-      openUrls: ["https://www.viniliecaffe.it/evento/gara/", "/evento/gara/"],
       forceDismiss: true,
-    }).catch(() => null);
-  } catch (_) {}
+    }).catch(() => ({ removed: 0 }));
+  } catch (_) {
+    return { removed: 0 };
+  }
+}
+
+async function purgeAccademiaReadyReminders(userId?) {
+  const u = normalizeId(userId);
+  if (!u) return { removed: 0 };
+  const now = Date.now();
+  const last = Number(accademiaReminderPurgeAt.get(u) || 0);
+  if (now - last < ACCADEMIA_REMINDER_PURGE_GAP_MS) return { removed: 0, throttled: true };
+  accademiaReminderPurgeAt.set(u, now);
+  try {
+    const { removeSiteInAppNotificationsMatching } = require(__eventCoreVinili(
+      "site/notifications/siteInAppNotificationsService",
+    )) as typeof import("../../../../../../src/Vinili/site/notifications/siteInAppNotificationsService");
+    /* solo kind: niente AND su openUrl/prefix (altrimenti restano in coda se l’URL non matcha) */
+    return await removeSiteInAppNotificationsMatching({
+      userId: u,
+      kinds: ["accademia_reminder"],
+      forceDismiss: true,
+    }).catch(() => ({ removed: 0 }));
+  } catch (_) {
+    return { removed: 0 };
+  }
 }
 
 function normalizeId(v?) {
@@ -80,6 +105,17 @@ function accademiaSlot(d = new Date()) {
   /* ogni 4h */
   const h = Math.floor(d.getUTCHours() / 4) * 4;
   return `${d.toISOString().slice(0, 10)}T${String(h).padStart(2, "0")}`;
+}
+function accademiaSlotStartMs(d = new Date()) {
+  const h = Math.floor(d.getUTCHours() / 4) * 4;
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, 0, 0, 0);
+}
+/** Inizio della prossima fascia Accademia (UTC). */
+function nextAccademiaNotifyAt(d = new Date()) {
+  return new Date(accademiaSlotStartMs(d) + ACCADEMIA_SLOT_MS);
+}
+function accademiaLastKey(userId?) {
+  return `accademia_last_${normalizeId(userId)}`;
 }
 function garaSlot(d = new Date()) {
   /* ogni 3h */
@@ -128,7 +164,8 @@ function buildTargets(seed?) {
 }
 
 async function getAccademiaState(client, { guildId, userId, highStaff = false }) {
-  const playable = featurePlayable(client, FEATURES.EVENT_ACCADEMIA, highStaff);
+  void highStaff; /* stesso cooldown per tutti, incluso HS */
+  const playable = featurePlayable(client, FEATURES.EVENT_ACCADEMIA, false);
   const slot = accademiaSlot();
   const seed = Number(slot.replace(/\D/g, "").slice(-8)) || 1;
   const targets = buildTargets(seed);
@@ -136,23 +173,49 @@ async function getAccademiaState(client, { guildId, userId, highStaff = false })
   let lastScore = null;
   let playToken = null;
   if (userId) {
-    const dedupe = `accademia_${slot}_${userId}`;
+    const u = normalizeId(userId);
+    const g = normalizeId(guildId);
+    const dedupe = `accademia_${slot}_${u}`;
     const doc = await getDoc(dedupe);
-    played = Boolean(doc?.payload?.done) && !highStaff;
+    const last = await getDoc(accademiaLastKey(u));
+    /* lastSlot della fascia = già giocato (anche se un GET vecchio ha riscritto done:false) */
+    const playedThisSlot = Boolean(doc?.payload?.done) || String(last?.payload?.lastSlot || "") === slot;
+    played = playedThisSlot;
     lastScore = doc?.payload?.score ?? null;
-    if ((!played || highStaff) && playable) {
-      playToken = cryptoRandomToken();
-      await setDoc(
-        dedupe,
-        {
-          done: false,
-          playToken,
-          issuedAt: Date.now(),
-          at: new Date().toISOString(),
-          staffBypass: Boolean(highStaff),
-        },
-        normalizeId(guildId),
-      );
+    if (played) {
+      await purgeAccademiaReadyReminders(u);
+      /* ripara doc slot se era stato azzerato dal bypass HS */
+      if (!doc?.payload?.done) {
+        await setDoc(
+          dedupe,
+          {
+            done: true,
+            score: lastScore,
+            repaired: true,
+            at: last?.payload?.at || new Date().toISOString(),
+          },
+          g || "0",
+        );
+      }
+    } else if (playable) {
+      const existingTok = String(doc?.payload?.playToken || "").trim();
+      const issuedAt = Number(doc?.payload?.issuedAt) || 0;
+      /* riusa il token di sessione se già emesso in questa fascia */
+      if (existingTok && issuedAt > 0 && !doc?.payload?.done) {
+        playToken = existingTok;
+      } else {
+        playToken = cryptoRandomToken();
+        await setDoc(
+          dedupe,
+          {
+            done: false,
+            playToken,
+            issuedAt: Date.now(),
+            at: new Date().toISOString(),
+          },
+          g || "0",
+        );
+      }
     }
   }
   return {
@@ -163,13 +226,14 @@ async function getAccademiaState(client, { guildId, userId, highStaff = false })
     played,
     lastScore,
     playToken,
-    durationSec: 30,
-    staffBypass: Boolean(highStaff),
+    /* Prova a tempo libero: un bersaglio alla volta, finisce quando li hai tutti. */
+    durationSec: null,
+    staffBypass: false,
     rewardHint: "in base al tempo: Omega+300exp · Beta+200exp · Alpha+100exp",
     rewardTiers: [
       { maxSec: 12, crateId: "omega", exp: 300 },
       { maxSec: 22, crateId: "beta", exp: 200 },
-      { maxSec: 30, crateId: "alpha", exp: 100 },
+      { maxSec: null, crateId: "alpha", exp: 100 },
     ],
   };
 }
@@ -183,16 +247,18 @@ function cryptoRandomToken() {
 }
 
 async function submitAccademia(client, { guildId, userId, hits = [], playToken = null, startedAt = null, highStaff = false }) {
+  void highStaff; /* niente rifare all’infinito per lo staff */
   const g = normalizeId(guildId);
   const u = normalizeId(userId);
   if (!isValidGuildUserId(g, u)) return { ok: false, status: 400, error: "bad_ids" };
-  if (!featurePlayable(client, FEATURES.EVENT_ACCADEMIA, highStaff)) {
+  if (!featurePlayable(client, FEATURES.EVENT_ACCADEMIA, false)) {
     return { ok: false, status: 403, error: "feature_off", message: "Accademia non attiva." };
   }
   const slot = accademiaSlot();
   const dedupe = `accademia_${slot}_${u}`;
   const existing = await getDoc(dedupe);
-  if (existing?.payload?.done && !highStaff) {
+  const last = await getDoc(accademiaLastKey(u));
+  if (existing?.payload?.done || String(last?.payload?.lastSlot || "") === slot) {
     return { ok: false, status: 409, error: "already_played", message: "Hai già fatto questa prova." };
   }
   const sessionToken = String(existing?.payload?.playToken || "").trim();
@@ -208,9 +274,10 @@ async function submitAccademia(client, { guildId, userId, hits = [], playToken =
   if (clientStart >= issuedAt && clientStart <= now && (issuedAt <= 0 || clientStart - issuedAt < 30 * 60 * 1000)) {
     startMs = clientStart;
   }
-  const elapsedMs = Math.min(35_000, Math.max(0, now - startMs));
-  // Anti-cheat: niente max score istantaneo; con spawn multipli ~1 hit / 280ms
-  if (elapsedMs < 2500) {
+  /* Cap largo: la prova finisce solo quando hai preso tutti i bersagli (niente timer che li fa sparire). */
+  const elapsedMs = Math.min(180_000, Math.max(0, now - startMs));
+  // Anti-cheat: un bersaglio alla volta (~1 hit / 200ms compreso gap spawn)
+  if (elapsedMs < 2800) {
     return { ok: false, status: 429, error: "too_fast", message: "Troppo veloce — riprova giocando la prova." };
   }
   const seed = Number(slot.replace(/\D/g, "").slice(-8)) || 1;
@@ -218,7 +285,7 @@ async function submitAccademia(client, { guildId, userId, hits = [], playToken =
   const byId = new Map(targets.map((t?) => [t.id, t]));
   let score = 0;
   const seen = new Set();
-  const maxCredibleHits = Math.min(targets.length, Math.max(1, Math.floor(elapsedMs / 280)));
+  const maxCredibleHits = Math.min(targets.length, Math.max(1, Math.floor(elapsedMs / 200)));
   for (const h of Array.isArray(hits) ? hits : []) {
     if (seen.size >= maxCredibleHits) break;
     const id = normalizeId(h?.id || h);
@@ -237,6 +304,49 @@ async function submitAccademia(client, { guildId, userId, hits = [], playToken =
     crateId = "beta";
     exp = 200;
   }
+  const atIso = new Date().toISOString();
+  /* Claim atomico su lastSlot (fonte di verità anti-rifare), poi marca il doc fascia */
+  const lastKey = accademiaLastKey(u);
+  /* Non mettere guildId sia in $set che in $setOnInsert: Mongo error 40 → claim sempre fallito. */
+  let claimErr = null;
+  const claimedLast = await SiteDocument.findOneAndUpdate(
+    {
+      docType: DOC_TYPE,
+      ownerId: OWNER,
+      dedupeKey: lastKey,
+      $or: [{ "payload.lastSlot": { $ne: slot } }, { "payload.lastSlot": { $exists: false } }],
+    },
+    {
+      $set: {
+        "payload.lastSlot": slot,
+        "payload.at": atIso,
+        "payload.notifyAt": nextAccademiaNotifyAt().toISOString(),
+        "payload.notified": false,
+        "payload.score": score,
+        "payload.hits": seen.size,
+        "payload.elapsedMs": elapsedMs,
+        "payload.crateId": crateId,
+        "payload.exp": exp,
+        updatedAt: new Date(),
+        guildId: g,
+      },
+      $setOnInsert: { docType: DOC_TYPE, ownerId: OWNER, dedupeKey: lastKey },
+    },
+    { upsert: true, new: true },
+  ).catch((e) => {
+    claimErr = e;
+    return null;
+  });
+  if (claimErr) {
+    if (Number(claimErr.code) === 11000) {
+      return { ok: false, status: 409, error: "already_played", message: "Hai già fatto questa prova." };
+    }
+    global.logger?.error?.("[accademia] claim lastSlot failed:", claimErr);
+    return { ok: false, status: 500, error: "claim_failed", message: "Errore nel salvataggio. Riprova." };
+  }
+  if (!claimedLast || String(claimedLast?.payload?.lastSlot || "") !== slot) {
+    return { ok: false, status: 409, error: "already_played", message: "Hai già fatto questa prova." };
+  }
   await setDoc(
     dedupe,
     {
@@ -246,10 +356,13 @@ async function submitAccademia(client, { guildId, userId, hits = [], playToken =
       elapsedMs,
       crateId,
       exp,
-      at: new Date().toISOString(),
+      at: atIso,
+      playToken: sessionToken,
     },
     g,
   );
+  accademiaReminderPurgeAt.delete(u);
+  await purgeAccademiaReadyReminders(u);
   const grant = await grantStarWarsReward(client, {
     guildId: g,
     userId: u,
@@ -308,7 +421,7 @@ async function getGaraState(client, { guildId, userId, highStaff = false }) {
       pick = last?.podId || null;
       result = last?.result || null;
       /* Stale reminder: già in cooldown → togli notifica “puoi correre”. */
-      purgeGaraReadyReminders(userId);
+      await purgeGaraReadyReminders(userId);
     }
   }
   return {
@@ -370,7 +483,7 @@ async function pickGaraPod(client, { guildId, userId, podId, highStaff = false }
 
   /* smartNotifLifecycle1: gara fatta → via reminder inbox+OS */
   garaReminderPurgeAt.delete(u);
-  purgeGaraReadyReminders(u);
+  await purgeGaraReadyReminders(u);
 
   /* Premi podio: 1° Omega+300 · 2° Beta+200 · 3° Alpha+100 · 4°/5° niente */
   let rewardGrant: { crateId?: string; crateQty?: number; exp?: number } | null = null;
@@ -1176,8 +1289,101 @@ async function claimGaraReadyNotifications(client?, limit = 200) {
   return out;
 }
 
+/**
+ * Allinea `accademia_last_*` a chi ha già giocato (fascia corrente / precedente),
+ * così i reminder partono anche per le prove fatte prima del deploy del servizio.
+ */
+async function syncAccademiaRemindersFromPlayed(limit = 800) {
+  const now = new Date();
+  const slot = accademiaSlot(now);
+  const prevSlot = accademiaSlot(new Date(now.getTime() - ACCADEMIA_SLOT_MS));
+  const slots = slot === prevSlot ? [slot] : [slot, prevSlot];
+  let upserted = 0;
+  for (const s of slots) {
+    const prefix = `accademia_${s}_`;
+    const docs = await SiteDocument.find({
+      docType: DOC_TYPE,
+      ownerId: OWNER,
+      dedupeKey: { $regex: `^${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}` },
+      "payload.done": true,
+    })
+      .select({ dedupeKey: 1, guildId: 1, payload: 1 })
+      .limit(limit)
+      .lean()
+      .catch(() => []);
+    const notifyAt =
+      s === slot
+        ? nextAccademiaNotifyAt(now).toISOString()
+        : new Date(accademiaSlotStartMs(now)).toISOString();
+    for (const d of docs || []) {
+      const userId = normalizeId(String(d.dedupeKey || "").slice(prefix.length));
+      if (!userId) continue;
+      const lastKey = accademiaLastKey(userId);
+      const existing = await getDoc(lastKey);
+      const ex = existing?.payload || null;
+      /* già in coda / allineato su fascia >= questa */
+      if (ex && String(ex.lastSlot || "") >= s) {
+        if (ex.notified === false) continue;
+        /* notified su stessa fascia corrente: aspetta il prossimo play */
+        if (ex.notified === true && String(ex.lastSlot || "") === s && s === slot) continue;
+      }
+      await setDoc(
+        lastKey,
+        {
+          lastSlot: s,
+          at: String(d.payload?.at || now.toISOString()),
+          notifyAt,
+          notified: false,
+        },
+        normalizeId(d.guildId) || "0",
+      );
+      upserted += 1;
+    }
+  }
+  return { ok: true, upserted, slots };
+}
+
+/**
+ * Fascia Accademia scaduta: segna «avvisato» e restituisce chi ha già giocato e può rifare.
+ * Salta chi ha già completato la fascia corrente.
+ */
+async function claimAccademiaReadyNotifications(client?, limit = 200) {
+  const nowIso = new Date().toISOString();
+  const slot = accademiaSlot();
+  const docs = await SiteDocument.find({
+    docType: DOC_TYPE,
+    ownerId: OWNER,
+    dedupeKey: /^accademia_last_/,
+    "payload.notified": false,
+    "payload.notifyAt": { $lte: nowIso },
+  })
+    .select({ dedupeKey: 1, guildId: 1, payload: 1 })
+    .limit(limit)
+    .lean()
+    .catch(() => []);
+  const playable = featurePlayable(client, FEATURES.EVENT_ACCADEMIA);
+  const out: Array<{ guildId: string; userId: string; at: string }> = [];
+  for (const d of docs || []) {
+    const userId = normalizeId(String(d.dedupeKey || "").slice("accademia_last_".length));
+    if (!userId) continue;
+    /* già giocato la fascia aperta → non avvisare, marca comunque */
+    const playedNow = await getDoc(`accademia_${slot}_${userId}`);
+    const skipSend = Boolean(playedNow?.payload?.done);
+    const claimed = await SiteDocument.updateOne(
+      { _id: d._id, "payload.notified": false, "payload.at": d.payload?.at },
+      { $set: { "payload.notified": true } },
+    ).catch(() => null);
+    if (!claimed?.modifiedCount) continue;
+    if (!playable || skipSend) continue;
+    out.push({ guildId: normalizeId(d.guildId), userId, at: String(d.payload?.at || "") });
+  }
+  return out;
+}
+
 export = {
   claimGaraReadyNotifications,
+  claimAccademiaReadyNotifications,
+  syncAccademiaRemindersFromPlayed,
   GARA_COOLDOWN_MS,
   getAccademiaState,
   submitAccademia,

@@ -19,9 +19,9 @@ export function EmbedWidgetView({ listing: l, width = 360, className }: ViewProp
   const accent = /^#[0-9a-f]{6}$/i.test(l.accent || "") ? l.accent : "#e255ff";
   const KindIcon = l.kind === "bot" ? Bot : Server;
   const isServer = l.kind !== "bot";
-  const scheda = `${SITE_ORIGIN}${page(`/vetrina/scheda/?slug=${encodeURIComponent(l.slug || l.id)}`)}`;
-  const vota = `${SITE_ORIGIN}${page(`/vetrina/vota/?slug=${encodeURIComponent(l.slug || l.id)}&id=${encodeURIComponent(l.id)}`)}`;
-  const bump = `${SITE_ORIGIN}${page(`/vetrina/scheda/?slug=${encodeURIComponent(l.slug || l.id)}#bump`)}`;
+  const scheda = `${SITE_ORIGIN}${page(`/vetrina/?t=scheda&slug=${encodeURIComponent(l.slug || l.id)}`)}`;
+  const vota = `${SITE_ORIGIN}${page(`/vetrina/?t=vota&slug=${encodeURIComponent(l.slug || l.id)}&id=${encodeURIComponent(l.id)}`)}`;
+  const bump = `${SITE_ORIGIN}${page(`/vetrina/?t=scheda&slug=${encodeURIComponent(l.slug || l.id)}`)}#bump`;
 
   return (
     <div

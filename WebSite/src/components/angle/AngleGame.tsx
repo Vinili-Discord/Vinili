@@ -383,7 +383,7 @@ function Daily() {
       void activityShare(`Angle #${dayNumber(day)} ${score}\n${marks}`);
       return;
     }
-    const text = `Angle #${dayNumber(day)} ${score}\n${marks}\n${window.location.origin}${page("/quiz/angle/")}`;
+    const text = `Angle #${dayNumber(day)} ${score}\n${marks}\n${window.location.origin}${page("/quiz/?t=angle")}`;
     void navigator.clipboard?.writeText(text).then(() => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);

@@ -26,7 +26,7 @@ function profileHasSanctionOrMuteSnapshot(doc?) {
   if (automod && Number(automod.totalTriggers || 0) > 0) return true;
   return false;
 }
-const NO_AUTO_RESTORE_STAFF_PM_ROLE_IDS = new Set([IDs.roles?.PartnerManager, IDs.roles?.Staff, IDs.roles?.Helper, IDs.roles?.Mod, IDs.roles?.SeniorModerator, IDs.roles?.HighStaff, IDs.roles?.Director, IDs.roles?.Admin, IDs.roles?.Founder].filter(Boolean).map((id?) => String(id)));
+const NO_AUTO_RESTORE_STAFF_PM_ROLE_IDS = new Set([IDs.roles?.PartnerManager, IDs.roles?.Staff, IDs.roles?.Helper, IDs.roles?.Mod, IDs.roles?.SeniorModerator, IDs.roles?.Director, IDs.roles?.Admin, IDs.roles?.Founder].filter(Boolean).map((id?) => String(id)));
 
 function filterRestoreRoleIdsExcludingStaffPm(roleIds?) {
   return Array.from(new Set((Array.isArray(roleIds) ? roleIds : []).map((id?) => String(id || "").trim()).filter((id?) => id && !NO_AUTO_RESTORE_STAFF_PM_ROLE_IDS.has(id))));
@@ -58,7 +58,9 @@ function isStaffGraceActive(staffPendingPurgeAt?) {
   return Number.isFinite(ms) && ms > Date.now();
 }
 
-function resolveRestoreRoleIdsForRejoin(roleIds?, staffGraceActive?) {
+function resolveRestoreRoleIdsForRejoin(roleIds?, _staffGraceActive?) {
+  // organicoLeaveValKeep1: Discord staff/PM roles are never auto-restored on rejoin.
+  // Staff DB blob (vals/warn) is kept separately via staffPendingPurgeAt until grace ends or re-pex.
   const unique = Array.from(
     new Set(
       (Array.isArray(roleIds) ? roleIds : [])
@@ -66,11 +68,16 @@ function resolveRestoreRoleIdsForRejoin(roleIds?, staffGraceActive?) {
         .filter(Boolean),
     ),
   );
-  if (staffGraceActive) {
-    const pmId = String(IDs.roles?.PartnerManager || "").trim();
-    return filterRolesExcludedFromRejoinRestore(unique.filter((id?) => id !== pmId));
-  }
   return filterRolesExcludedFromRejoinRestore(unique);
+}
+
+function memberHasAutoRestoreExcludedStaffRole(member?) {
+  const cache = member?.roles?.cache;
+  if (!cache?.has) return false;
+  for (const roleId of NO_AUTO_RESTORE_STAFF_PM_ROLE_IDS) {
+    if (cache.has(roleId)) return true;
+  }
+  return false;
 }
 
 function resolveRetentionDays() {
@@ -357,22 +364,33 @@ async function restoreUserOnJoin(guildId?, userId?, member = null) {
     const staffFromPayload = payload?.staff && typeof payload.staff === "object" ? payload.staff : null;
     const nextStaff = staffFromCurrent || staffFromPayload;
 
-    const setPayload = {
+    // organicoLeaveValKeep1: keep staff DB during grace; clear pending only if re-pexed (has staff roles).
+    const pendingPurgeAt =
+      current?.staffPendingPurgeAt || backup?.backupDoc?.staffPendingPurgeAt || null;
+    const graceStillActive = isStaffGraceActive(pendingPurgeAt);
+    const rePexed = Boolean(member && memberHasAutoRestoreExcludedStaffRole(member));
+    const setPayload: Record<string, any> = {
       ...(nextProfile ? { profile: nextProfile } : {}),
       ...(nextModeration ? { moderation: nextModeration } : {}),
       ...(nextStaff ? { staff: nextStaff } : {}),
       updatedAt: new Date(),
     };
-    const setOnInsert = {
-      guildId: gid,
-      userId: uid,
-      ...(payload?.createdAt ? { createdAt: new Date(payload.createdAt) } : {}),
+    const update: Record<string, any> = {
+      $setOnInsert: {
+        guildId: gid,
+        userId: uid,
+        ...(payload?.createdAt ? { createdAt: new Date(payload.createdAt) } : {}),
+      },
+      $set: setPayload,
     };
-    await ActivityUserProfile.updateOne(
-      { guildId: gid, userId: uid },
-      { $setOnInsert: setOnInsert, $set: setPayload, $unset: { staffPendingPurgeAt: "" } },
-      { upsert: true },
-    ).catch(() => null);
+    if (rePexed || !graceStillActive) {
+      update.$unset = { staffPendingPurgeAt: "" };
+    } else if (pendingPurgeAt) {
+      setPayload.staffPendingPurgeAt = new Date(pendingPurgeAt);
+    }
+    await ActivityUserProfile.updateOne({ guildId: gid, userId: uid }, update, { upsert: true }).catch(
+      () => null,
+    );
     restoredProfile = true;
   }
 
@@ -420,7 +438,13 @@ async function purgeDueStaffGraceProfiles(client = null) {
     const uid = String(row?.userId || "").trim();
     if (!isValidGuildUserId(gid, uid)) continue;
     const guild = client ? await getClientGuildCached(client, gid).catch(() => null) : null;
+    // Se nel frattempo è stato ripristinato (ha di nuovo ruoli staff), non cancellare il blob.
     if (guild) {
+      const member = await getGuildMemberCached(guild, uid, { preferFresh: true }).catch(() => null);
+      if (member && memberHasAutoRestoreExcludedStaffRole(member)) {
+        await clearStaffPendingPurgeAt(gid, uid);
+        continue;
+      }
       await deleteStaffPauseRequestChannelMessages(guild, uid).catch((err?) => {
         global.logger?.warn?.("[STAFF GRACE PURGE] pause cleanup:", uid, err?.message || err);
       });

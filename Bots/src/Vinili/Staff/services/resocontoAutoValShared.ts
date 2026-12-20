@@ -105,7 +105,10 @@ function shouldSkipManualResocontoVp(staffDoc?, resocontoWeekKey?, staffRoleId?,
     return Boolean(
       findLogForReasonNeedlesSince(
         staffDoc,
-        ["limiti settimanali superati almeno del doppio"],
+        [
+          "limiti settimanali superati almeno del doppio e compito settimanale completato",
+          "limiti settimanali superati almeno del doppio",
+        ],
         "positive",
         since,
       ),
@@ -146,7 +149,11 @@ function shouldSkipManualResocontoVn(staffDoc?, resocontoWeekKey?, staffRoleId?,
     return Boolean(
       findLogForReasonNeedlesSince(
         staffDoc,
-        ["limiti settimanali non raggiunti", "limiti settimanali non rispettati"],
+        [
+          "limiti settimanali non raggiunti e compito settimanale non completato",
+          "limiti settimanali non raggiunti",
+          "limiti settimanali non rispettati",
+        ],
         "negative",
         since,
       ),

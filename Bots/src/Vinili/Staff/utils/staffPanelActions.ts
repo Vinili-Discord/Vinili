@@ -12,6 +12,7 @@ const {
   runProspectStaffPexToPartnerManager,
   runProspectStaffPexToBlogger,
   runProfileStaffPex,
+  runRestoreLeaveStaff,
 } = require("./staffPanel/pexActions") as typeof import("./staffPanel/pexActions");
 const {
   runProfileStaffDepex,
@@ -27,6 +28,7 @@ export = {
   runProspectStaffPex,
   runProspectStaffPexToPartnerManager,
   runProspectStaffPexToBlogger,
+  runRestoreLeaveStaff,
   runProfileStaffDepex,
   runProfileStaffCompleteDepex,
   runProfileStaffWarnAdd,

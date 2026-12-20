@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Bug, ImagePlus, Lightbulb, Loader2, Send, X } from "lucide-react";
+import { Bot, Bug, CalendarDays, CircleDot, Ellipsis, Globe, ImagePlus, Lightbulb, Loader2, MessageCircle, Pickaxe, Send, X, type LucideIcon } from "lucide-react";
 import { useFormDraft } from "@/components/ui/form-drafts";
 import {
   KINDS,
@@ -10,9 +10,13 @@ import {
   MAX_IMAGES,
   MAX_LEN,
   MIN_LEN,
-  TOPICS,
+  feedbackCategoriesFor,
+  feedbackScopesFor,
+  topicFromScopeCategory,
   imageToDataUrl,
   type Board,
+  type FeedbackCategory,
+  type FeedbackScope,
   type Kind,
   type Suggestion,
   type Topic,
@@ -24,6 +28,19 @@ import { UploadRightsHint } from "@/components/UploadRightsHint";
 
 type FeedbackDraft = { kind: Kind; tag: Topic | null; content: string };
 
+const SCOPE_ICONS: Record<FeedbackScope, LucideIcon> = {
+  sito: Globe,
+  discord: MessageCircle,
+  bots: Bot,
+  minecraft: Pickaxe,
+};
+
+const CATEGORY_ICONS: Record<FeedbackCategory, LucideIcon> = {
+  generale: CircleDot,
+  eventi: CalendarDays,
+  altro: Ellipsis,
+};
+
 const readRaw = (f: File) =>
   new Promise<string>((ok, ko) => {
     const r = new FileReader();
@@ -32,25 +49,56 @@ const readRaw = (f: File) =>
     r.readAsDataURL(f);
   });
 
+function scopeFromTag(tag: Topic | null | undefined): FeedbackScope {
+  if (tag === "sito") return "sito";
+  if (tag === "bots") return "bots";
+  if (tag === "minecraft") return "minecraft";
+  return "discord";
+}
+
+function categoryFromTag(tag: Topic | null | undefined): FeedbackCategory {
+  if (tag === "eventi") return "eventi";
+  if (tag === "altro") return "altro";
+  return "generale";
+}
+
 /** Nuovo feedback o modifica del proprio (finché è in valutazione). */
 export function Composer({
   token,
   board,
   editing,
+  highStaff = false,
+  preferredScope,
+  preferredCategory,
   onClose,
   onSaved,
 }: {
   token: string;
   board: Board;
   editing?: Suggestion;
+  highStaff?: boolean;
+  preferredScope?: FeedbackScope;
+  preferredCategory?: FeedbackCategory;
   onClose: () => void;
   onSaved: (s: Suggestion, isNew: boolean) => void;
 }) {
   const api = useFeedbackApi();
-  const [form, setForm] = useState<FeedbackDraft>({
-    kind: editing?.kind ?? "suggestion",
-    tag: editing?.tag ?? null,
-    content: editing?.content ?? "",
+  const scopes = feedbackScopesFor(highStaff);
+  const [scope, setScope] = useState<FeedbackScope>(() =>
+    editing ? scopeFromTag(editing.tag) : preferredScope || "discord",
+  );
+  const [category, setCategory] = useState<FeedbackCategory>(() =>
+    editing ? categoryFromTag(editing.tag) : preferredCategory || "generale",
+  );
+  const [form, setForm] = useState<FeedbackDraft>(() => {
+    const initialTag =
+      editing?.tag ??
+      (preferredScope ? topicFromScopeCategory(preferredScope, preferredCategory || "generale") : null);
+    return {
+      kind: editing?.kind ?? "suggestion",
+      tag: initialTag,
+      content: editing?.content ?? "",
+    };
   });
   const kind = form.kind;
   const tag = form.tag;
@@ -64,6 +112,7 @@ export function Composer({
   const fileRef = useRef<HTMLInputElement>(null);
   const messageId = `feedback-message-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const len = text.trim().length;
+  const categories = feedbackCategoriesFor(kind);
 
   const draft = useFormDraft(api.draftKey, form, setForm, {
     watch: true,
@@ -80,10 +129,17 @@ export function Composer({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, busy]);
 
-  // "Eventi" vale solo per le idee
   useEffect(() => {
-    if (kind === "bug" && tag === "eventi") setTag(null);
-  }, [kind, tag]);
+    if (kind === "bug" && category === "eventi") {
+      setCategory("generale");
+      setTag(topicFromScopeCategory(scope, "generale"));
+    }
+  }, [kind, category, scope]);
+
+  useEffect(() => {
+    if (!api.topics) return;
+    setTag(topicFromScopeCategory(scope, category));
+  }, [scope, category, api.topics]);
 
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
@@ -94,7 +150,6 @@ export function Composer({
     for (const f of Array.from(files).slice(0, room)) {
       if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type)) continue;
       try {
-        // le GIF restano animate se stanno nel limite; il resto viene ridimensionato
         out.push(f.type === "image/gif" && f.size <= MAX_IMAGE_BYTES ? await readRaw(f) : await imageToDataUrl(f));
       } catch {
         setErr("Non riesco a leggere una delle foto.");
@@ -104,7 +159,6 @@ export function Composer({
   };
 
   const submit = async () => {
-    /* feedback del bot: niente argomenti, sono tutti sul bot */
     const useTag: Topic | null = api.topics ? tag : "bots";
     if (!useTag) return setErr("Scegli un argomento prima di inviare.");
     if (len < MIN_LEN) return setErr(`Scrivi almeno ${MIN_LEN} caratteri.`);
@@ -160,35 +214,59 @@ export function Composer({
         </div>
 
         {api.topics ? (
-        <>
-        <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-ink/50">Argomento</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {TOPICS.map((t) => {
-            const off = kind === "bug" && t.id === "eventi";
-            return (
-              <button
-                key={t.id}
-                type="button"
-                disabled={off}
-                aria-pressed={tag === t.id}
-                onClick={() => setTag(t.id)}
-                title={off ? "Eventi è disponibile solo per le idee" : undefined}
-                className={cn(
-                  "rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 transition-colors disabled:opacity-35",
-                  tag === t.id ? "bg-[#8a2bb0] text-paper ring-[#8a2bb0]" : "ring-ink/15 hover:bg-ink/5",
-                )}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-        </>
+          <>
+            <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-ink/50">Area</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {scopes.map((s) => {
+                const on = scope === s.id;
+                const Icon = SCOPE_ICONS[s.id];
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setScope(s.id)}
+                    className={cn(
+                      "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 transition-colors",
+                      on ? "bg-[#8a2bb0] text-paper ring-[#8a2bb0]" : "ring-ink/15 hover:bg-ink/5",
+                    )}
+                  >
+                    <Icon className="size-3.5" />
+                    {s.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-ink/50">Categoria</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {categories.map((c) => {
+                const on = category === c.id;
+                const Icon = CATEGORY_ICONS[c.id];
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setCategory(c.id)}
+                    className={cn(
+                      "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 transition-colors",
+                      on ? "bg-ink text-paper ring-ink" : "ring-ink/15 hover:bg-ink/5",
+                    )}
+                  >
+                    <Icon className="size-3.5" />
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+          </>
         ) : null}
 
         <label htmlFor={messageId} className="mt-5 block">
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-ink/50">Messaggio</span>
-          <textarea id={messageId} name="message"
+          <textarea
+            id={messageId}
+            name="message"
             value={text}
             onChange={(e) => setText(e.target.value.slice(0, MAX_LEN))}
             rows={6}
@@ -199,6 +277,9 @@ export function Composer({
         <p className={cn("mt-1 text-right text-xs lining-nums", len < MIN_LEN ? "text-ink/45" : "text-[#3f7d4e]")}>
           {len < MIN_LEN ? `ancora ${MIN_LEN - len} caratteri` : `${len} / ${MAX_LEN}`}
         </p>
+        {kind === "bug" ? (
+          <p className="mt-2 text-xs text-ink/55">La segnalazione la vedete solo tu e lo staff, in qualsiasi categoria.</p>
+        ) : null}
 
         {!editing && (
           <div className="mt-3">

@@ -31,7 +31,9 @@ export function parseAppealSections(text: string): WorkflowField[] {
   if (!raw) return [];
 
   const withBreaks = raw
-    .replace(/\s+(Come mai sei stato (?:bannato|mutato)\s*\?)/gi, "\n$1")
+    .replace(/\s+(Nick\s*Minecraft\s*:)/gi, "\n$1")
+    .replace(/\s+(UUID\s*Minecraft\s*:)/gi, "\n$1")
+    .replace(/\s+(Come mai sei stato (?:bannato|mutato)(?:\s+sul\s+server\s+Minecraft)?\s*\?)/gi, "\n$1")
     .replace(/\s+(Le tue scuse allo staff e alla community)/gi, "\n$1")
     .replace(/\s+(Informazioni aggiuntive(?:\s*\(opzionale\))?)/gi, "\n$1")
     .trim();
@@ -39,8 +41,10 @@ export function parseAppealSections(text: string): WorkflowField[] {
   const labels: { re: RegExp; title: string }[] = [
     { re: /^Utente\s*:/i, title: "1. ID Discord" },
     { re: /^(?:\d{1,2}\.\s*)?ID(?:\s+Discord)?\s*:?/i, title: "1. ID Discord" },
-    { re: /^Come mai sei stato bannato\s*\?/i, title: "Come mai sei stato bannato?" },
-    { re: /^Come mai sei stato mutato\s*\?/i, title: "Come mai sei stato mutato?" },
+    { re: /^Nick\s*Minecraft\s*:/i, title: "Nick Minecraft" },
+    { re: /^UUID\s*Minecraft\s*:/i, title: "UUID Minecraft" },
+    { re: /^Come mai sei stato bannato(?:\s+sul\s+server\s+Minecraft)?\s*\?/i, title: "Come mai sei stato bannato?" },
+    { re: /^Come mai sei stato mutato(?:\s+sul\s+server\s+Minecraft)?\s*\?/i, title: "Come mai sei stato mutato?" },
     { re: /^Le tue scuse allo staff e alla community/i, title: "Le tue scuse allo staff e alla community" },
     { re: /^Informazioni aggiuntive(?:\s*\(opzionale\))?/i, title: "Informazioni aggiuntive" },
   ];

@@ -2,8 +2,9 @@ const fs = require("fs") as typeof import("fs");
 const path = require("path") as typeof import("path");
 const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
 
-const HIGH_STAFF_ROLE_ID = String(IDs.roles?.HighStaff || "");
-const HIGH_STAFF_MENTION = HIGH_STAFF_ROLE_ID ? `<@&${HIGH_STAFF_ROLE_ID}>` : null;
+const { highStaffRoleIds } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
+const HIGH_STAFF_ROLE_ID = String(IDs.roles?.Admin || "");
+const HIGH_STAFF_MENTION = highStaffRoleIds().map((id) => `<@&${id}>`).join(" ") || null;
 
 const JOIN_RAID_CONFIG = {
   enabled: true,
@@ -20,7 +21,6 @@ const JOIN_RAID_CONFIG = {
     IDs.roles.Manager,
     IDs.roles.Admin,
     IDs.roles.Director,
-    IDs.roles.HighStaff,
     IDs.roles.SeniorModerator,
     IDs.roles.Mod,
     IDs.roles.Helper,
@@ -125,7 +125,7 @@ function applyPersistentJoinRaidConfig(raw?) {
       .slice(0, 20);
     JOIN_RAID_CONFIG.warnedRoleIds = ids.length
       ? ids
-      : [HIGH_STAFF_ROLE_ID].filter(Boolean);
+      : highStaffRoleIds();
   }
   Object.assign(JOIN_RAID_CONFIG.idFlag, raw.idFlag || {});
   Object.assign(JOIN_RAID_CONFIG.noPfpFlag, raw.noPfpFlag || {});

@@ -82,6 +82,7 @@ const VIOLATION_KEY_LABEL_IT = {
   grabbed_scam_image: "Immagini/link scam con account hackerato o grabbato (reg. 1.6)",
   nsfw_link: "Contenuto NSFW o link non consentito (reg. 2.1)",
   word_blacklist: "Linguaggio discriminatorio / blacklist (reg. 1.2)",
+  israel_flag: "Bandiera Israele bloccata",
   link_blacklist: "Link / dominio in blacklist / autopromozione (reg. 1.4)",
   mention_user: "Spam di menzioni utenti",
   mention_role: "Spam di menzioni ruoli",

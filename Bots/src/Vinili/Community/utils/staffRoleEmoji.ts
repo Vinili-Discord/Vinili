@@ -12,7 +12,6 @@ const STAFF_EMOJI_BY_ROLE_ID = new Map(
     [IDs.roles.Founder, E.VC_Founder],
     [IDs.roles.PartnerManager, E.VC_PartnerManager],
     [IDs.roles.Blogger, E.VC_Blogger],
-    [IDs.roles.HighStaff, E.VC_Staff],
     [IDs.roles.Staff, E.VC_Staff],
   ]
     .filter(([roleId]) => roleId)

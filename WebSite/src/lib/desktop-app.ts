@@ -34,6 +34,11 @@ type VcDesktop = {
   storeUpdate?: () => Promise<boolean>;
   /** dalla 0.5.0: apre l'app nel Microsoft Store (tasto «Aggiorna») */
   openStoreUpdate?: () => void;
+  /** Discord Rich Presence «In vocale» */
+  setVoicePresence?: (on: boolean, label?: string) => void;
+  /** percorso pagina brano per «Apri scheda» dal mini lettore */
+  setMusicPath?: (path: string) => void;
+  sharePage?: () => Promise<boolean>;
 };
 
 function bridge(): VcDesktop | null {
@@ -273,6 +278,26 @@ export function desktopSetUnread(n: number) {
   }
 }
 
+/** Discord Rich Presence «In vocale» (app desktop). */
+export function desktopSetVoicePresence(on: boolean, label?: string) {
+  try {
+    bridge()?.setVoicePresence?.(!!on, String(label || "").slice(0, 80));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Percorso pagina del brano in riproduzione (mini lettore → «Apri scheda»). */
+export function desktopSetMusicPath(path: string) {
+  try {
+    const p = String(path || "").trim();
+    if (!p.startsWith("/")) return;
+    bridge()?.setMusicPath?.(p.slice(0, 200));
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Notifica di Windows; il clic riapre l'app sulla pagina indicata (percorso del sito, es. "/rewind/"). */
 /** `kind`: tipo della notifica del sito (ticket, menzioni, voti…): nell'app decide suono e se mostrarla. */
 /** `id`: notifica del sito; con l'id la notifica di Windows ha anche il tasto «Segna come letta». */
@@ -391,4 +416,27 @@ async function toPng(blob: Blob): Promise<Blob> {
   c.height = bmp.height;
   c.getContext("2d")?.drawImage(bmp, 0, 0);
   return new Promise((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error("png"))), "image/png"));
+}
+
+/**
+ * Su telefono il menu Condividi del sistema va bene.
+ * Su Windows PC → Discord spesso dice «copiato» senza mettere l'immagine: meglio gli appunti PNG.
+ */
+export function shouldUseOsFileShare(): boolean {
+  if (typeof navigator === "undefined" || typeof navigator.share !== "function") return false;
+  const ua = navigator.userAgent || "";
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
+  return false;
+}
+
+/** Copia un'immagine negli appunti (PNG) — su Discord si incolla con Ctrl+V. */
+export async function copyImageToClipboard(blob: Blob): Promise<boolean> {
+  try {
+    if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) return false;
+    const png = blob.type === "image/png" ? blob : await toPng(blob);
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    return true;
+  } catch {
+    return false;
+  }
 }

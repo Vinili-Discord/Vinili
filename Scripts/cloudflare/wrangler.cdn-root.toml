@@ -1,0 +1,16 @@
+name = "vinili-cdn-root"
+main = "cdn-root-worker.mjs"
+compatibility_date = "2025-11-01"
+workers_dev = false
+
+[[routes]]
+pattern = "cdn.vinili.xyz/"
+zone_name = "vinili.xyz"
+
+[[routes]]
+pattern = "cdn.vinili.xyz/index.html"
+zone_name = "vinili.xyz"
+
+[[routes]]
+pattern = "cdn.vinili.xyz/robots.txt"
+zone_name = "vinili.xyz"

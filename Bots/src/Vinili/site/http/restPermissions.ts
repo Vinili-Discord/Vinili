@@ -61,10 +61,18 @@ function wrapPermissionBits(raw?) {
   };
 }
 
+function permissionFlagBits(flag?) {
+  if (typeof flag === "bigint") return flag;
+  if (typeof flag === "number" && Number.isFinite(flag)) return BigInt(flag);
+  const named = typeof flag === "string" ? PermissionsBitField.Flags[flag] : null;
+  if (named != null) return BigInt(named);
+  return BigInt(flag);
+}
+
 function permissionBitsHas(bits?, flag?) {
   try {
     if (Array.isArray(flag)) return flag.every((f?) => permissionBitsHas(bits, f));
-    const f = typeof flag === "bigint" ? flag : BigInt(flag);
+    const f = permissionFlagBits(flag);
     return (bits & f) === f;
   } catch {
     return false;

@@ -1,6 +1,6 @@
 /** Ticket dal sito, gestione: richiesta di chiusura (manda, accetta, rifiuta) e voto allo staff. */
 const { WEB_TICKET_STATUS } = require("../../../MultiGuild/tickets/data/siteWebTicketSchemas") as typeof import("../../../MultiGuild/tickets/data/siteWebTicketSchemas");
-const { displayNameForMember, sanitizeText } = require("./ticketNames") as typeof import("./ticketNames");
+const { displayNameForMember, sanitizeText, ticketSiteOpenUrl } = require("./ticketNames") as typeof import("./ticketNames");
 const { buildTicketPermissions } = require("./ticketStaffAccess") as typeof import("./ticketStaffAccess");
 const { staffAvgRatingMap, resolveRateableStaffer, clampStarRating, serializeTicket } = require("./ticketSerialize") as typeof import("./ticketSerialize");
 const { emitTicketEvent, notifyUserTicketEvent, createSystemMessage } = require("./ticketNotify") as typeof import("./ticketNotify");
@@ -100,7 +100,7 @@ async function handleSiteWebTicketsCloseRequestAcceptPost(client?, req?, res?) {
       "Ticket chiuso",
       `L'utente ha accettato la chiusura del ticket #${ticket.ticketNumber}.`,
       claimerId,
-      { mode: "closed", openUrl: `/tickets/?view=staff&ticketId=${String(ticket._id)}#${String(ticket._id)}` },
+      { mode: "closed", openUrl: ticketSiteOpenUrl(ticket, { staff: true }) },
     );
   }
   return jsonTicketMutation(res, actor, loaded, ticket, sys);
@@ -140,7 +140,7 @@ async function handleSiteWebTicketsCloseRequestRejectPost(client?, req?, res?) {
       "Chiusura rifiutata",
       `L'utente ha rifiutato la chiusura del ticket #${ticket.ticketNumber}. Il ticket resta aperto.`,
       requestedBy,
-      { mode: "close-rejected", openUrl: `/tickets/?view=staff&ticketId=${String(ticket._id)}#${String(ticket._id)}` },
+      { mode: "close-rejected", openUrl: ticketSiteOpenUrl(ticket, { staff: true }) },
     );
   }
   return jsonTicketMutation(res, actor, loaded, ticket, sys);

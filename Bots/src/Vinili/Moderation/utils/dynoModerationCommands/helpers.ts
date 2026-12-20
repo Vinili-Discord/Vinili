@@ -180,7 +180,7 @@ async function validateModerationTarget(message?, member?, actionLabel?, targetU
       error: `${E.VC_Lock} Non puoi moderare un utente con ruolo superiore o uguale al tuo.`,
     };
   }
-  const protectedRoleIds = [ IDs?.roles?.Staff, IDs?.roles?.Helper, IDs?.roles?.Mod, IDs?.roles?.SeniorModerator, IDs?.roles?.HighStaff, IDs?.roles?.Director, IDs?.roles?.Admin, IDs?.roles?.Manager, IDs?.roles?.Founder,].map((id?) => String(id || "").trim()).filter(Boolean);
+  const protectedRoleIds = [ IDs?.roles?.Staff, IDs?.roles?.Helper, IDs?.roles?.Mod, IDs?.roles?.SeniorModerator,  IDs?.roles?.Director, IDs?.roles?.Admin, IDs?.roles?.Manager, IDs?.roles?.Founder,].map((id?) => String(id || "").trim()).filter(Boolean);
   let configuredProtected = [];
   try {
     const { getTenantModerationExtrasSync } = require("../../../../MultiGuild/core/tenantModerationSettings") as typeof import("../../../../MultiGuild/core/tenantModerationSettings");
@@ -188,9 +188,9 @@ async function validateModerationTarget(message?, member?, actionLabel?, targetU
   } catch (_) {}
   const allProtected = [...new Set([...protectedRoleIds, ...configuredProtected.map(String)])];
   /* il Director non è High Staff: niente lasciapassare */
-  const actorHighStaffBypass = [IDs?.roles?.HighStaff, IDs?.roles?.Admin, IDs?.roles?.Manager, IDs?.roles?.Founder,].map((id?) => String(id || "").trim()).filter(Boolean).some((roleId?) => message.member?.roles?.cache?.has(roleId));
+  const actorHighStaffBypass = [ IDs?.roles?.Admin, IDs?.roles?.Manager, IDs?.roles?.Founder,].map((id?) => String(id || "").trim()).filter(Boolean).some((roleId?) => message.member?.roles?.cache?.has(roleId));
   const targetHasStaffRole = String(IDs?.roles?.Staff || "").trim() && targetMember.roles?.cache?.has(String(IDs?.roles?.Staff || "").trim());
-  const targetHasCoreProtectedRole = [IDs?.roles?.HighStaff, IDs?.roles?.Director, IDs?.roles?.Admin, IDs?.roles?.Manager, IDs?.roles?.Founder,].map((id?) => String(id || "").trim()).filter(Boolean).some((roleId?) => targetMember.roles?.cache?.has(roleId));
+  const targetHasCoreProtectedRole = [ IDs?.roles?.Director, IDs?.roles?.Admin, IDs?.roles?.Manager, IDs?.roles?.Founder,].map((id?) => String(id || "").trim()).filter(Boolean).some((roleId?) => targetMember.roles?.cache?.has(roleId));
 
   if (actorHighStaffBypass && targetHasStaffRole && !targetHasCoreProtectedRole) {
     return { ok: true };

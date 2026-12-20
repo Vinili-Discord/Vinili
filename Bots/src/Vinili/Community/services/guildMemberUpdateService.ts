@@ -167,6 +167,17 @@ export = {
           }
           if (!memberHasStaffRole(oldMember) && memberHasStaffRole(newMember)) {
             setWelcomeContextActive(newMember.guild.id);
+            // organicoLeaveValKeep1: re-pex / ruolo staff di nuovo → stop grace purge sul blob staff.
+            try {
+              const { clearStaffPendingPurgeAt } = require("./userLeaveBackupService") as typeof import("./userLeaveBackupService");
+              await clearStaffPendingPurgeAt(newMember.guild.id, newMember.id);
+            } catch (err) {
+              global.logger?.warn?.(
+                "[guildMemberUpdate] clearStaffPendingPurgeAt:",
+                newMember.id,
+                err?.message || err,
+              );
+            }
           }
           if (memberHasAnyStaffPresenceForDepexSync(oldMember) && !memberHasAnyStaffPresenceForDepexSync(newMember)) {
                                     const verifiedMember = await newMember.guild.members

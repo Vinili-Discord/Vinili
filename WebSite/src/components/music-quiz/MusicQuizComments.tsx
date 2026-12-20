@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { loadMusicQuizComments, postMusicQuizComment } from "@/lib/musicQuiz";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 
 export function MusicQuizComments({ slug }: { slug: string }) {
   const { token, login } = useAuth();
@@ -11,6 +12,14 @@ export function MusicQuizComments({ slug }: { slug: string }) {
   const [rows, setRows] = useState<Array<{ id: string; authorName: string; content: string }>>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const reload = useCallback(() => {
+    if (!slug) return;
+    return loadMusicQuizComments(token || "", slug).then((r) => {
+      if (!r.ok) return;
+      setRows(r.data.comments || []);
+    });
+  }, [token, slug]);
 
   useEffect(() => {
     if (!slug) return;
@@ -23,6 +32,8 @@ export function MusicQuizComments({ slug }: { slug: string }) {
       alive = false;
     };
   }, [token, slug]);
+
+  useLiveRefresh(reload, { topics: ["music_quiz"], boot: false, intervalMs: 45_000, enabled: Boolean(slug) });
 
   async function send() {
     if (!token) return login();

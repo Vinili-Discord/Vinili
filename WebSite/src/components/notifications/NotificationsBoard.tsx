@@ -67,7 +67,7 @@ function Pill({ on, onClick, children, className }: { on: boolean; onClick: () =
 }
 
 function kindIconTone(kind: string) {
-  if (kind === "vote" || kind === "vote_reminder" || kind === "wordle_reminder" || kind === "advent_reminder" || kind === "gara_reminder" || kind === "success")
+  if (kind === "vote" || kind === "vote_reminder" || kind === "wordle_reminder" || kind === "advent_reminder" || kind === "gara_reminder" || kind === "accademia_reminder" || kind === "war_reminder" || kind === "success")
     return "text-ember bg-caramel/15 ring-caramel/25";
   if (kind === "contest") return "text-rose-200 bg-rose-500/15 ring-rose-400/25";
   if (kind === "review") return "text-ember bg-ember/15 ring-ember/25";

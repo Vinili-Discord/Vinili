@@ -142,6 +142,9 @@ function memberHasMainServerStaffAccess(member?) {
   if (memberHasStaffRole(member)) return true;
   const staffRoleId = String(IDs.roles.Staff || "").trim();
   if (staffRoleId && member.roles?.cache?.has?.(staffRoleId)) return true;
+  /* Staff Minecraft: stessi accessi dello staff Discord. */
+  const mcHelperRoleId = String(IDs.roles.McHelper || "1583246345660014775").trim();
+  if (mcHelperRoleId && member.roles?.cache?.has?.(mcHelperRoleId)) return true;
   /* Esplicito: Partner Manager è staff area (guida partners / pause / shop), anche solo-PM. */
   const pmRoleId = String(IDs.roles.PartnerManager || "").trim();
   if (pmRoleId && member.roles?.cache?.has?.(pmRoleId)) return true;
@@ -151,11 +154,11 @@ function memberHasMainServerStaffAccess(member?) {
   return false;
 }
 
-/** Compiti + Confessionale: High Staff oppure Helper/Mod/Senior/Director. Solo-PM esclusi (PM+staff ok). */
+/** Compiti + Confessionale: High Staff oppure Discord Staff / McHelper (+ legacy medi). Solo-PM esclusi. */
 function memberCanUseOpsStaffPages(member?) {
   if (!member) return false;
   if (memberHasAnyRoleKey(member, STAFF_HIGH_STAFF_ELIGIBLE_KEYS)) return true;
-  return memberHasAnyRoleKey(member, ["Helper", "Mod", "SeniorModerator", "Director"]);
+  return memberHasAnyRoleKey(member, ["Staff", "Helper", "McHelper", "Mod", "SeniorModerator", "Director"]);
 }
 
 function buildCachedStaffMember(guild?, cached?) {
@@ -502,18 +505,25 @@ async function handleSiteStaffAccessGet(client?, req?, res?) {
       discordDefaultAvatarUrl(user || { id: userId }, { size: 128 });
     const isHighStaff = memberHasAnyRoleKey(member, STAFF_HIGH_STAFF_ELIGIBLE_KEYS);
     /* Ladder staff (Helper→Founder): per badge candidature «Aperte» serve anche PM + Blogger. */
-    const hasStaffTrack = Boolean(memberHasStaffRole(member) || isHighStaff);
+    const mcHelperRoleId = String(IDs.roles.McHelper || "1583246345660014775").trim();
+    const hasMcStaff = Boolean(mcHelperRoleId && member?.roles?.cache?.has?.(mcHelperRoleId));
+    const hasStaffTrack = Boolean(memberHasStaffRole(member) || isHighStaff || hasMcStaff);
+    let pmProgramOn = true;
+    try {
+      const { isMainPartnerProgramEnabled } = require("../../Partner/core/partnerManagerProgramKillSwitch") as typeof import("../../Partner/core/partnerManagerProgramKillSwitch");
+      pmProgramOn = isMainPartnerProgramEnabled();
+    } catch (_) {}
     const pmRole = String(IDs.roles.PartnerManager || "").trim();
-    const isPm = Boolean(pmRole && member?.roles?.cache?.has?.(pmRole));
+    const isPm = Boolean(pmProgramOn && pmRole && member?.roles?.cache?.has?.(pmRole));
     const bloggerRole = String(IDs.roles.Blogger || "").trim();
     const isBlogger = Boolean(bloggerRole && member?.roles?.cache?.has?.(bloggerRole));
-    const isPmGestore = memberIsResocontoPmReviewer(member);
-    const canManagePm = Boolean(isHighStaff || isPmGestore);
+    const isPmGestore = Boolean(pmProgramOn && memberIsResocontoPmReviewer(member));
+    const canManagePm = Boolean(pmProgramOn && (isHighStaff || isPmGestore));
     const candidatureReview = memberHasCandidatureReviewAccess(member, member?.guild || null);
     const appelliReview = memberCanReviewAppelli(member);
     const isDirector = memberHasDirectorRole(member);
     const canViewResoconti = memberCanViewResocontiInbox(member);
-    const canViewPmPointsRemoved = memberCanViewPmPointsRemovedInbox(member);
+    const canViewPmPointsRemoved = Boolean(pmProgramOn && memberCanViewPmPointsRemovedInbox(member));
     const canOpsStaff = memberCanUseOpsStaffPages(member);
     const canCompiti = canOpsStaff;
     const canConfessionale = canOpsStaff;

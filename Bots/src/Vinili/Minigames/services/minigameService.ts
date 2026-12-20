@@ -205,9 +205,23 @@ async function safeStartGameByType(client?, cfg?, gameType?) {
   }
 }
 
-nextGameHook.start = (client) => maybeStartRandomGame(client, false);
+nextGameHook.start = (client) => maybeStartRandomGame(client);
 
-async function maybeStartRandomGame(client?, force = false) {
+/**
+ * @param forceOrOpts `true` = bypass totale (solo forceOnce / staff). Preferire
+ *   `{ skipInterval: true }` per gli slot :00/:15 (cooldown sì, gate attività no).
+ */
+async function maybeStartRandomGame(client?, forceOrOpts: boolean | { skipInterval?: boolean; bypassActivity?: boolean } = false) {
+  const opts =
+    typeof forceOrOpts === "object" && forceOrOpts
+      ? {
+          skipInterval: Boolean(forceOrOpts.skipInterval),
+          bypassActivity: Boolean(forceOrOpts.bypassActivity),
+        }
+      : {
+          skipInterval: Boolean(forceOrOpts),
+          bypassActivity: Boolean(forceOrOpts),
+        };
   const cfg = getConfig(client);
   let keepPending = false;
   let startedOk = false;
@@ -252,7 +266,7 @@ async function maybeStartRandomGame(client?, force = false) {
     }
 
     const now = new Date();
-    if (!force) {
+    if (!opts.bypassActivity) {
       const windowStart = cfg?.timeWindow?.start;
       const windowEnd = cfg?.timeWindow?.end;
       // Halloween: sempre; SW: finestra 06→02 (anche overnight)
@@ -261,14 +275,14 @@ async function maybeStartRandomGame(client?, force = false) {
         logMaybeStartSkip(cfg, client, "outside_time_window");
         return false;
       }
-      if (!canStartByInterval(cfg, client)) {
+      if (!opts.skipInterval && !canStartByInterval(cfg, client)) {
         const lastSent = lastSentAtByChannel.get(cfg.channelId) || 0;
         keepPending = true;
         logMinigameDebug("skip: cooldown not elapsed", { channelId: cfg.channelId });
         logMaybeStartSkip(cfg, client, "interval_cooldown", { lastSentAt: lastSent, msSinceLastSent: Date.now() - lastSent });
         return false;
       }
-      // Halloween / Star Wars: niente requisiti attività / fresh chat
+      // Halloween e Star Wars: niente requisito di attività. Gli altri eventi restano sul gate chat.
       if (!cfg.halloweenEventLive && !cfg.starWarsEventLive) {
         const readyByActivity = isReadyByActivity(cfg, client);
         const failsafeDue = isFailsafeDue(cfg);
@@ -369,7 +383,8 @@ async function maybeStartRandomGame(client?, force = false) {
           gameType,
           special: isSpecialType(gameType),
           channelId: cfg.channelId,
-          force,
+          skipInterval: opts.skipInterval,
+          bypassActivity: opts.bypassActivity,
         });
       }
 
@@ -417,8 +432,18 @@ async function maybeStartRandomGame(client?, force = false) {
         }
         pendingGames.delete(cfg.channelId);
         await saveRotationState(client, cfg);
-        logMinigameDebug("start: game started", { channelId: cfg.channelId, gameType, force });
-        logMinigameSpawn("maybeStart: game started", { channelId: cfg.channelId, gameType, force });
+        logMinigameDebug("start: game started", {
+          channelId: cfg.channelId,
+          gameType,
+          skipInterval: opts.skipInterval,
+          bypassActivity: opts.bypassActivity,
+        });
+        logMinigameSpawn("maybeStart: game started", {
+          channelId: cfg.channelId,
+          gameType,
+          skipInterval: opts.skipInterval,
+          bypassActivity: opts.bypassActivity,
+        });
         startedOk = true;
         return true;
       }
@@ -531,11 +556,12 @@ async function consumeMinigameSpawnRequests(client?) {
      * NON pre-pickare il tipo qui: getNextGameType consuma la coda. Se maybeStart
      * esce su cooldown/active/activity con keepPending e poi il processo riparte,
      * il tipo (es. podrace) sparisce dal DB senza essere mai spawnato.
-     * force=true: lo slot Rome :00/:15 è la schedule — non bloccare sull’interval.
+     * skipInterval: lo slot Rome :00/:15 è la schedule — non bloccare sull’interval.
+     * Il gate attività SW resta obbligatorio (prima force=true lo saltava tutto).
      */
     const spawnLog = String(process.env.MINIGAME_SPAWN_LOG || "") === "1";
     if (spawnLog) console.warn("[MINIGAMES] consume slot request", { slotKey });
-    const started = await maybeStartRandomGame(client, true);
+    const started = await maybeStartRandomGame(client, { skipInterval: true });
     if (spawnLog) console.warn("[MINIGAMES] consume slot done", { slotKey, started });
     if (started) lastMinigameSlotKey = slotKey;
     return Boolean(started);
@@ -688,8 +714,13 @@ async function bootstrapMinigameScheduler(client?) {
       (lastSent > 0 && Date.now() - lastSent < MINIGAME_CATCHUP_RECENT_MS);
     if (forceOnce || recentlyInterrupted) {
       try {
-        /* Niente pre-pick: stesso bug dello slot consumer (tipo bruciato se start fallisce/restart). */
-        catchUpStarted = Boolean(await maybeStartRandomGame(client, true));
+        /* forceOnce = bypass totale; catch-up restart: solo skip interval, gate attività resta. */
+        catchUpStarted = Boolean(
+          await maybeStartRandomGame(
+            client,
+            forceOnce ? true : { skipInterval: true },
+          ),
+        );
         if (catchUpStarted) {
           global.logger?.warn?.("[MINIGAMES] catch-up start after restart", {
             channelId,
@@ -762,7 +793,7 @@ function scheduleMinigameLoopTick(client?) {
       if (slotKey === lastMinigameSlotKey) return;
       logMinigameDebug("slot tick", { slotKey, hour: rome.hour, minute: rome.minute });
       try {
-        const started = await maybeStartRandomGame(client, false);
+        const started = await maybeStartRandomGame(client, { skipInterval: true });
         // Se il canale è occupato (es. ToT caramelle), non bruciare lo slot: ritenta al prossimo tick.
         if (started) lastMinigameSlotKey = slotKey;
       } catch (slotErr) {

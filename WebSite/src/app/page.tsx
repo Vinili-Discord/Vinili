@@ -2,6 +2,7 @@ import dynamic from "next/dynamic";
 import { Hero } from "@/components/Hero";
 import { LiveStats } from "@/components/LiveStats";
 import { SiteShell } from "@/components/SiteShell";
+import { McHostHomeSwitch } from "@/components/store/McHostHomeSwitch";
 import { loadBuildStats } from "@/lib/stats";
 import { DiscordComponentEmbed } from "@/components/DiscordComponentEmbed";
 import { ActivityMusicQuizHome } from "@/components/music-quiz/ActivityMusicQuizHome";
@@ -22,26 +23,28 @@ export default async function Home() {
   const stats = await loadBuildStats();
   return (
     <SiteShell>
-      <HomeJsonLd />
-      <DiscordComponentEmbed
-        path="/"
-        title="Vinili"
-        description="Community italiana su Discord dove si parla di tutto: musica in vocale, eventi, giveaway e bot scritti apposta per il server."
-      />
-      <ActivityMusicQuizHome>
-        {/* niente <link rel="preload">: l'immagine dell'hero è già un <img fetchPriority="high"> nell'HTML.
-            Il preload (della foto natalizia, che l'hero non usa) restava inutilizzato e React lo lasciava
-            nell'head anche cambiando pagina → avvisi in console su ogni pagina. */}
-        <Hero />
-        <LiveStats initial={stats} />
-        <Why />
-        <HomeEditorial />
-        <HomeLoop />
-        <ReviewsMarquee />
-        <Explore />
-        <LiveCorner />
-        <ContestHomeCard />
-      </ActivityMusicQuizHome>
+      <McHostHomeSwitch>
+        <HomeJsonLd />
+        <DiscordComponentEmbed
+          path="/"
+          title="Vinili"
+          description="Community italiana su Discord dove si parla di tutto: musica in vocale, eventi, giveaway e bot scritti apposta per il server."
+        />
+        <ActivityMusicQuizHome>
+          {/* niente <link rel="preload">: l'immagine dell'hero è già un <img fetchPriority="high"> nell'HTML.
+              Il preload (della foto natalizia, che l'hero non usa) restava inutilizzato e React lo lasciava
+              nell'head anche cambiando pagina → avvisi in console su ogni pagina. */}
+          <Hero />
+          <LiveStats initial={stats} />
+          <Why />
+          <HomeEditorial />
+          <HomeLoop />
+          <ReviewsMarquee />
+          <Explore />
+          <LiveCorner />
+          <ContestHomeCard />
+        </ActivityMusicQuizHome>
+      </McHostHomeSwitch>
     </SiteShell>
   );
 }

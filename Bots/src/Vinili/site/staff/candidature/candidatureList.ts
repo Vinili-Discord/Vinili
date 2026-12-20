@@ -8,7 +8,7 @@ function memberHasCandidatureReviewAccess(member?, guild?) {
   const ownerId = String(guild?.ownerId || "").trim();
   if (userId && ownerId && userId === ownerId) return true;
   if (!member?.roles?.cache) return false;
-  const allowed = [IDs.roles?.Admin, IDs.roles?.Manager, IDs.roles?.Founder, IDs.roles?.Director]
+  const allowed = [IDs.roles?.Admin, IDs.roles?.Manager, IDs.roles?.Founder]
     .filter(Boolean)
     .map((id?) => String(id));
   return allowed.some((roleId?) => member.roles.cache.has(roleId));
@@ -30,6 +30,9 @@ function parseCandidateTypeFromMessage(message?) {
   const title = String(message?.embeds?.[0]?.title || "");
   if (/partner\s*manager/i.test(title)) return { type: "partnermanager", userId: parseUserIdFromEmbedFooter(message) };
   if (/blogger/i.test(title)) return { type: "blogger", userId: parseUserIdFromEmbedFooter(message) };
+  if (/helper\s*minecraft|minecraft\s*helper|mchelper/i.test(title)) {
+    return { type: "mchelper", userId: parseUserIdFromEmbedFooter(message) };
+  }
   if (/helper/i.test(title)) return { type: "helper", userId: parseUserIdFromEmbedFooter(message) };
   return null;
 }

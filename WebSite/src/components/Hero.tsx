@@ -132,9 +132,12 @@ export function Hero() {
             transition={{ delay: 0.1, duration: 0.9, ease }}
             className="mt-8 block w-full font-display font-semibold leading-none tracking-tight"
           >
-            <span className="inline-flex max-w-full flex-nowrap items-baseline justify-center gap-x-[0.28em] whitespace-nowrap text-[clamp(2.6rem,10.5cqw,4.85rem)] lg:justify-start">
+            <span className="inline-flex max-w-full flex-nowrap items-baseline justify-center whitespace-nowrap text-[clamp(2.6rem,10.5cqw,4.85rem)] lg:justify-start">
               <span className="font-display text-[0.92em] font-medium italic leading-none tracking-[-0.02em] text-sand">
                 {welcome}
+              </span>
+              <span className="font-display text-[0.92em] font-medium italic leading-none tracking-[-0.02em] text-sand">
+                {"\u00A0"}
               </span>
               <GradientText className="pb-[0.05em] pr-[0.04em] pt-[0.06em] text-[1em] font-semibold italic leading-none tracking-tight text-crema drop-shadow-[0_2px_24px_rgba(226,85,255,0.2)]">
                 Vinili

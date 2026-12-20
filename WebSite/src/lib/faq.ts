@@ -67,7 +67,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "giochi",
     category: "giochi",
     title: "Che giochi ci sono?",
-    body: "Ci sono canali dedicati a giochi come Pokétwo, al conteggio e agli abbinamenti, oltre ai minigiochi che il bot lancia in chat. Sul sito c’è anche il [[Wordle|/wordle/]] con una parola nuova ogni giorno. Prendi quello che ti diverte e lascia il resto: nessun gioco è obbligatorio per partecipare agli eventi.",
+    body: "Ci sono canali dedicati a giochi come Pokétwo, al conteggio e agli abbinamenti, oltre ai minigiochi che il bot lancia in chat. Sul sito c’è anche il [[Wordle|/quiz/?t=wordle]] con una parola nuova ogni giorno. Prendi quello che ti diverte e lascia il resto: nessun gioco è obbligatorio per partecipare agli eventi.",
   },
   {
     id: "season",
@@ -85,7 +85,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "staff-pagato",
     category: "staff",
     title: "Lo staff viene premiato?",
-    body: "Sì. Ogni mese chi nello staff ha lavorato meglio riceve un premio, e i Partner Manager possono ottenerne in base alle partnership che chiudono. È un modo per dire grazie a chi dedica tempo al server, e non va confuso con uno stipendio.",
+    body: "Sì. Ogni mese chi nello staff ha lavorato meglio riceve un Nitro Boost. Inoltre, se fai acquistare un pacchetto Sponsor o VIP, ricevi una provvigione in denaro sull’importo. Non è uno stipendio: sono riconoscimenti e quote legate all’attività.",
   },
   {
     id: "candidatura",
@@ -127,7 +127,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "vetrina-lista",
     category: "vetrina",
     title: "Come metto un server o un bot in elenco?",
-    body: "Dalla pagina [[Metti in vetrina|/vetrina/invia/]] compili la scheda con descrizione, categorie e link. Lo staff la controlla prima di pubblicarla; dopo l’approvazione compare nell’elenco e la gestisci da [[Le mie schede|/vetrina/le-mie/]].",
+    body: "Dalla pagina [[Metti in vetrina|/vetrina/?t=invia]] compili la scheda con descrizione, categorie e link. Lo staff la controlla prima di pubblicarla; dopo l’approvazione compare nell’elenco e la gestisci da [[Le mie schede|/vetrina/?t=le-mie]].",
   },
   {
     id: "vetrina-voti",
@@ -139,7 +139,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "vetrina-recensioni",
     category: "vetrina",
     title: "Come si lascia una recensione?",
-    body: "Apri la scheda, accedi, scegli le stelle e scrivi qualche riga su com’è andata. Si può lasciare una sola recensione per scheda, che poi puoi modificare. Prima di scrivere dai un’occhiata alle [[linee guida|/vetrina/linee-guida-recensioni/]]: niente spam, insulti o recensioni scambiate per favore.",
+    body: "Apri la scheda, accedi, scegli le stelle e scrivi qualche riga su com’è andata. Si può lasciare una sola recensione per scheda, che poi puoi modificare. Prima di scrivere dai un’occhiata alle [[linee guida|/vetrina/?t=linee-guida]]: niente spam, insulti o recensioni scambiate per favore.",
   },
   {
     id: "vetrina-segnala",

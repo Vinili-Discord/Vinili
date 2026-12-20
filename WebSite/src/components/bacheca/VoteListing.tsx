@@ -297,7 +297,7 @@ export function VoteListing() {
   const R = 54;
   const C = 2 * Math.PI * R;
   const frac = total > 0 ? left / total : 0;
-  const back = page(slug ? `/vetrina/scheda/?slug=${encodeURIComponent(slug)}` : "/vetrina/");
+  const back = page(slug ? `/vetrina/?t=scheda&slug=${encodeURIComponent(slug)}` : "/vetrina/");
   const turnstileLive = Boolean(siteKey) && (step === "countdown" || step === "ad" || step === "ready");
 
   return (

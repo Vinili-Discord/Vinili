@@ -70,6 +70,134 @@ function messageTextHaystack(message?) {
   return parts.join("\n");
 }
 
+const STAFF_COMMUNICATION_MARKER = /COMUNICAZIONE SERATA FILM/i;
+let movieNightStaffCommunicationPruneRunning = false;
+
+function snowflakeGreater(left?, right?) {
+  try {
+    return BigInt(String(left || "0")) > BigInt(String(right || "0"));
+  } catch {
+    return false;
+  }
+}
+
+function isBotMovieNightStaffCommunication(message?, botId?) {
+  if (!message?.id) return false;
+  const authorId = String(message.author?.id || "");
+  const id = String(botId || "").trim();
+  if (id) {
+    if (authorId !== id) return false;
+  } else if (!message.author?.bot) {
+    return false;
+  }
+  return STAFF_COMMUNICATION_MARKER.test(messageTextHaystack(message));
+}
+
+async function fetchStaffCommunicationChannelMessages(channel?) {
+  const out = [];
+  let before = "";
+  for (let page = 0; page < 10; page += 1) {
+    const opts: Record<string, any> = { limit: 100 };
+    if (before) opts.before = before;
+    const batch = await channel.messages.fetch(opts).catch(() => null);
+    const values = batch?.values ? [...batch.values()] : [];
+    if (!values.length) break;
+    out.push(...values);
+    let oldest = "";
+    for (const message of values) {
+      const id = String(message?.id || "");
+      if (!id) continue;
+      if (!oldest || snowflakeGreater(oldest, id)) oldest = id;
+    }
+    before = oldest;
+    if (values.length < 100 || !before) break;
+  }
+  return out;
+}
+
+function newestMovieNightStaffCommunicationId(messages?, botId?) {
+  let newest = "";
+  for (const message of messages || []) {
+    if (!isBotMovieNightStaffCommunication(message, botId)) continue;
+    const id = String(message.id || "");
+    if (!newest || snowflakeGreater(id, newest)) newest = id;
+  }
+  return newest;
+}
+
+async function deleteStaffCommunicationMessage(channel?, messageId?) {
+  const id = String(messageId || "").trim();
+  if (!id || !channel?.messages?.delete) return false;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      await channel.messages.delete(id);
+      return true;
+    } catch (err) {
+      const status = Number(err?.status || err?.statusCode || err?.httpStatus || 0);
+      if (status === 404 || err?.code === 10008) return true;
+      const retryAfter = Number(err?.retryAfter || err?.data?.retry_after || 0);
+      if (status === 429 || retryAfter > 0) {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(8000, Math.max(400, retryAfter * 1000 || 1000))));
+        continue;
+      }
+      global.logger?.warn?.("[MOVIE NIGHT STAFF] comunicazione precedente non cancellata:", id, err?.message || err);
+      return false;
+    }
+  }
+  global.logger?.warn?.("[MOVIE NIGHT STAFF] comunicazione precedente non cancellata:", id, "rate_limit");
+  return false;
+}
+
+/** In staff news resta solo l'ultima comunicazione della serata film mandata dal bot. */
+async function pruneOlderMovieNightStaffCommunications(client?, opts: Record<string, any> = {}) {
+  if (movieNightStaffCommunicationPruneRunning) return { ok: true, skipped: true, reason: "already_running" };
+  movieNightStaffCommunicationPruneRunning = true;
+  try {
+    const channel = await fetchStaffCommunicationChannel(client);
+    if (!channel?.messages?.fetch || !channel?.messages?.delete) {
+      return { ok: false, reason: "staff_channel_unavailable" };
+    }
+    const botId = String(client?.user?.id || "");
+    const messages = await fetchStaffCommunicationChannelMessages(channel);
+    const newest = newestMovieNightStaffCommunicationId(messages, botId);
+    const requested = String(opts.keepMessageId || "").trim();
+    const keep =
+      requested && messages.some((message) => String(message?.id || "") === requested && isBotMovieNightStaffCommunication(message, botId))
+        ? snowflakeGreater(newest, requested)
+          ? newest
+          : requested
+        : newest;
+    if (!keep) return { ok: true, kept: "", deleted: [] };
+    const deleted: string[] = [];
+    for (const message of messages) {
+      if (!isBotMovieNightStaffCommunication(message, botId)) continue;
+      const id = String(message.id || "");
+      if (!id || id === keep) continue;
+      const ok = await deleteStaffCommunicationMessage(channel, id);
+      if (ok) deleted.push(id);
+      await new Promise((resolve) => setTimeout(resolve, 280));
+    }
+    if (deleted.length) {
+      console.log("[MOVIE NIGHT STAFF] comunicazioni precedenti cancellate:", deleted.length, "resta", keep);
+    }
+    return { ok: true, kept: keep, deleted };
+  } finally {
+    movieNightStaffCommunicationPruneRunning = false;
+  }
+}
+
+async function newerMovieNightStaffCommunicationExists(client?, messageId?) {
+  const id = String(messageId || "").trim();
+  if (!id) return false;
+  const channel = await fetchStaffCommunicationChannel(client);
+  if (!channel?.messages?.fetch) return false;
+  const botId = String(client?.user?.id || "");
+  const messages = await fetchStaffCommunicationChannelMessages(channel);
+  return messages.some(
+    (message) => isBotMovieNightStaffCommunication(message, botId) && snowflakeGreater(message.id, id),
+  );
+}
+
 async function staffCommunicationPostExistsInChannel(client?, { title, weekKey, sinceMs }: any = {}) {
   const channel = await fetchStaffCommunicationChannel(client);
   if (!channel?.messages?.fetch) return false;
@@ -78,11 +206,10 @@ async function staffCommunicationPostExistsInChannel(client?, { title, weekKey, 
   const since = Number(sinceMs) || getWeekKeyStartMs(weekKey) || Date.now() - 7 * 24 * 60 * 60 * 1000;
   const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
   if (!recent?.size) return false;
-  const marker = /COMUNICAZIONE SERATA FILM/i;
   for (const message of recent.values()) {
     if (Number(message.createdTimestamp || 0) < since) continue;
     const haystack = messageTextHaystack(message);
-    if (!marker.test(haystack)) continue;
+    if (!STAFF_COMMUNICATION_MARKER.test(haystack)) continue;
     if (haystack.includes(film)) return true;
   }
   return false;
@@ -183,6 +310,10 @@ async function resolveMovieNightStaffCommunicationStatus(client?, state?, saturd
   if (await staffCommunicationPostExistsInChannel(client, { title: resolvedTitle, weekKey })) {
     return { done: true, reason: "already_announced_channel_scan" };
   }
+  /* La comunicazione di questa settimana può essere già stata tolta perché ne è uscita una più recente. */
+  if (messageId && (await newerMovieNightStaffCommunicationExists(client, messageId))) {
+    return { done: true, reason: "replaced_by_newer_staff_communication", messageId };
+  }
   return { done: false, reason: "needs_send" };
 }
 
@@ -232,4 +363,4 @@ async function resolveTextChannelForMovieNight(clientOrGuild?) {
   return client?.channels?.cache?.get(ANNOUNCEMENT_CHANNEL_ID) || (await client?.channels?.fetch?.(ANNOUNCEMENT_CHANNEL_ID).catch(() => null));
 }
 
-export = { STATE_KEY, STAFF_COMMUNICATION_CHANNEL_ID, isStageCloseMessageForWeekKey, fetchStageCloseMessageForWeek, fetchAnnouncementChannel, fetchStaffCommunicationChannel, isMovieNightFinalPublicAnnouncePresent, movieNightStaffCommunicationStatePatch, fetchFinalAnnouncementMessage, resolveMovieNightFinalAnnounceStatus, resolveMovieNightStaffCommunicationStatus, resolveMovieNightEventStartStatus, repairMovieNightFinalAnnounceState, logMovieNightFinalResult, resolveTextChannelForMovieNight };
+export = { STATE_KEY, STAFF_COMMUNICATION_CHANNEL_ID, isStageCloseMessageForWeekKey, fetchStageCloseMessageForWeek, fetchAnnouncementChannel, fetchStaffCommunicationChannel, isMovieNightFinalPublicAnnouncePresent, movieNightStaffCommunicationStatePatch, fetchFinalAnnouncementMessage, resolveMovieNightFinalAnnounceStatus, resolveMovieNightStaffCommunicationStatus, resolveMovieNightEventStartStatus, repairMovieNightFinalAnnounceState, logMovieNightFinalResult, resolveTextChannelForMovieNight, pruneOlderMovieNightStaffCommunications };

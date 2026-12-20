@@ -5,6 +5,8 @@ const { ensureDeezerPack, ensureSpotifyPack } = require("./siteMusicQuizApi") as
 const meta = require("./siteMusicQuizMeta") as typeof import("./siteMusicQuizMeta");
 const { SiteDocument, SITE_DOCUMENT_TYPE } =
   require("../../Community/schemas/communitySchemas") as typeof import("../../Community/schemas/communitySchemas");
+const { broadcastSiteMusicQuizChanged } =
+  require("../suggestions/siteSuggestionsBroadcast") as typeof import("../suggestions/siteSuggestionsBroadcast");
 
 const MIN_TRACKS = 5;
 /* nessun vero limite: solo un tetto di sicurezza (ogni brano importato è una ricerca su Deezer) */
@@ -191,6 +193,7 @@ async function handleMusicQuizPackCreatePost(client?, req?, res?) {
       },
     });
 
+    broadcastSiteMusicQuizChanged("pack");
     return res.json({ ok: true, pack: serializePack(pack.toObject ? pack.toObject() : pack, auth.userId) });
   } catch (err: any) {
     global.logger?.warn?.("[music-quiz] create pack:", err?.message || err);
@@ -238,6 +241,7 @@ async function handleMusicQuizPackUpdatePut(client?, req?, res?) {
     pack.payload = { ...payload, cover, customCover, tracks, ...settings };
     pack.markModified?.("payload");
     await pack.save();
+    broadcastSiteMusicQuizChanged("pack");
     return res.json({ ok: true, pack: serializePack(pack.toObject ? pack.toObject() : pack, auth.userId) });
   } catch (err: any) {
     global.logger?.warn?.("[music-quiz] update pack:", err?.message || err);
@@ -259,6 +263,7 @@ async function handleMusicQuizPackDelete(client?, req?, res?) {
     await SiteDocument.deleteOne({ _id: pack._id });
     await SiteDocument.deleteMany({ docType: SITE_DOCUMENT_TYPE.MUSIC_QUIZ_SCORE, boardSlug: slug }).catch(() => {});
     global.logger?.info?.(`[music-quiz] quiz eliminato: ${slug} da ${auth.userId}`);
+    broadcastSiteMusicQuizChanged("pack");
     return res.json({ ok: true });
   } catch (err: any) {
     global.logger?.warn?.("[music-quiz] delete pack:", err?.message || err);

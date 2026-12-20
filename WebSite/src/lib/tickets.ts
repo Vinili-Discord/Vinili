@@ -1,5 +1,6 @@
 import { subscribeSiteRealtime, type SiteRealtimePing } from "./site-realtime";
 import { isDesktopApp } from "@/lib/desktop-app";
+import { isMcStoreHost } from "@/lib/site";
 
 // Tickets: /webhooks/site-web-tickets — handler Vinili/Utils/Web/siteWebTicketsApi.js
 // Ogni azione risponde con il ticket aggiornato (e i suoi `permissions`): l'interfaccia mostra solo
@@ -70,6 +71,13 @@ export type Ticket = {
   shopOrderGiftUserId?: string | null;
   shopOrderGiftUserName?: string | null;
   shopOrderSponsor?: ShopOrderSponsorInfo | null;
+  perkKind?: string | null;
+  perkLabel?: string | null;
+  perkStatus?: string | null;
+  perkRoleKey?: string | null;
+  perkRoleLabel?: string | null;
+  perkCompletedAt?: string | null;
+  perkRejectReason?: string | null;
 };
 
 /** Cosa ha comprato lo sponsor + il suo annuncio (come arriva dal bot). */
@@ -121,9 +129,19 @@ type Res<T> =
   | { ok: true; data: T }
   | { ok: false; message: string; error?: string; status?: number; needPartnershipForm?: boolean };
 
+function ticketLane(): "minecraft" | "discord" {
+  if (typeof location !== "undefined" && isMcStoreHost(location.hostname)) return "minecraft";
+  return "discord";
+}
+
+function withTicketLane(path: string): string {
+  const join = path.includes("?") ? "&" : "?";
+  return `${path}${join}lane=${ticketLane()}`;
+}
+
 async function call<T>(path: string, token: string, init: { method?: string; body?: unknown } = {}): Promise<Res<T>> {
   try {
-    const r = await fetch(path, {
+    const r = await fetch(withTicketLane(path), {
       method: init.method ?? "GET",
       cache: "no-store",
       headers: { Authorization: `Bearer ${token}`, ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}) },
@@ -167,7 +185,7 @@ export const loadMeta = (token: string) =>
 export const loadDetail = (token: string, id: string) => call<Detail>(`${base}/${id}`, token);
 
 export type ShopOrderPayload = {
-  kind: "donazione" | "sponsor";
+  kind: "donazione" | "sponsor" | "giftcard" | "mc_pack";
   tier?: string | null;
   label: string;
   amountEur: number;
@@ -200,7 +218,7 @@ export const createTicket = (
   category: string,
   content: string,
   images: string[],
-  opts: { turnstileToken?: string; shopOrder?: ShopOrderPayload | null } = {},
+  opts: { turnstileToken?: string; shopOrder?: ShopOrderPayload | null; perkKind?: string | null } = {},
 ) =>
   call<{ ticket: Ticket; messages: Message[] }>(base, token, {
     method: "POST",
@@ -212,6 +230,7 @@ export const createTicket = (
       turnstileToken: opts.turnstileToken || "",
       desktopApp: isDesktopApp(),
       ...(opts.shopOrder ? { shopOrder: opts.shopOrder } : {}),
+      ...(opts.perkKind ? { perkKind: opts.perkKind } : {}),
     },
   });
 
@@ -219,6 +238,12 @@ export const confirmShopOrder = (token: string, ticketId: string, opts: { reject
   call<{ ticket: Ticket; message?: Message }>(`${base}/${ticketId}/shop-order/confirm`, token, {
     method: "POST",
     body: opts.reject ? { action: "reject", reason: opts.reason || "" } : {},
+  });
+
+export const confirmPerkRequest = (token: string, ticketId: string, opts: { reject?: boolean; reason?: string; roleKey?: string } = {}) =>
+  call<{ ticket: Ticket; message?: Message }>(`${base}/${ticketId}/perk-request/confirm`, token, {
+    method: "POST",
+    body: opts.reject ? { action: "reject", reason: opts.reason || "" } : { roleKey: opts.roleKey || "" },
   });
 
 export const sendMessage = (token: string, id: string, content: string, images: string[], replyToId?: string) =>

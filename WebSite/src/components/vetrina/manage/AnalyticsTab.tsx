@@ -225,11 +225,11 @@ export function AnalyticsTab({ listingId, token }: { listingId: string; token: s
           <Flame className="mt-0.5 size-5 shrink-0 text-ember" />
           <p className="min-w-0 flex-1 text-sm text-crema/75">
             <span className="font-semibold text-crema">Streak 7:</span> attiva i promemoria in{" "}
-            <SmartLink href={page(`/vetrina/modifica/?id=${encodeURIComponent(listingId)}&tab=voti`)} className="font-semibold text-ember hover:underline">
+            <SmartLink href={page(`/vetrina/?t=modifica&id=${encodeURIComponent(listingId)}&tab=voti`)} className="font-semibold text-ember hover:underline">
               Voti
             </SmartLink>{" "}
             e{" "}
-            <SmartLink href={page(`/vetrina/modifica/?id=${encodeURIComponent(listingId)}&tab=bump`)} className="font-semibold text-ember hover:underline">
+            <SmartLink href={page(`/vetrina/?t=modifica&id=${encodeURIComponent(listingId)}&tab=bump`)} className="font-semibold text-ember hover:underline">
               Bump
             </SmartLink>{" "}
             per non perdere il ritmo settimanale.

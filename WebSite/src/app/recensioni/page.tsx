@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { NotebookPen } from "lucide-react";
 import { PageHero } from "@/components/PageHero";
 import { SiteShell } from "@/components/SiteShell";
-import { BOT_KINDS, KINDS, loadReviews } from "@/lib/reviews";
+import { loadReviews } from "@/lib/reviews";
 import { DiscordComponentEmbed } from "@/components/DiscordComponentEmbed";
 import { pageSocialMeta } from "@/lib/og";
 import { SITE_ORIGIN } from "@/lib/site";
@@ -16,7 +16,11 @@ const ReviewsBrowser = dynamic(
 );
 
 export const metadata: Metadata = {
-  ...pageSocialMeta({ path: "/recensioni/", title: "Recensioni", description: "Le recensioni dei membri di Vinili sul server, sullo staff e sul bot Vinili." }),
+  ...pageSocialMeta({
+    path: "/recensioni/",
+    title: "Recensioni",
+    description: "Cosa pensano i membri di Vinili del network e dello staff.",
+  }),
 };
 
 export default async function RecensioniPage() {
@@ -27,16 +31,16 @@ export default async function RecensioniPage() {
       <DiscordComponentEmbed
         path="/recensioni/"
         title="Recensioni"
-        description="Le recensioni dei membri di Vinili sul server, sullo staff e sul bot Vinili."
+        description="Cosa pensano i membri di Vinili del network e dello staff."
       />
       <PageHero
         icon={<NotebookPen />}
         kicker="Recensioni"
         title="Le recensioni di"
         accent="Vinili"
-        text="Qui i membri raccontano come si sono trovati sul server, con lo staff e con il bot Vinili. Se ci passi anche tu, lascia due righe: servono a chi deve ancora entrare."
+        text="Le esperienze di chi c’è già: sul network e con lo staff. Se ti va, lascia anche tu la tua."
       />
-      <ReviewsBrowser initial={initial} kinds={[...KINDS, ...BOT_KINDS]} />
+      <ReviewsBrowser initial={initial} />
     </SiteShell>
   );
 }

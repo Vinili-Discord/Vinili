@@ -1,7 +1,7 @@
 
 const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
 const { SiteDocument } = require("../../Community/schemas/communitySchemas") as typeof import("../../Community/schemas/communitySchemas");
-const { normalizeSuggestionBoard, boardListQuery, scrubDiscordDefaultAvatarUrl, avatarHashFromDiscordUrl } = require("./suggestionFields") as typeof import("./suggestionFields");
+const { normalizeSuggestionBoard, boardListQuery, scrubDiscordDefaultAvatarUrl, avatarHashFromDiscordUrl, suggestionBugListClause, BUG_KIND_VALUES } = require("./suggestionFields") as typeof import("./suggestionFields");
 const { resolveWebsiteGuildMember } = require("../../site/http/siteRoleRequestApi") as typeof import("../../site/http/siteRoleRequestApi");
 const {
   applyLiveAvatarToSuggestionLike,
@@ -36,22 +36,7 @@ async function getSiteSuggestions(client?, payload: Record<string, any> = {}) {
   let canAccessStaffBoard = false;
   const accessToken = String(payload.accessToken || "").trim();
 
-  // feedbackShowRejected1: lista pubblica include rejected (community + staff); niente filtro $ne.
-  const listQuery = {
-    docType: SG,
-    guildId: guild.id,
-    ...boardListQuery(board),
-  };
-  const listDocsP = SiteDocument.find(listQuery)
-    .sort({ updatedAt: -1, createdAt: -1 })
-    .limit(LIST_LIMIT)
-    .lean()
-    .catch(() => []);
-  const viewerP = accessToken
-    ? resolveWebsiteGuildMember(client, accessToken).catch(() => null)
-    : Promise.resolve(null);
-  const [listDocs, resolved] = await Promise.all([listDocsP, viewerP]);
-
+  const resolved = accessToken ? await resolveWebsiteGuildMember(client, accessToken).catch(() => null) : null;
   if (resolved && resolved.ok) {
     canAccessStaffBoard = memberCanAccessStaffFeedbackBoard(resolved.member);
     viewer = {
@@ -61,6 +46,32 @@ async function getSiteSuggestions(client?, payload: Record<string, any> = {}) {
       canAccessStaffBoard,
     };
   }
+
+  // feedbackShowRejected1: lista pubblica include rejected (community + staff); niente filtro $ne.
+  const viewerIdEarly = viewer && viewer.id ? String(viewer.id) : "";
+  const bugClause = suggestionBugListClause(canAccessStaffBoard, viewerIdEarly);
+  const listQuery: Record<string, any> = {
+    docType: SG,
+    guildId: guild.id,
+    ...boardListQuery(board),
+  };
+  if (bugClause) listQuery.$and = [bugClause];
+  const ideaDocsP = SiteDocument.find(listQuery)
+    .sort({ updatedAt: -1, createdAt: -1 })
+    .limit(LIST_LIMIT)
+    .lean()
+    .catch(() => []);
+  /* Le segnalazioni bug di ogni categoria restano in lista anche se le idee riempiono il limite. */
+  const bugQuery: Record<string, any> | null = canAccessStaffBoard
+    ? { docType: SG, guildId: guild.id, ...boardListQuery(board), feedbackKind: { $in: [...BUG_KIND_VALUES] } }
+    : viewerIdEarly
+      ? { docType: SG, guildId: guild.id, ...boardListQuery(board), feedbackKind: { $in: [...BUG_KIND_VALUES] }, userId: viewerIdEarly }
+      : null;
+  const bugDocsP = bugQuery
+    ? SiteDocument.find(bugQuery).sort({ updatedAt: -1, createdAt: -1 }).limit(LIST_LIMIT).lean().catch(() => [])
+    : Promise.resolve([]);
+  const [ideaDocs, bugDocs] = await Promise.all([ideaDocsP, bugDocsP]);
+  const listDocs = [...(Array.isArray(bugDocs) ? bugDocs : []), ...(Array.isArray(ideaDocs) ? ideaDocs : [])];
 
   if (board === "staff" && !canAccessStaffBoard) {
     return {

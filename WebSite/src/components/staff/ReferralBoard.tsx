@@ -266,7 +266,7 @@ export function ReferralBoard() {
                   <span>Oppure manda direttamente a:</span>
                   {(
                     [
-                      ["donazioni", "Donazioni", data.links.donazioni],
+                      ["donazioni", "Negozio", data.links.donazioni],
                       ["sponsor", "Sponsor", data.links.sponsor],
                     ] as const
                   ).map(([id, label, url]) => (

@@ -55,7 +55,7 @@ async function getOrganicoViewerUserIds(guild?) {
   const cacheKey = `${guildId}:organico`;
   const cached = cacheGet(cacheKey);
   if (cached) return cached;
-  const roleIds = [...staffLadderRoleIds(STAFF_HIGH_STAFF_ELIGIBLE_KEYS), staffRoleId("Director")].filter(Boolean);
+  const roleIds = staffLadderRoleIds(STAFF_HIGH_STAFF_ELIGIBLE_KEYS).filter(Boolean);
   const ids = await collectIdsForRoleIds(guild, roleIds);
   return cacheSet(
     cacheKey,

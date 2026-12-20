@@ -39,13 +39,28 @@ async function handleMinigameMessage(message?, client?) {
   const mediaId = String(IDs.channels.media || "").trim();
   const gameHere = activeGames.get(chId);
 
-  // Activity solo sul canale ufficiale / media quando non c'è partita
-  if (
-    !gameHere &&
-    canCountMessageForActivity(message) &&
-    (chId === officialChatId || (mediaId && chId === mediaId))
-  ) {
-    recordActivity(getActivityScopeKey(baseCfg), getActivityWindowMs(baseCfg), message.author?.id);
+  // Activity: solo chat (e media fuori SW). In SW contano solo messaggi di utenti smistati.
+  if (!gameHere && canCountMessageForActivity(message)) {
+    const swLive =
+      Boolean(baseCfg.starWarsEventLive) || isStarWarsStagingGuild(client || message.client, message.guild.id);
+    const inOfficialChat = chId === officialChatId;
+    const inMedia = Boolean(mediaId && chId === mediaId);
+    if (swLive ? inOfficialChat : inOfficialChat || inMedia) {
+      let countIt = true;
+      if (swLive) {
+        try {
+          const {
+            isStarWarsSortedParticipant,
+          } = require("../../../../archivio/starwars/src/Vinili/Services/Community/starWarsDiscordMinigamesService") as typeof import("../../../../archivio/starwars/src/Vinili/Services/Community/starWarsDiscordMinigamesService");
+          countIt = await isStarWarsSortedParticipant(client || message.client, message.guildId, message.author?.id);
+        } catch {
+          countIt = false;
+        }
+      }
+      if (countIt) {
+        recordActivity(getActivityScopeKey(baseCfg), getActivityWindowMs(baseCfg), message.author?.id);
+      }
+    }
   }
 
   // Accetta risposte su QUALSIASI canale con partita attiva (swspawn / canale ufficiale)
@@ -97,6 +112,8 @@ async function handleMinigameMessage(message?, client?) {
         /* non smistato: solo la reazione d'errore, niente messaggio in chat */
         const { reactMinigameWrongEmoji } = require("./minigameDiscord") as typeof import("./minigameDiscord");
         await reactMinigameWrongEmoji(message).catch(() => null);
+        const { noteSwClassicAttempt } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
+        await noteSwClassicAttempt(client, cfg, game, message.author?.id, message.channelId, message.id).catch(() => {});
         return true;
       }
     } catch (err) {
@@ -120,6 +137,10 @@ async function handleMinigameMessage(message?, client?) {
     const frozenIds = Array.isArray(game.frozenUserIds) ? game.frozenUserIds.map(String) : [];
     if (uid && frozenIds.includes(uid)) {
       await message.react("🧊").catch(() => null);
+      if (cfg.starWarsEventLive) {
+        const { noteSwClassicAttempt } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
+        await noteSwClassicAttempt(client, cfg, game, uid, message.channelId, message.id).catch(() => {});
+      }
       return true;
     }
     const malusId = String(game.malusId || "").toLowerCase();
@@ -158,14 +179,27 @@ async function handleMinigameMessage(message?, client?) {
   const content = String(message.content || "").trim();
   const contentForGuess = normalizeUserAnswerText(content);
 
+  const { noteSwClassicChatAttempt } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
   const guessResult = await guess.handleGuessMessage(message, client, cfg, game, content, contentForGuess);
-  if (guessResult !== null) return guessResult;
+  if (guessResult !== null) {
+    await noteSwClassicChatAttempt(message, client, cfg, game, guessResult).catch(() => {});
+    return guessResult;
+  }
   const quizResult = await quiz.handleQuizMessage(message, client, cfg, game, content, contentForGuess);
-  if (quizResult !== null) return quizResult;
+  if (quizResult !== null) {
+    await noteSwClassicChatAttempt(message, client, cfg, game, quizResult).catch(() => {});
+    return quizResult;
+  }
   const hangmanResult = await hangman.handleHangmanMessage(message, client, cfg, game, content, contentForGuess);
-  if (hangmanResult !== null) return hangmanResult;
+  if (hangmanResult !== null) {
+    await noteSwClassicChatAttempt(message, client, cfg, game, hangmanResult).catch(() => {});
+    return hangmanResult;
+  }
   const cultureResult = await culture.handleCultureMessage(message, client, cfg, game, content, contentForGuess);
-  if (cultureResult !== null) return cultureResult;
+  if (cultureResult !== null) {
+    await noteSwClassicChatAttempt(message, client, cfg, game, cultureResult).catch(() => {});
+    return cultureResult;
+  }
   return false;
 }
 

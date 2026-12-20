@@ -50,10 +50,15 @@ function serializeOrder(o?) {
     baseEur: Number(o.baseEur),
     status: String(o.status),
     ticketId: String(o.ticketId || "") || null,
-    autoCheck: isPaypalMailConfigured(),
+    autoCheck: isPaypalMailConfigured() && Number(o.amountEur) > 0,
     label: String(o.label || ""),
+    kind: String(o.kind || ""),
+    tier: o.tier != null ? String(o.tier) : null,
     giftUserId: String(o.giftUserId || "") || null,
     giftUserName: String(o.giftUserName || "") || null,
+    giftCodes: Array.isArray(o.giftCodes) ? o.giftCodes.map(String) : [],
+    giftCreditEur: Number(o.giftCreditEur) || 0,
+    issuedGiftCode: String(o.issuedGiftCode || "") || null,
   };
 }
 
@@ -98,6 +103,40 @@ function giftRequiredFor(purchasedTier?, targetTier?) {
 /** Destinatario del regalo: no se ha già ACQUISTATO quel pacchetto o uno superiore (ruolo vinto/temporaneo ok). */
 function giftBlockedForRecipient(purchasedTier?, targetTier?) {
   return giftRequiredFor(purchasedTier, targetTier);
+}
+
+/** Ordine store interamente coperto da giftcard: ticket + fulfill subito. */
+async function fulfillZeroPayOrder(client?, order?) {
+  if (!order || Number(order.amountEur) > 0) return null;
+  if (String(order.status) === SHOP_PAYMENT_STATUS.PAID) return serializeOrder(order);
+  let ticket = null;
+  if (!order.ticketId) {
+    const note =
+      order.kind === "giftcard"
+        ? `Ordine **${order.label}** pagato interamente con giftcard.`
+        : `Ordine store **${order.label}** pagato interamente con giftcard. Lo staff consegna il pack in-game.`;
+    ticket = await createOrderTicket(client, order, { note, notifyStaff: order.kind === "mc_pack" });
+    order.ticketId = String(ticket._id);
+    await order.save().catch(() => null);
+  } else {
+    const { SiteWebTicket } = require("../../../MultiGuild/tickets/data/siteWebTicketSchemas") as typeof import("../../../MultiGuild/tickets/data/siteWebTicketSchemas");
+    ticket = await SiteWebTicket.findById(String(order.ticketId)).catch(() => null);
+  }
+  if (!ticket) return serializeOrder(order);
+  const { fulfillShopOrder } = require("../tickets/webTicketShopOrder") as typeof import("../tickets/webTicketShopOrder");
+  const out: any = await fulfillShopOrder(client, ticket, {
+    userId: String(client?.user?.id || order.userId || ""),
+    auto: true,
+    payerName: "Giftcard",
+  });
+  if (out?.ok) {
+    order.status = SHOP_PAYMENT_STATUS.PAID;
+    order.paidAt = new Date();
+    order.payerName = "Giftcard";
+    await order.save().catch(() => null);
+  }
+  const fresh = await ShopPayment.findById(String(order._id)).catch(() => order);
+  return serializeOrder(fresh || order);
 }
 
 /* ── ticket dell'ordine ── */
@@ -217,7 +256,13 @@ async function matchPayment(client: any, info: { amountEur: number; payerName?: 
     return { orderId: String(order._id), auto: false };
   }
 
-  if (!ticket) ticket = await createOrderTicket(client, order, { note: `Ordine **${order.label}**. ${paidLine}` });
+  if (!ticket) {
+    ticket = await createOrderTicket(client, order, {
+      note: `Ordine **${order.label}**. ${paidLine}`,
+      /* pack MC: staff deve consegnare in-game (donazioni/giftcard auto non servono ping) */
+      notifyStaff: order.kind === "mc_pack",
+    });
+  }
   if (String(ticket.shopOrderStatus) === "pending") {
     const { fulfillShopOrder } = require("../tickets/webTicketShopOrder") as typeof import("../tickets/webTicketShopOrder");
     const out: any = await fulfillShopOrder(client, ticket, { userId: String(client?.user?.id || ""), auto: true, payerName: payer });
@@ -256,16 +301,77 @@ async function handleShopOrderCreatePost(client?, req?, res?) {
       if (!sp.inviteUrl) return res.status(400).json({ ok: false, error: "invalid", message: "Manca il link d’invito." });
     }
 
+    const {
+      previewGiftCodes,
+      reserveGiftCodes,
+      releaseGiftCodesForOrder,
+      mcPackPrice,
+      isGiftcardPackId,
+    } = require("./mcGiftcards") as typeof import("./mcGiftcards");
+
+    /* giftcard pack richiesto come mc_pack → forza kind giftcard */
+    let orderKind = f.shopOrderKind;
+    if (orderKind === "mc_pack" && isGiftcardPackId(f.shopOrderTier)) orderKind = "giftcard";
+
+    const giftCodesRaw = f.shopOrderGiftCodes || req.body?.giftCodes || [];
+    if ((orderKind === "giftcard" || orderKind === "mc_pack") && giftCodesRaw?.length) {
+      /* ok */
+    } else if (orderKind !== "giftcard" && orderKind !== "mc_pack" && giftCodesRaw?.length) {
+      return res.status(400).json({
+        ok: false,
+        error: "giftcodes_not_allowed",
+        message: "Le giftcard non si applicano a donazioni o sponsor.",
+      });
+    }
+
     /* prezzo giusto secondo il bot (listino + promo + sconto VIP comprato) */
     const { expectedPrice } = require("./shopPrices") as typeof import("./shopPrices");
     const { getSupporterDiscountForUser } = require("../../Community/utils/donationPurchaseStore") as typeof import("../../Community/utils/donationPurchaseStore");
     const { getPurchasedDonationTier } = require("../../Community/utils/donationPurchaseStore") as typeof import("../../Community/utils/donationPurchaseStore");
     const guildId = String(IDs.guilds?.main || "").trim();
     const supporter: any = await getSupporterDiscountForUser(guildId, actor.userId, actor.member?.roles).catch(() => null);
-    const expected = expectedPrice({ kind: f.shopOrderKind, tier: f.shopOrderTier, sponsor: f.shopOrderSponsor }, Number(supporter?.percent) || 0);
+
+    let listPrice = null;
+    if (orderKind === "giftcard" || orderKind === "mc_pack") {
+      listPrice = mcPackPrice(f.shopOrderTier);
+      if (listPrice == null) {
+        return res.status(400).json({ ok: false, error: "pack", message: "Pacchetto store non riconosciuto." });
+      }
+    }
+
+    let giftCreditEur = 0;
+    let giftCodes = [];
+    if (orderKind === "giftcard" || orderKind === "mc_pack") {
+      const preview: any = await previewGiftCodes(giftCodesRaw);
+      if (!preview.ok) return res.status(400).json({ ok: false, error: preview.error, message: preview.message });
+      giftCodes = preview.codes || [];
+      giftCreditEur = Number(preview.creditEur) || 0;
+    }
+
+    const expected = expectedPrice(
+      {
+        kind: orderKind,
+        tier: f.shopOrderTier,
+        sponsor: f.shopOrderSponsor,
+        giftCreditEur: orderKind === "giftcard" || orderKind === "mc_pack" ? giftCreditEur : 0,
+      },
+      Number(supporter?.percent) || 0,
+    );
     const asked = Number(f.shopOrderAmountEur);
     const autoOk = expected != null && Math.abs(expected - asked) < 0.015;
-    const baseEur = autoOk ? (expected as number) : asked;
+    /* base = listino pieno; amount = da pagare su PayPal */
+    const fullBase =
+      orderKind === "giftcard" || orderKind === "mc_pack"
+        ? Number(listPrice)
+        : autoOk
+          ? expectedPrice({ kind: orderKind, tier: f.shopOrderTier, sponsor: f.shopOrderSponsor, giftCreditEur: 0 }, Number(supporter?.percent) || 0)
+          : asked;
+    const payAmount =
+      orderKind === "giftcard" || orderKind === "mc_pack"
+        ? Math.round(Math.max(0, Number(fullBase) - giftCreditEur) * 100) / 100
+        : autoOk
+          ? (expected as number)
+          : asked;
 
     const gift: any = normalizeGiftFromBody(req.body, actor.userId);
     if (gift.error) return res.status(400).json({ ok: false, error: gift.error, message: gift.message });
@@ -295,9 +401,9 @@ async function handleShopOrderCreatePost(client?, req?, res?) {
       userId: actor.userId,
       status: SHOP_PAYMENT_STATUS.WAITING,
       reservedUntil: { $gt: new Date() },
-      kind: f.shopOrderKind,
+      kind: orderKind,
       label: f.shopOrderLabel,
-      baseEur,
+      baseEur: fullBase,
     }).sort({ createdAt: -1 });
     if (existing && sameSponsor(existing.sponsor, f.shopOrderSponsor)) {
       if (f.shopOrderSponsor) {
@@ -307,19 +413,39 @@ async function handleShopOrderCreatePost(client?, req?, res?) {
       existing.giftUserId = gift.giftUserId || "";
       existing.giftUserName = gift.giftUserName || "";
       existing.giftUserAvatarUrl = gift.giftUserAvatarUrl || "";
+      if (orderKind === "giftcard" || orderKind === "mc_pack") {
+        await releaseGiftCodesForOrder(String(existing._id)).catch(() => null);
+        existing.giftCodes = giftCodes;
+        existing.giftCreditEur = giftCreditEur;
+        existing.amountEur = payAmount;
+        existing.autoOk = true;
+        await existing.save();
+        if (giftCodes.length) {
+          const reserved: any = await reserveGiftCodes(giftCodes, String(existing._id), actor.userId);
+          if (!reserved.ok) {
+            return res.status(400).json({ ok: false, error: reserved.error, message: reserved.message });
+          }
+        }
+      }
       await saveBanner(existing, req.body?.bannerImage);
       await existing.save();
+      if ((orderKind === "giftcard" || orderKind === "mc_pack") && Number(existing.amountEur) <= 0) {
+        const paid = await fulfillZeroPayOrder(client, existing).catch(() => null);
+        if (paid) return res.json({ ok: true, order: paid });
+      }
       return res.json({ ok: true, order: serializeOrder(existing) });
     }
 
     /* non tenere troppi importi riservati per la stessa persona */
     const waiting = await ShopPayment.find({ userId: actor.userId, status: SHOP_PAYMENT_STATUS.WAITING }).sort({ createdAt: -1 });
     for (const old of waiting.slice(MAX_WAITING_PER_USER - 1)) {
+      await releaseGiftCodesForOrder(String(old._id)).catch(() => null);
       old.status = SHOP_PAYMENT_STATUS.CANCELLED;
       await old.save().catch(() => null);
     }
 
-    const amountEur = baseEur;
+    const amountEur = payAmount;
+    const resolvedBase = Number(fullBase) || amountEur;
 
     const { displayNameForMember, avatarForMember } = require("../tickets/ticketNames") as typeof import("../tickets/ticketNames");
     const order = new ShopPayment({
@@ -327,21 +453,39 @@ async function handleShopOrderCreatePost(client?, req?, res?) {
       userId: actor.userId,
       userName: displayNameForMember(actor.member) || "",
       userAvatarUrl: avatarForMember(actor.member) || "",
-      kind: f.shopOrderKind,
+      kind: orderKind,
       tier: f.shopOrderTier,
       label: f.shopOrderLabel,
-      baseEur,
+      baseEur: resolvedBase,
       amountEur,
-      autoOk,
+      autoOk: orderKind === "giftcard" || orderKind === "mc_pack" ? true : autoOk,
       refCode: f.shopOrderRefCode,
       sponsor: f.shopOrderSponsor ? { ...f.shopOrderSponsor, imageIndex: null } : null,
       giftUserId: gift.giftUserId || "",
       giftUserName: gift.giftUserName || "",
       giftUserAvatarUrl: gift.giftUserAvatarUrl || "",
+      giftCodes,
+      giftCreditEur,
       reservedUntil: new Date(Date.now() + RESERVE_MS),
     });
     await saveBanner(order, req.body?.bannerImage);
     await order.save();
+    if (giftCodes.length) {
+      const reserved: any = await reserveGiftCodes(giftCodes, String(order._id), actor.userId);
+      if (!reserved.ok) {
+        await releaseGiftCodesForOrder(String(order._id)).catch(() => null);
+        order.status = SHOP_PAYMENT_STATUS.CANCELLED;
+        await order.save().catch(() => null);
+        return res.status(400).json({ ok: false, error: reserved.error, message: reserved.message });
+      }
+    }
+    if ((orderKind === "giftcard" || orderKind === "mc_pack") && Number(order.amountEur) <= 0) {
+      const paid = await fulfillZeroPayOrder(client, order).catch((err) => {
+        global.logger?.warn?.("[SHOP] zero-pay fulfill:", err?.message || err);
+        return null;
+      });
+      if (paid) return res.json({ ok: true, order: paid });
+    }
     return res.json({ ok: true, order: serializeOrder(order) });
   } catch (err) {
     global.logger?.error?.("[SHOP] crea ordine:", err);

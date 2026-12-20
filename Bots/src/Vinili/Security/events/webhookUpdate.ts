@@ -39,12 +39,10 @@ function webhookTypeLabel(value?) {
 async function shouldMonitorExecutor(guild?, executor?) {
   if (!guild || !executor?.id) return false;
   if (executor.bot) return false;
-  const highStaffRoleId = String(IDs?.roles?.HighStaff || "").trim();
-  if (!highStaffRoleId) return true;
-
+  const { memberIsHighStaffEligible } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
   const member = guild.members.cache.get(String(executor.id)) || (await getGuildMemberCached(guild, String(executor.id)));
   if (!member) return true;
-  return !member.roles.cache.has(highStaffRoleId);
+  return !memberIsHighStaffEligible(member);
 }
 
 async function resolveLogChannel(guild?) {

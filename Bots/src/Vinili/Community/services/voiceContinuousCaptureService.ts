@@ -8,15 +8,12 @@ const {
 const prism = require("prism-media") as typeof import("prism-media");
 
 const PCM_SAMPLE_RATE = 48000;
-/* voiceRamLite1: ring mono (½ RAM) + 30s; decode Discord opus stereo → downmix on write */
+/* voiceRamLite1: ring mono (½ RAM) + fino a 60s; decode Discord opus stereo → downmix on write */
 const DECODE_CHANNELS = 2;
 const PCM_CHANNELS = 1;
 const PCM_BYTES_PER_SEC = PCM_SAMPLE_RATE * PCM_CHANNELS * 2;
-/* Ring PCM: default 60s (clip 1–60); override con VC_VOICE_PCM_RING_SEC */
-const CAPTURE_MAX_SEC = Math.max(
-  10,
-  Math.min(60, Math.floor(Number(process.env.VC_VOICE_PCM_RING_SEC || 60) || 60)),
-);
+/* Ring PCM fisso a 60s: le clip vanno da 1 a 60. Un env più basso non deve più accorciarle. */
+const CAPTURE_MAX_SEC = 60;
 const PAD_TICK_MS = 200;
 
 function downmixStereoChunkToMono(pcmStereo?) {

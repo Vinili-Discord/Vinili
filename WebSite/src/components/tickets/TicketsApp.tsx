@@ -109,9 +109,9 @@ function ListChrome({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 space-y-3 border-b border-sand/10 p-4">
+      <div className="shrink-0 space-y-2.5 border-b border-sand/10 p-3 sm:p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="inline-flex items-center gap-2 font-display text-xl font-semibold">
+          <p className="inline-flex items-center gap-2 font-display text-lg font-semibold sm:text-xl">
             {t("tickets.listTitle")}
             {ticketsAlert ? <NavActivityBadge badge={{ tone: "live" }} className="ml-0" /> : null}
           </p>
@@ -293,10 +293,10 @@ function PaneBody({
     );
   }
   return (
-    <div className="m-auto max-w-sm p-8 text-center">
-      <TicketIcon className="mx-auto size-12 text-caramel/70" />
-      <p className="mt-4 font-display text-3xl font-semibold">{scope === "mine" ? t("tickets.emptyPaneTitle") : "Nessun ticket aperto"}</p>
-      <p className="mt-2 text-crema/55">
+    <div className="m-auto max-w-sm px-6 py-10 text-center sm:py-12">
+      <TicketIcon className="mx-auto size-10 text-caramel/70" />
+      <p className="mt-3 font-display text-2xl font-semibold sm:text-3xl">{scope === "mine" ? t("tickets.emptyPaneTitle") : "Nessun ticket aperto"}</p>
+      <p className="mt-1.5 text-sm text-crema/55">
         {scope === "staff"
           ? "Scegli un ticket dalla lista."
           : hasOpenOwn
@@ -304,7 +304,7 @@ function PaneBody({
             : t("tickets.emptyPanePickOrNew")}
       </p>
       {!hasOpenOwn && scope === "mine" && (
-        <button type="button" onClick={onCreate} className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-5 py-2.5 font-semibold text-ink">
+        <button type="button" onClick={onCreate} className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-5 py-2.5 font-semibold text-ink">
           <MessageSquarePlus className="size-4" /> {t("tickets.openTicket")}
         </button>
       )}
@@ -532,7 +532,7 @@ export function TicketsApp() {
   /* stesse misure della lista/card vere, così il resto della pagina non si sposta quando arrivano */
   if (!ready)
     return (
-      <div className="mx-auto min-h-[22rem] max-w-7xl animate-pulse rounded-[1.5rem] bg-crema/[0.04] lg:h-[min(40rem,calc(100dvh-14rem))] lg:min-h-[28rem] lg:rounded-[2rem]" />
+      <div className="mx-auto min-h-[22rem] max-w-7xl animate-pulse rounded-[1.5rem] bg-crema/[0.04] lg:h-[min(44rem,calc(100dvh-9rem))] lg:min-h-[28rem] lg:rounded-[2rem]" />
     );
   if (!token)
     return (
@@ -589,13 +589,13 @@ export function TicketsApp() {
     <>
       {/* Mobile: lista con altezza max così overflow-y sulla lista funziona (prima overflow-hidden senza max-h tagliava senza scroll) */}
       <div className="mx-auto max-w-7xl lg:hidden">
-        <div className="flex max-h-[min(36rem,calc(100dvh-12rem))] min-h-[22rem] flex-col overflow-hidden rounded-[1.5rem] bg-gradient-to-b from-caramel/[0.1] via-roast/85 to-roast ring-1 ring-sand/15">
+        <div className="flex max-h-[min(40rem,calc(100dvh-9rem))] min-h-[22rem] flex-col overflow-hidden rounded-[1.5rem] bg-gradient-to-b from-caramel/[0.1] via-roast/85 to-roast ring-1 ring-sand/15">
           <ListChrome {...listProps} />
         </div>
       </div>
 
       {/* Desktop: card due colonne */}
-      <div className="mx-auto hidden h-[min(40rem,calc(100dvh-14rem))] min-h-[28rem] max-w-7xl overflow-hidden rounded-[2rem] bg-espresso/80 ring-1 ring-sand/15 lg:grid lg:grid-cols-[22rem_1fr]">
+      <div className="mx-auto hidden h-[min(44rem,calc(100dvh-9rem))] min-h-[28rem] max-w-7xl overflow-hidden rounded-[2rem] bg-espresso/80 ring-1 ring-sand/15 lg:grid lg:grid-cols-[24rem_1fr]">
         <aside className="flex min-h-0 flex-col border-r border-sand/10 bg-roast/50">
           <ListChrome {...listProps} />
         </aside>

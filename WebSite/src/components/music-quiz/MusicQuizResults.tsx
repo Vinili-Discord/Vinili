@@ -96,7 +96,7 @@ export function MusicQuizResults({
             <button type="button" onClick={onExit} className="rounded-full px-5 py-3 text-sm font-semibold text-crema/80 ring-1 ring-sand/25 transition hover:bg-crema/[0.06]">
               Cambia difficoltà
             </button>
-            <SmartLink href={page("/music-quiz/")} className="rounded-full px-5 py-3 text-sm font-semibold text-crema/80 ring-1 ring-sand/25 transition hover:bg-crema/[0.06]">
+            <SmartLink href={page("/quiz/?t=music")} className="rounded-full px-5 py-3 text-sm font-semibold text-crema/80 ring-1 ring-sand/25 transition hover:bg-crema/[0.06]">
               Altri quiz
             </SmartLink>
           </div>

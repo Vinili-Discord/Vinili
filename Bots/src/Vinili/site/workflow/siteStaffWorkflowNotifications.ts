@@ -154,6 +154,12 @@ async function getInboxRecipientUserIds(guild?, queue?, opts: Record<string, any
         : kindHint === "b"
           ? "blogger"
           : null;
+    try {
+      const { isResocontoSegmentActiveForHighStaff } = require("../../Staff/utils/resocontoAccess") as typeof import("../../Staff/utils/resocontoAccess");
+      if (segment && !isResocontoSegmentActiveForHighStaff(segment)) {
+        return cacheSet(cacheKey, []);
+      }
+    } catch (_) {}
     const reviewers = getResocontoReviewerUserIdsForSegment(segment, roleIdHint);
     const alwaysRoles = getResocontoButtonAllowedRoleIds({ kind: kindHint, roleId: roleIdHint });
     const extras = await collectIdsForRoleIds(guild, alwaysRoles);
@@ -311,6 +317,8 @@ function practiceLabel(queue?, workflow?) {
   const kind = String(workflow?.workflowKind || workflow?.workflowType || "")
     .trim()
     .toLowerCase();
+  if (kind === "mc_unmute") return "richiesta unmute Minecraft";
+  if (kind === "mc_unban") return "richiesta unban Minecraft";
   if (kind === "unmute") return "richiesta unmute";
   if (kind === "unban") return "richiesta unban";
   if (q === "appelli") return "richiesta unban/unmute";

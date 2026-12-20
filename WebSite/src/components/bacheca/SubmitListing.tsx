@@ -512,7 +512,7 @@ export function SubmitListing({ editId: forcedEditId }: { editId?: string } = {}
     setSent(doneMsg);
     showToast(doneMsg);
     window.setTimeout(() => {
-      window.location.href = page(listing?.slug ? `/vetrina/scheda/?slug=${encodeURIComponent(listing.slug)}` : "/vetrina/le-mie/");
+      window.location.href = page(listing?.slug ? `/vetrina/?t=scheda&slug=${encodeURIComponent(listing.slug)}` : "/vetrina/?t=le-mie");
     }, 1400);
   }
 
@@ -536,7 +536,7 @@ export function SubmitListing({ editId: forcedEditId }: { editId?: string } = {}
             {status ? ` · ${statusLabel(status).toLowerCase()}` : ""}.{" "}
             {status === "rejected" && editing_listing?.moderation?.rejectReason ? `Motivo del rifiuto: ${editing_listing.moderation.rejectReason}` : ""}
           </p>
-          <SmartLink href={page("/vetrina/le-mie/")} className="text-sm text-crema/55 hover:text-crema">
+          <SmartLink href={page("/vetrina/?t=le-mie")} className="text-sm text-crema/55 hover:text-crema">
             Torna alle mie schede
           </SmartLink>
         </div>
@@ -1053,7 +1053,7 @@ export function SubmitListing({ editId: forcedEditId }: { editId?: string } = {}
             )}
             <p className="mt-3 text-center text-xs text-crema/40">
               Lo staff controlla ogni scheda prima di pubblicarla.{" "}
-              <SmartLink href={page("/vetrina/linee-guida-recensioni/")} className="text-caramel underline-offset-2 hover:underline">
+              <SmartLink href={page("/vetrina/?t=linee-guida")} className="text-caramel underline-offset-2 hover:underline">
                 Linee Guida
               </SmartLink>
               {draft.restored ? " · bozza ripresa" : ""}

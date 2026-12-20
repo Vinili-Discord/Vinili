@@ -260,14 +260,18 @@ function mergeLivePulseIntoPayload(payload, pulse, presenceCount) {
   return payload;
 }
 
-function computeStaffNoPm(members, staffRoleIds, excludeRoleIds) {
+function computeStaffNoPm(members, staffRoleIds, excludeRoleIds, bloggerRoleId, keepRoleIds) {
   const staffSet = new Set(staffRoleIds);
+  const blogger = String(bloggerRoleId || "").trim();
+  const keep = new Set((keepRoleIds || []).map((x) => String(x).trim()).filter(Boolean));
   const seen = new Set();
   for (const m of members) {
     if (m?.user?.bot) continue;
     const uid = String(m.user.id || "").trim();
     if (!uid) continue;
     const rids = memberRoleIds(m).filter((r) => !excludeRoleIds.has(r));
+    /* Blogger fuori dal totale, salvo Founder / Manager / Admin già in colonna. */
+    if (blogger && rids.includes(blogger) && !rids.some((r) => keep.has(r))) continue;
     if (rids.some((r) => staffSet.has(r))) seen.add(uid);
   }
   return seen.size;
@@ -287,6 +291,14 @@ async function buildStaffAndBoostPayload(cfg, guildId, botToken) {
     .filter(Boolean);
   const pmRoleId = String(cfg.partnerManagerRoleId || "").trim();
   const bloggerRoleId = String(cfg.bloggerRoleId || "").trim();
+  const discordStaffRoleId = String(cfg.discordStaffRoleId || "1442568910070349985").trim();
+  const rosterSeparateRoleIds = (
+    Array.isArray(cfg.staffRosterSeparateRoleIds) && cfg.staffRosterSeparateRoleIds.length
+      ? cfg.staffRosterSeparateRoleIds
+      : ["1442568886988963923", "1521562607339704442", "1442568893435478097"]
+  )
+    .map((x) => String(x).trim())
+    .filter(Boolean);
   const maxScan = Number.isFinite(Number(cfg.maxMembersToScan)) ? Number(cfg.maxMembersToScan) : 10000;
 
   const [{ map: roleMetas }, ownerUserId, members, staffFlags] = await Promise.all([
@@ -339,7 +351,26 @@ async function buildStaffAndBoostPayload(cfg, guildId, botToken) {
   }
 
   appendRoleGroup(pmRoleId);
-  appendRoleGroup(bloggerRoleId);
+  /* Blogger resta fuori dal roster pubblico. */
+
+  /* Founder, Manager e Admin hanno già una colonna: toglierli da Discord Staff. */
+  if (discordStaffRoleId && byRole.has(discordStaffRoleId)) {
+    const separated = new Set();
+    for (const rid of rosterSeparateRoleIds) {
+      for (const mem of byRole.get(rid)?.members || []) {
+        const uid = String(mem?.user?.id || "").trim();
+        if (uid) separated.add(uid);
+      }
+    }
+    const staffGroup = byRole.get(discordStaffRoleId);
+    staffGroup.members = staffGroup.members.filter((mem) => {
+      const uid = String(mem?.user?.id || "").trim();
+      if (!uid || separated.has(uid)) return false;
+      if (bloggerRoleId && memberRoleIds(mem).includes(bloggerRoleId)) return false;
+      return true;
+    });
+    if (!staffGroup.members.length) byRole.delete(discordStaffRoleId);
+  }
 
   const ladder = displayOrder.length ? displayOrder : [...staffRoleIds];
   const ordered = [];
@@ -412,7 +443,13 @@ async function buildStaffAndBoostPayload(cfg, guildId, botToken) {
       return dc || String(a.name).localeCompare(String(b.name), "it", { sensitivity: "base" });
     });
 
-  const staffNoPm = computeStaffNoPm(members, [...staffRoleIds], excludeRoleIds);
+  const staffNoPm = computeStaffNoPm(
+    members,
+    [...staffRoleIds],
+    excludeRoleIds,
+    bloggerRoleId,
+    rosterSeparateRoleIds,
+  );
 
   console.log(
     "[live-stats-extra] staff",

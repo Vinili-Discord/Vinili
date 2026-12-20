@@ -15,15 +15,15 @@ const {
 const { resolveTicketPanel } = require("./ticketGuildOptions") as typeof import("./ticketGuildOptions");
 const IDs = require("../../../Vinili/Config/ids") as typeof import("../../../Vinili/Config/ids");
 const { getGuildMemberCached } = require("../../../shared/discord/interactionEntityCache") as typeof import("../../../shared/discord/interactionEntityCache");
+const { memberIsHighStaffEligible } = require("../../../Vinili/Staff/utils/staffRoleHierarchy") as typeof import("../../../Vinili/Staff/utils/staffRoleHierarchy");
 const STAFF_ROLE_ID = IDs.roles.Staff;
-const HIGHSTAFF_ROLE_ID = IDs.roles.HighStaff;
+const HIGHSTAFF_ROLE_ID = IDs.roles.Admin;
 const PARTNERMANAGER_ROLE_ID = IDs.roles.PartnerManager;
 const STAFF_ROLE_IDS = [
   IDs.roles.Founder,
   IDs.roles.Manager,
   IDs.roles.Admin,
   IDs.roles.Director,
-  HIGHSTAFF_ROLE_ID,
   IDs.roles.SeniorModerator,
   IDs.roles.Mod,
   IDs.roles.Helper,
@@ -39,9 +39,12 @@ function canClaimTicket(member?, ticketType?, _guildId = null) {
   if (!roles || typeof roles.has !== "function") return false;
   const isSupport = ticketType === "supporto" && hasAnyRole(member, STAFF_ROLE_IDS);
   const isPartnership = ticketType === "partnership" && memberCanAccessPartnershipTicket(member);
-  const isHigh = ticketType === "high" && Boolean(HIGHSTAFF_ROLE_ID) && roles.has(HIGHSTAFF_ROLE_ID);
+  const isHigh = ticketType === "high" && memberIsHighStaffEligible(member);
   const isPerks = ticketType === "perks" && memberCanAccessPerksTicket(member);
-  return isSupport || isPartnership || isHigh || isPerks;
+  const isMc =
+    (ticketType === "mc_report" || ticketType === "mc_tags" || ticketType === "mc_account" || ticketType === "mc_password") &&
+    require("./ticketStaffPanelBuild").hasStaffTicketRole(member, ticketType);
+  return isSupport || isPartnership || isHigh || isPerks || isMc;
 }
 
 /* Runtime staff ticket (ex +ticket). Nessun comando Discord. */

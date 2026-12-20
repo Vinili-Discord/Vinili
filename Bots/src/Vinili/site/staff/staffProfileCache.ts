@@ -7,7 +7,7 @@ const PROFILE_STALE_CACHE_MS = 45 * 60 * 1000;
 const PROFILE_CACHE_MAX = 200;
 const profileCache = new Map();
 /* careerPinRecentPex2: ultimo pex Helper = qualsiasi →Helper (anche PM→Helper); niente Member→Helper stale */
-const PROFILE_PAYLOAD_VERSION = 27;
+const PROFILE_PAYLOAD_VERSION = 28;
 
 function profileCacheKey(viewerUserId?, targetUserId?) {
   const guild = String(IDs.guilds.main || "");

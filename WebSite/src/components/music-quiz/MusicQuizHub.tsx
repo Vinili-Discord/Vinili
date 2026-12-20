@@ -1,7 +1,7 @@
 "use client";
 
 import { useSitePresence } from "@/lib/presenceState";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Disc3, Plus } from "lucide-react";
 import { QuizCarousel as Carousel } from "./QuizCarousel";
@@ -10,6 +10,7 @@ import { page } from "@/lib/site";
 import { cn } from "@/lib/cn";
 import { SmartLink } from "@/components/SmartLink";
 import { loadMusicQuizHub, type MusicQuizHubData, type MusicQuizPackCard } from "@/lib/musicQuiz";
+import { useLiveRefresh } from "@/lib/use-live-refresh";
 import { MusicQuizSearch } from "./MusicQuizSearch";
 import { ArtistTile, COVER, CoverTile, packHref } from "./QuizTiles";
 import { isDiscordActivity } from "@/lib/discordActivity";
@@ -29,6 +30,19 @@ export function MusicQuizHub() {
     setActivity(isDiscordActivity());
   }, []);
 
+  const reloadHub = useCallback(() => {
+    return loadMusicQuizHub(token || "").then((r) => {
+      if (!r.ok) {
+        setErr(r.message);
+        setHub({ featured: [] });
+        return;
+      }
+      setErr("");
+      setHub(r.data);
+      setRemoved([]);
+    });
+  }, [token]);
+
   useEffect(() => {
     let alive = true;
     void loadMusicQuizHub(token || "").then((r) => {
@@ -38,12 +52,16 @@ export function MusicQuizHub() {
         setHub({ featured: [] });
         return;
       }
+      setErr("");
       setHub(r.data);
+      setRemoved([]);
     });
     return () => {
       alive = false;
     };
   }, [token]);
+
+  useLiveRefresh(reloadHub, { topics: ["music_quiz"], boot: false, intervalMs: 60_000 });
 
   const loading = hub == null;
   useSitePresence({ details: "Music Quiz", state: "Sceglie un quiz" });
@@ -266,7 +284,7 @@ function CommunitySection({
       <Carousel>
         <div className="shrink-0 snap-start">
           <SmartLink
-            href={page("/music-quiz/crea/")}
+            href={page("/quiz/?t=music&view=crea")}
             className="group flex aspect-square w-40 flex-col justify-between rounded-3xl bg-gradient-to-br from-caramel to-ember p-4 text-ink transition hover:-translate-y-0.5 sm:w-48"
           >
             <span className="grid size-11 place-items-center rounded-full bg-ink/15">

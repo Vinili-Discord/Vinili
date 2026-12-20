@@ -106,6 +106,7 @@ function buildDonationPackageEmbed(tier?, member?, isPurchase = false) {
       `${E.VC_CrownYellow} Aggiungi reazioni al messaggio quando ti @menzionano in chat (max. 3)\n` +
       `${MENTION_RESPONSE_PERK_LINE_DISCORD}\n` +
       `${E.VC_Color} Possibilità di creare un ruolo **custom** con colore **GRADIENTE** scelto da te\n` +
+      `${E.VC_Sparkles} Spoiler e anticipazione di eventi e nuove feature\n` +
       `${E.exp} X5 EXP boost\n` +
       `${E.pinkstar} **−25%** su donazioni e sponsor a tempo determinato\n` +
       "\n" +
@@ -125,6 +126,7 @@ function buildDonationPackageEmbed(tier?, member?, isPurchase = false) {
       `${E.VC_Winner} Possibilità di creare un secondo ruolo **custom** con colore **GRADIENTE** scelto da te\n` +
       `${E.VC_CrownYellow} Aggiungi reazioni al messaggio quando ti @menzionano in chat (max. 5)\n` +
       `${MENTION_RESPONSE_PERK_LINE_DISCORD}\n` +
+      `${E.VC_Sparkles} Accesso anticipato a nuove funzioni sul sito\n` +
       `${E.exp} X6 EXP boost\n` +
       `${E.pinkstar} **−35%** su donazioni e sponsor a tempo determinato\n` +
       "\n" +

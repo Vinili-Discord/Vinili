@@ -5,6 +5,7 @@ const { buildAllowedMentionsForText, pickRandomItem, clampMarkovOutput, resolveM
 const { maybeApplyCommandStyle, sanitizeCommandLikeText, looksLikeWrittenCommand } = require("./markovCommandStyleService") as typeof import("./markovCommandStyleService");
 const { isMarkovUnsafeText, filterUnsafeMarkovLines } = require("../../../shared/moderation/markovTextSafety") as typeof import("../../../shared/moderation/markovTextSafety");
 const { isChatHubMinigameActive } = require("../../../shared/discord/chatHubMinigameGate") as typeof import("../../../shared/discord/chatHubMinigameGate");
+const { isChatHubAlive } = require("../../../shared/discord/chatHubRecentActivity") as typeof import("../../../shared/discord/chatHubRecentActivity");
 const {
   CHAT_HUB_SOURCES,
   CHAT_HUB_KINDS,
@@ -56,7 +57,11 @@ async function claimMarkovHubSlot(channelId?, guildId?) {
     source: CHAT_HUB_SOURCES.VINILI,
     sameBotGapMs: CHAT_HUB_SAME_BOT_GAP_MS,
     kindGapMs: CHAT_HUB_MARKOV_GAP_MS,
-    afterKindGaps: { [CHAT_HUB_KINDS.MINIGAME]: CHAT_HUB_AFTER_MINIGAME_MS },
+    afterKindGaps: {
+      [CHAT_HUB_KINDS.MINIGAME]: Math.max(CHAT_HUB_AFTER_MINIGAME_MS, 8 * 60 * 1000),
+      [CHAT_HUB_KINDS.REPOST]: 8 * 60 * 1000,
+      [CHAT_HUB_KINDS.REMINDER]: 8 * 60 * 1000,
+    },
     // Auto-send / hub replies should skip rather than block the message handler.
     maxWaitMs: 0,
   });
@@ -579,6 +584,7 @@ async function tryAutoSendMarkovMessage(message?, client?) {
         global.logger?.warn?.("[MARKOV] auto-send output channel unavailable");
         return false;
       }
+      if (!(await isChatHubAlive(outputChannel))) return false;
 
       const hubOk = await claimMarkovHubSlot(outputChannel.id, guildId);
       if (!hubOk) return false;
@@ -746,6 +752,14 @@ async function runMarkovAutoSendForGuild(client?, guild?) {
     const outputChannel = await resolveMarkovOutputChannel(guild, client);
     if (!outputChannel) {
       state.due = false;
+      state.inFlight = false;
+      await setBotState(key, state);
+      return false;
+    }
+
+    if (!(await isChatHubAlive(outputChannel))) {
+      /* Chat ferma: resta in coda e riparte solo quando tornano messaggi umani. */
+      state.due = true;
       state.inFlight = false;
       await setBotState(key, state);
       return false;

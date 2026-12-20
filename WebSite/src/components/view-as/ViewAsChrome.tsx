@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, Eye, LogOut, RotateCcw, Search, UserRound, Users, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/lib/auth";
+import { isDesktopApp } from "@/lib/desktop-app";
 import { cn } from "@/lib/cn";
 import {
   applyViewAs,
@@ -279,7 +280,8 @@ export function ViewAsProvider({ children }: { children: ReactNode }) {
       const node = e.target as Node | null;
       if (!node) return;
       const bar = document.getElementById("vc-view-as-bar");
-      if (bar && !bar.contains(node)) setMenu(false);
+      const launch = document.getElementById("vc-view-as-launch");
+      if (bar && !bar.contains(node) && !(launch && launch.contains(node))) setMenu(false);
     };
     window.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onDown);
@@ -289,10 +291,19 @@ export function ViewAsProvider({ children }: { children: ReactNode }) {
     };
   }, [menu]);
 
+  useEffect(() => {
+    const openMenu = () => {
+      setViewAsBarOpen(true);
+      setMenu(true);
+    };
+    window.addEventListener("vc-view-as-open-menu", openMenu);
+    return () => window.removeEventListener("vc-view-as-open-menu", openMenu);
+  }, []);
+
   const active = Boolean(snap.mode);
 
   return (
-    <ChromeCtx.Provider value={{ launch: allowed && !showBar, bar: showBar }}>
+    <ChromeCtx.Provider value={{ launch: allowed, bar: showBar }}>
       {showBar && (
         <div
           id="vc-view-as-bar"
@@ -311,6 +322,7 @@ export function ViewAsProvider({ children }: { children: ReactNode }) {
             <div className="relative">
               <button
                 type="button"
+                id="vc-view-as-bar-trigger"
                 aria-haspopup="dialog"
                 aria-expanded={menu}
                 aria-controls={listId}
@@ -353,21 +365,34 @@ export function ViewAsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Occhio in navbar. Solo fondatore, e solo a barra chiusa. */
+/**
+ * Bottone in navbar: «Anteprima come…».
+ * Solo Founder; nell’app desktop resta sulla barra schede (niente doppione).
+ */
 export function ViewAsLaunch() {
-  const { launch } = useViewAsChrome();
+  const { launch, bar } = useViewAsChrome();
+  if (isDesktopApp()) return null;
   if (!launch || !readRealToken()) return null;
   return (
     <button
       type="button"
       id="vc-view-as-launch"
-      aria-label="Visualizza il sito come un ruolo"
-      title="Visualizza come…"
-      onClick={() => setViewAsBarOpen(true)}
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-crema/8 text-crema ring-1 ring-crema/15 transition-colors hover:bg-crema/15"
+      aria-label="Anteprima come un ruolo"
+      title="Anteprima come… (solo Founder)"
+      onClick={() => {
+        if (bar) {
+          window.dispatchEvent(new Event("vc-view-as-open-menu"));
+          return;
+        }
+        setViewAsBarOpen(true);
+        window.setTimeout(() => window.dispatchEvent(new Event("vc-view-as-open-menu")), 0);
+      }}
+      className={cn(
+        "inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-crema/8 text-crema ring-1 ring-crema/15 transition-colors hover:bg-crema/15",
+        bar && "bg-caramel/15 ring-caramel/35",
+      )}
     >
-      <Eye className="size-[1.15rem] text-ember" strokeWidth={2.25} />
-      <span className="sr-only">Visualizza come</span>
+      <Eye className="size-[1.05rem] shrink-0 text-ember" strokeWidth={2.25} aria-hidden />
     </button>
   );
 }

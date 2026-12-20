@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSitePathname } from "@/lib/locale-path";
 import { cn } from "@/lib/cn";
 import { SmartLink } from "./SmartLink";
@@ -15,8 +15,7 @@ const FALLBACK_NAME = "🛸 V I N I L I 🪐";
 /* Ombra scura: le lucine di Natale dietro l’header trasparente non “mangiano” il bianco. */
 const NAME_CLS =
   "min-w-0 font-sans text-sm font-medium uppercase leading-none tracking-[0.04em] text-crema [font-variant-ligatures:none] [text-shadow:0_1px_2px_rgba(8,4,18,0.95),0_0_14px_rgba(8,4,18,0.75)]";
-const TAG_CLS =
-  "mt-0.5 min-w-0 font-sans text-[0.62rem] font-medium uppercase leading-none tracking-[0.12em] text-crema/50 [font-variant-ligatures:none] [text-shadow:0_1px_2px_rgba(8,4,18,0.9)]";
+
 /**
  * Dingbat Unicode (U+26xx/27xx): senza VS16 (U+FE0F) il browser li disegna come testo
  * monocolore (es. ❄ bianco invece di ❄️ emoji). Santa 🎅 non serve VS16.
@@ -45,35 +44,16 @@ function scrubDiscordText(raw: string): string {
     .trim();
 }
 
-/** Pezzi della riga sotto (dopo •) da non mostrare nel brand del sito. */
-function scrubBrandTagline(raw: string): string {
-  return String(raw || "")
-    .replace(/\p{Extended_Pictographic}️?/gu, "")
-    .split(/\s*[•·|]\s*/)
-    .map((p) => p.trim())
-    .filter((p) => p && !/^evento\s+star\s*wars$/i.test(p) && !/^star\s*wars$/i.test(p))
-    .join(" • ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function splitGuildBrand(raw: string): { main: string; tagline: string } {
+/** Solo «V I N I L I» (+ emoji di stagione ai lati): niente Star Wars / tagline. */
+function brandMainOnly(raw: string): string {
   const cleaned = scrubDiscordText(raw);
-  const cut = cleaned.indexOf("•");
-  const left = (cut > 0 ? cleaned.slice(0, cut) : cleaned).trim();
-  /* riga sotto: solo parole (le emoji stanno nel nome); niente «Evento Star Wars» */
-  const right = scrubBrandTagline(cut > 0 ? cleaned.slice(cut + 1) : "");
-  if (/vinili\s*&\s*caff|vinyls|v\s*i\s*n\s*y\s*l\s*s/i.test(left)) {
-    /* \uFE0F opzionale: emoji dingbat (❄️) altrimenti il match sul suffix fallisce. */
-    const prefix = (left.match(/^(?:\p{Extended_Pictographic}\uFE0F?\s*)+/u) || [""])[0];
-    const suffix = (left.match(/(?:\s*\p{Extended_Pictographic}\uFE0F?)+$/u) || [""])[0];
-    const main = `${prefix}VINILI${suffix}`.replace(/\s+/g, " ").trim();
-    return {
-      main: main || FALLBACK_NAME,
-      tagline: right,
-    };
+  const left = (cleaned.split(/[•·]/)[0] || cleaned).split("|")[0].trim();
+  const prefix = (left.match(/^(?:\p{Extended_Pictographic}\uFE0F?\s*)+/u) || [""])[0];
+  const suffix = (left.match(/(?:\s*\p{Extended_Pictographic}\uFE0F?)+$/u) || [""])[0];
+  if (/v\s*i\s*n\s*i\s*l\s*i|vinili|vinyls/i.test(left)) {
+    return `${prefix}V I N I L I${suffix}`.replace(/\s+/g, " ").trim() || FALLBACK_NAME;
   }
-  return { main: left || FALLBACK_NAME, tagline: right };
+  return FALLBACK_NAME;
 }
 
 /**
@@ -85,47 +65,7 @@ export function BrandMark({ className, navUnderline }: { className?: string; nav
   const pathname = useSitePathname() || "/";
   const [icon, setIcon] = useState(ANIMATED);
   const [main, setMain] = useState(FALLBACK_NAME);
-  const [tagline, setTagline] = useState("");
   const isHome = pathname === "/" || pathname === "";
-  const boxRef = useRef<HTMLSpanElement>(null);
-  /* nome largo quanto la riga sotto (fin dove c'è spazio): si allargano le lettere */
-  const [nameSpacing, setNameSpacing] = useState<number | null>(null);
-
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    if (!box || !tagline) {
-      setNameSpacing(null);
-      return;
-    }
-    const misura = (text: string, cls: string, ls?: string) => {
-      const s = document.createElement("span");
-      s.className = cls;
-      s.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;${ls ? `letter-spacing:${ls};` : ""}`;
-      s.textContent = text;
-      box.appendChild(s);
-      const w = s.getBoundingClientRect().width;
-      s.remove();
-      return w;
-    };
-    const fit = () => {
-      const avail = box.clientWidth;
-      if (!avail) return;
-      const target = Math.min(misura(tagline, TAG_CLS), avail) - 2;
-      const base = misura(main, NAME_CLS, "0px");
-      const chars = Array.from(main).length;
-      if (chars < 2 || target <= base) {
-        setNameSpacing(null);
-        return;
-      }
-      /* non oltre ~0.5em: con poco testo sotto le lettere resterebbero troppo larghe */
-      setNameSpacing(Math.min((target - base) / chars, 7));
-    };
-    fit();
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
-    ro?.observe(box);
-    void document.fonts?.ready.then(fit);
-    return () => ro?.disconnect();
-  }, [main, tagline]);
 
   useEffect(() => {
     let alive = true;
@@ -135,13 +75,7 @@ export function BrandMark({ className, navUnderline }: { className?: string; nav
         if (!alive || !j) return;
         const guild = j.guild || j;
         const gName = String(guild?.name || "").trim();
-        if (gName) {
-          const parts = splitGuildBrand(gName);
-          setMain(parts.main);
-          setTagline(parts.tagline);
-        }
-        /* il logo del sito è il simbolo senza sfondo (quello con la scena del periodo resta solo su Discord):
-           dall'invito prendiamo soltanto il nome del server */
+        if (gName) setMain(brandMainOnly(gName));
       })
       .catch(() => {});
     return () => {
@@ -157,7 +91,6 @@ export function BrandMark({ className, navUnderline }: { className?: string; nav
       className={cn("group relative z-[1] flex h-10 min-w-0 items-center gap-2", className)}
       aria-current={isHome ? "page" : undefined}
     >
-      { }
       {/* simbolo animato (i solchi girano), sempre: è piccolo e lento, come l'icona animata del server.
           Fermo solo se l'animato non carica. */}
       <img
@@ -169,24 +102,8 @@ export function BrandMark({ className, navUnderline }: { className?: string; nav
         className="size-10 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(226,85,255,0.35)]"
         onError={() => setIcon(FALLBACK)}
       />
-      {/* nome e, sotto, le parole del server (anche da telefono): se non ci stanno scorrono */}
-      <span
-        ref={boxRef}
-        className="flex min-w-0 max-w-[11rem] flex-col justify-center gap-0.5 overflow-hidden sm:max-w-[16rem] xl:max-w-[19rem]"
-      >
-        <HeaderNameMarquee
-          text={main}
-          underline={underline}
-          className={NAME_CLS}
-          style={nameSpacing != null ? { letterSpacing: `${nameSpacing}px` } : undefined}
-        />
-        {tagline ? (
-          /* riga sotto lunga (es. «Evento Star Wars • Italia • Social • Gaming»): scorre per leggerla tutta */
-          <HeaderNameMarquee
-            text={tagline}
-            className={TAG_CLS}
-          />
-        ) : null}
+      <span className="flex min-w-0 max-w-[11rem] items-center overflow-hidden sm:max-w-[16rem] xl:max-w-[19rem]">
+        <HeaderNameMarquee text={main} underline={underline} className={NAME_CLS} />
       </span>
     </SmartLink>
   );

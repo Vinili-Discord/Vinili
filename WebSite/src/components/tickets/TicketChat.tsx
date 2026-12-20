@@ -41,6 +41,7 @@ import { onComposerEnterSend } from "@/lib/composer-keys";
 import { getChatGroupFlags, type ChatGroupFlags } from "@/lib/chatMessageGrouping";
 import { TicketActions } from "./TicketActions";
 import { ShopOrderStaffBar } from "./ShopOrderStaffBar";
+import { PerkRequestStaffBar } from "./PerkRequestStaffBar";
 import { EmojiText } from "@/components/discord/EmojiText";
 import { ComposerSuggest } from "./ComposerSuggest";
 import { imageFilesFromClipboard } from "@/components/ui/image-attach";
@@ -734,6 +735,7 @@ export function TicketChat({
       </div>
 
       <ShopOrderStaffBar token={token} ticket={t} onDone={reload} onError={setErr} />
+      <PerkRequestStaffBar token={token} ticket={t} onDone={reload} onError={setErr} />
 
       {/* messaggi */}
       <div ref={listRef} data-lenis-prevent className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-5 sm:px-6">

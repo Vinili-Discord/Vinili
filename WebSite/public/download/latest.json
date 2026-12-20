@@ -1,11 +1,11 @@
 {
-  "version": "0.6.17",
-  "notes": "Schede Discord-like, cerca e notifiche in barra",
-  "pub_date": "2026-12-14T10:36:31.005Z",
+  "version": "0.7.0",
+  "notes": "F11: uscita schermo intero su Windows borderless",
+  "pub_date": "2026-12-18T18:30:30.013Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYnoyRS9ZY3VNUVZtdE8zZzNieEtreWtIbzdzQVNQdU9scTJ5a0dEaEEvMmp3WmlCcTZWcG51Z0srTWRJSVd3WWtycmZkRkphZVVVelVSK0xrdWpkTyt2Z0pLdUdSS1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ0NTgzCWZpbGU6VmluaWxpXzAuNi4xN194NjQtc2V0dXAuZXhlCXZlcnNpb246MC42LjE3CjA0REltZ2VJZTd1QXQ5TjRPN3A0NTk1Z1MrbnJEd3g3RE1QaE1KUFhGM3pkdlZnQlczR1p4V1NkakVMTlFOajVMZ1ExTXhpOUN6d1k2SVNPekg2NEFnPT0K",
-      "url": "https://www.vinili.xyz/download/Vinili_0.6.17_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYnoyRS9ZY3VNUVZzdkkxS1lzaEp6dk9IV1NRVVBOTWVTelJISkgyTElvaERoTmwyY1p3Zm1wNmVCVjJENDFBbXp5SkJBaFNlY0RlYTJPUnFXa09vc1lmZTk2OUIrN1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NjE4MzE1CWZpbGU6VmluaWxpXzAuNy4wX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjcuMApIRUExSld2QlRyVW1aZ05hWVNQZXJyeVMyUXA2Z1hMcXRRWXQvS1VUdkJLN1RtYzVNUUhwWEg0SGVveWlXeVBGVWo3bmFEK3BEY1NSZlRFWnVTRFNBZz09Cg==",
+      "url": "https://www.vinili.xyz/download/Vinili_0.7.0_x64-setup.exe"
     }
   }
 }

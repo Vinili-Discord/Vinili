@@ -13,9 +13,23 @@ import { stripLocale, useSitePathname } from "@/lib/locale-path";
 function backFor(path: string): { href: string; label: string } | null {
   const p = stripLocale(path).replace(/\/?$/, "/");
   if (p === "/quiz/") return null;
-  if (p.startsWith("/quiz/numeri/") && p !== "/quiz/numeri/") return { href: "/quiz/numeri/", label: "Categorie" };
-  if (p.startsWith("/music-quiz/") && p !== "/music-quiz/") return { href: "/music-quiz/", label: "Music Quiz" };
-  if (p.startsWith("/quiz/") || p.startsWith("/music-quiz/") || p.startsWith("/wordle/")) return { href: "/quiz/", label: "Quiz" };
+  if (p.startsWith("/quiz/numeri/") && p !== "/quiz/numeri/") return { href: "/quiz/?t=numeri", label: "Categorie" };
+  if (p.startsWith("/quiz/music-quiz/") && p !== "/quiz/music-quiz/") return { href: "/quiz/?t=music", label: "Music Quiz" };
+  if (p.startsWith("/quiz/") || p.startsWith("/quiz/music-quiz/") || p.startsWith("/wordle/")) {
+    /* Hub quiz: sotto-viste music/numeri tornano al tab, non all’indice */
+    if (typeof window !== "undefined") {
+      try {
+        const qs = new URLSearchParams(window.location.search);
+        const t = String(qs.get("t") || "").toLowerCase();
+        const view = String(qs.get("view") || "").toLowerCase();
+        if (t === "music" && view) return { href: "/quiz/?t=music", label: "Music Quiz" };
+        if (t === "numeri" && view) return { href: "/quiz/?t=numeri", label: "Number Quiz" };
+      } catch {
+        /* ignore */
+      }
+    }
+    return { href: "/quiz/", label: "Quiz" };
+  }
   return null;
 }
 

@@ -5,7 +5,7 @@ da quella proprietaria del repository (vedi LICENSE).
 
 Esempi:
 
-- **npm** — dipendenze in `package.json`, `Bots/src/Vinili/package.json`, `Bots/src/Caffè/package.json`,
+- **npm** — dipendenze in `package.json`, `Bots/src/Vinili/package.json`, `Bots/src/Console/package.json`,
   `WebSite/package.json` (ciascuna con la propria licenza nel pacchetto).
 - Vendor sotto WebSite — copyright e licenze indicati nei file.
 - **deploy/tools/** — tool esterni (es. MongoDB Database Tools) con LICENSE dedicata.

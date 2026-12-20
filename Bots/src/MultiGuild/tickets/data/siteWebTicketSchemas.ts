@@ -8,6 +8,14 @@ const WEB_TICKET_CATEGORIES = Object.freeze([
   "perks",
 ]);
 
+/** Ticket del sito Minecraft: restano fuori dalle categorie Discord. */
+const MC_WEB_TICKET_CATEGORIES = Object.freeze([
+  "mc_report",
+  "mc_tags",
+  "mc_account",
+  "mc_password",
+]);
+
 const WEB_TICKET_CATEGORY_LEGACY = Object.freeze(["segnalazione", "tecnico", "altro"]);
 
 const WEB_TICKET_STATUS = Object.freeze({
@@ -26,7 +34,7 @@ const siteWebTicketSchema = new Schema(
     category: {
       type: String,
       required: true,
-      enum: [...WEB_TICKET_CATEGORIES, ...WEB_TICKET_CATEGORY_LEGACY],
+      enum: [...WEB_TICKET_CATEGORIES, ...MC_WEB_TICKET_CATEGORIES, ...WEB_TICKET_CATEGORY_LEGACY],
       default: "supporto",
       index: true,
     },
@@ -95,6 +103,14 @@ const siteWebTicketSchema = new Schema(
     /* Regalo: il ruolo va a questa persona invece che a chi ha pagato */
     shopOrderGiftUserId: { type: String, default: null, trim: true, maxlength: 32 },
     shopOrderGiftUserName: { type: String, default: null, trim: true, maxlength: 80 },
+    /* Ticket Perks: selfie / follower / supporter. Lo staff conferma e il bot assegna il ruolo. */
+    perkKind: { type: String, default: null, trim: true, maxlength: 24 },
+    perkStatus: { type: String, default: null, trim: true, maxlength: 24 },
+    perkRoleKey: { type: String, default: null, trim: true, maxlength: 24 },
+    perkRoleId: { type: String, default: null, trim: true, maxlength: 32 },
+    perkCompletedAt: { type: Date, default: null },
+    perkCompletedBy: { type: String, default: null, trim: true, maxlength: 32 },
+    perkRejectReason: { type: String, default: null, trim: true, maxlength: 300 },
         /* sparse+null → E11000 su multi null; partial solo stringhe non vuote */
         discordImportKey: { type: String, default: null, trim: true, maxlength: 80 },
     /* ticketListDedupeSrv1: mirror import nascosto in lista (resta apribile via id diretto) */
@@ -202,6 +218,7 @@ async function nextWebTicketNumber(guildId?) {
 
 export = {
   WEB_TICKET_CATEGORIES,
+  MC_WEB_TICKET_CATEGORIES,
   WEB_TICKET_STATUS,
   SiteWebTicket,
   SiteWebTicketMessage,

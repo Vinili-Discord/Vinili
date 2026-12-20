@@ -113,23 +113,17 @@ async function resolveStaffProfileAvatarUrl(client?, guild?, member?, user?, use
 function buildProspectPexOptions(viewerMember?) {
   const founder = viewerIsFounder(viewerMember);
   const staffRoles = [
-    { action: "pex_helper", label: "Helper", hint: "Pex → Helper" },
+    { action: "pex_staff", label: "Discord Staff", hint: "Pex → Discord Staff" },
   ];
   if (founder) {
     staffRoles.push(
-      { action: "pex_mod", label: "Moderator", hint: "Pex → Moderator" },
-      { action: "pex_senior_moderator", label: "Senior Moderator", hint: "Pex → Senior Moderator" },
-      { action: "pex_director", label: "Director", hint: "Pex → Director" },
       { action: "pex_admin", label: "Admin", hint: "Pex → Admin" },
       { action: "pex_manager", label: "Manager", hint: "Pex → Manager" },
     );
   }
   return {
     staff: staffRoles.filter((r?) => {
-      if (r.action === "pex_helper") return Boolean(IDs.roles?.Helper);
-      if (r.action === "pex_mod") return Boolean(IDs.roles?.Mod);
-      if (r.action === "pex_senior_moderator") return Boolean(IDs.roles?.SeniorModerator);
-      if (r.action === "pex_director") return Boolean(IDs.roles?.Director);
+      if (r.action === "pex_staff") return Boolean(IDs.roles?.Staff);
       if (r.action === "pex_admin") return Boolean(IDs.roles?.Admin);
       if (r.action === "pex_manager") return Boolean(IDs.roles?.Manager);
       return false;
@@ -414,7 +408,7 @@ async function buildStaffProfilePayloadForWeb(client?, member?, user?, opts: Rec
             label: formatTenureLabel(tenureIso),
           }
         : null,
-      rolesHistory: serializeRolesHistory(guild, staff, 20, {
+      rolesHistory: serializeRolesHistory(guild, staff, 40, {
         stillActive: profileKind === PROFILE_FULL || isPmOnly || isBloggerOnly,
         currentRole: careerCurrentRole,
         track: careerTrack,

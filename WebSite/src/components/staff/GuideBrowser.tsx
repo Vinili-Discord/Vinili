@@ -16,8 +16,8 @@ import {
 import { useStaff } from "./StaffShell";
 import { Select } from "@/components/ui/Select";
 
-/** Guide dedicate (PM / Blogger / Middle): in cima all’indice, non sepolte sotto il resto. */
-const SPECIAL_SECTION_IDS = ["guidapartners", "guidabloggers", "guidamiddle"] as const;
+/** Guide dedicate (PM / Blogger): in cima all’indice, non sepolte sotto il resto. */
+const SPECIAL_SECTION_IDS = ["guidabloggers"] as const;
 const SPECIAL_SECTION_ID_SET = new Set<string>(SPECIAL_SECTION_IDS);
 
 type TocNode = GuideSectionMeta & { kids: GuideSectionMeta[] };

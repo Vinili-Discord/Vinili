@@ -6,6 +6,8 @@ export type VinylMusicBus = {
   seek: number;
   ready: boolean;
   toggle: () => void;
+  /** Prepara YouTube (utile da toolbar senza MusicDock). */
+  warm: () => void;
   setPlaying: (on: boolean) => void;
   setVolume: (v: number) => void;
   seekTo: (seconds: number) => void;
@@ -31,7 +33,9 @@ export function getVinylMusicApi() {
 
 export function subscribeVinylMusic(listener: Listener) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /** Notifica aggiornamenti di stato (on/seek/volume) senza cambiare l’API. */

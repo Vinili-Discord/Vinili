@@ -10,7 +10,7 @@ const T = require("../core/tenantCommunityTools") as typeof import("../core/tena
 
 const restOf = (client?) => client?.rest || client?._rest || null;
 const ROLE_RULES_MAX = 40;
-const SEED_VERSION = 6;
+const SEED_VERSION = 7;
 
 /* Supporter (bio) è nei ruoli custom: il ruolo lo dà lo staff a mano */
 const NAMED_KEYS = ["clantag", "fan", "promoter", "propulsor", "catalyst"] as const;
@@ -606,6 +606,7 @@ async function handleRoleAdded(oldMember?, newMember?) {
   const guild = newMember?.guild;
   const gid = String(guild?.id || "");
   if (!gid || newMember?.user?.bot) return;
+  if (String(process.env.VC_SUPPRESS_SOCIAL_ROLE_ANNOUNCES || "").trim() === "1") return;
   if (!annOn(gid)) return;
   /* senza i ruoli di prima non si sa cosa è cambiato: meglio non annunciare niente */
   if (oldMember?.partial || !oldMember?.roles?.cache) return;
@@ -805,9 +806,7 @@ function mainSeedConfig() {
   const supporterRole = String(IDs?.roles?.SocialSupporter || "");
   const fanRole = String(IDs?.roles?.Fan || "");
   const patronRole = String(IDs?.roles?.Patron || "");
-  const verificato = String(IDs?.roles?.Verificato || "");
-  const verificata = String(IDs?.roles?.Verificata || "");
-  const verifiedNeo = String(IDs?.roles?.VerifiedNeo || "");
+  const verified = String(IDs?.roles?.Verified || IDs?.roles?.Verificato || "");
   const donator = String(IDs?.roles?.Donator || "");
   const vip = String(IDs?.roles?.VIP || "");
   const vipPlus = String(IDs?.roles?.VIPplus || "");
@@ -877,9 +876,7 @@ function mainSeedConfig() {
       "",
       `${e("VC_Arrow")} Seguici su [Instagram](https://instagram.com/vinili.ds) e su [TikTok](https://tiktok.com/@vinili.ds).`,
     ]),
-    nuovxRule("Nuovx Verified he/him", verificato, `Nuovx Verified ʰᵉᐟʰⁱᵐ ${e("VC_StarPink")}`, [...unlockPicNick, "", perksSite], verifiedImage),
-    nuovxRule("Nuovx Verified she/her", verificata, `Nuovx Verified ˢʰᵉᐟʰᵉʳ ${e("VC_StarPink")}`, [...unlockPicNick, "", perksSite], verifiedImage),
-    nuovxRule("Nuovx Verified they", verifiedNeo, `Nuovx Verified ⁿ^ᐟꜝ ${e("VC_StarPink")}`, [...unlockPicNick, "", perksSite], verifiedImage),
+    nuovxRule("Nuovx Verified", verified, `Nuovx Verified ${e("VC_StarPink")}`, [...unlockPicNick, "", perksSite], verifiedImage),
     nuovxRule("Nuovx Patron", patronRole, `Nuovx Patron ${e("VC_StarPink")}`, [
       `${e("VC_Reply")} Ti è stato assegnato il ruolo {role}!`,
       `${e("VC_Dot")} - Possibilità di **scrivere in gigante**`,
@@ -947,6 +944,7 @@ function mainSeedConfig() {
                 `${e("VC_Flame")} Reazioni ai messaggi in chat`,
                 `${e("VC_Winner")} Vocale privata`,
                 `${e("VC_Color")} Ruolo custom gradiente`,
+                `${e("VC_Sparkles")} Spoiler e anticipazione di eventi e nuove feature`,
                 `${e("exp")} X5 EXP boost`,
                 "",
                 `${e("VC_Link")} [vinili.xyz](<https://vinili.xyz>)`,
@@ -979,6 +977,7 @@ function mainSeedConfig() {
                 "**Con questo ruolo hai sbloccato i seguenti vantaggi:**",
                 "",
                 `${e("sparkledred")} Tutti i perks del ruolo VIP`,
+                `${e("VC_Sparkles")} Accesso anticipato a nuove funzioni sul sito`,
                 `${e("exp")} X6 EXP boost`,
                 "",
                 `${e("VC_Link")} [vinili.xyz](<https://vinili.xyz>)`,
@@ -1020,6 +1019,53 @@ function namedSlotIsEmpty(slot: ReturnType<typeof normalizeNamedSlot>) {
   return !slot.roleId && T.draftIsEmpty(slot.draft);
 }
 
+const VERIFIED_KEEP_ID = "1544830808303468564";
+const VERIFIED_DROP_IDS = new Set(["1544830810358685728", "1544830813135315014"]);
+const VERIFIED_PRONOUN_MARKS = ["ʰᵉᐟʰⁱᵐ", "ˢʰᵉᐟʰᵉʳ", "ⁿ^ᐟꜝ", "he/him", "she/her", "they/them"];
+
+function rewriteVerifiedText(value: unknown): unknown {
+  if (typeof value === "string") {
+    let out = value;
+    for (const mark of VERIFIED_PRONOUN_MARKS) out = out.split(mark).join("");
+    return out.replace(/Verified\s{2,}/g, "Verified ").replace(/Nuovx Verified\s+$/g, "Nuovx Verified");
+  }
+  if (Array.isArray(value)) return value.map(rewriteVerifiedText);
+  if (value && typeof value === "object") {
+    const next: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) next[k] = rewriteVerifiedText(v);
+    return next;
+  }
+  return value;
+}
+
+/** I tre annunci Verified diventano uno solo sul ruolo rimasto. */
+function mergeVerifiedAnnouncementRules(cfg: AnnConfig): boolean {
+  const rules = cfg.roles.rules;
+  const hits = rules
+    .map((rule, index) => ({ rule, index }))
+    .filter(({ rule }) => rule.roleIds.some((id) => id === VERIFIED_KEEP_ID || VERIFIED_DROP_IDS.has(id)));
+  if (!hits.length) return false;
+  const alreadyOne =
+    hits.length === 1 &&
+    hits[0].rule.roleIds.length === 1 &&
+    hits[0].rule.roleIds[0] === VERIFIED_KEEP_ID &&
+    !VERIFIED_PRONOUN_MARKS.some((mark) => JSON.stringify(hits[0].rule).includes(mark));
+  if (alreadyOne) return false;
+  const base = hits.find(({ rule }) => rule.roleIds.includes(VERIFIED_KEEP_ID))?.rule || hits[0].rule;
+  const merged = normalizeRoleRule({
+    ...base,
+    name: "Nuovx Verified",
+    enabled: hits.some(({ rule }) => rule.enabled),
+    roleIds: [VERIFIED_KEEP_ID],
+    draft: rewriteVerifiedText(base.draft),
+    dm: rewriteVerifiedText(base.dm),
+  });
+  const first = hits[0].index;
+  cfg.roles.rules = rules.filter((rule) => !rule.roleIds.some((id) => id === VERIFIED_KEEP_ID || VERIFIED_DROP_IDS.has(id)));
+  cfg.roles.rules.splice(Math.min(first, cfg.roles.rules.length), 0, merged);
+  return true;
+}
+
 /** Prima apertura / upgrade seed sul principale: importa named + regole custom mancanti. */
 async function ensureMainSeed(guildId?) {
   const gid = String(guildId || "");
@@ -1033,6 +1079,7 @@ async function ensureMainSeed(guildId?) {
   const prevVer = Number(prev.seedVersion || 0);
   const next = normalizeConfig(prev);
   let changed = false;
+  if (mergeVerifiedAnnouncementRules(next)) changed = true;
 
   /* migra regole freeform → named (una sola fonte) */
   for (const key of NAMED_KEYS) {

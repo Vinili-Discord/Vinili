@@ -39,7 +39,7 @@ function approvedTagId() {
   return String(IDs.forumTags?.articoliApprovato || "").trim();
 }
 function highStaffRoleId() {
-  return String(IDs.roles?.HighStaff || "").trim();
+  return String(IDs.roles?.Admin || "").trim();
 }
 
 /** «Film & Serie TV» e «༄ Film & Serie TV» → «filmserietv» */
@@ -224,11 +224,11 @@ function botMentionPrefix(content?, botId?) {
 }
 
 async function memberIsHighStaff(message?) {
-  const roleId = highStaffRoleId();
-  if (!roleId || !message?.guild) return false;
+  if (!message?.guild) return false;
   let member = message.member;
   if (!member) member = await message.guild.members.fetch(message.author.id).catch(() => null);
-  return Boolean(member?.roles?.cache?.has(roleId));
+  const { memberIsHighStaffEligible } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
+  return memberIsHighStaffEligible(member);
 }
 
 /** true se il messaggio era un comando «programma» (gestito qui), false altrimenti */
@@ -434,15 +434,119 @@ async function downloadFiles(attachments?) {
   return { files, links };
 }
 
+function snowflakeTime(id?) {
+  try {
+    return Number((BigInt(String(id)) >> 22n) + 1420070400000n);
+  } catch {
+    return 0;
+  }
+}
+
+/** nonce stabile: il retry dopo timeout non deve aprire un secondo post */
+function blogPublishNonce(row?) {
+  return String(row?._id || row?.sourceThreadId || "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .slice(0, 25);
+}
+
+function publishWindowStart(row?) {
+  const scheduled = new Date(row?.publishAt || 0).getTime();
+  const claimed = new Date(row?.claimedAt || 0).getTime();
+  const times = [scheduled, claimed].filter((n) => Number.isFinite(n) && n > 0);
+  const anchor = times.length ? Math.min(...times) : Date.now();
+  return anchor - 10 * 60 * 1000;
+}
+
+function threadOwnedByBot(thread?, botId?) {
+  if (!botId) return true;
+  return String(thread?.owner_id || "") === String(botId);
+}
+
+async function listBlogThreads(rest?, guildId?) {
+  const forumId = blogForumId();
+  const out: any[] = [];
+  const seen = new Set<string>();
+  const push = (threads?) => {
+    for (const t of Array.isArray(threads) ? threads : []) {
+      const id = String(t?.id || "");
+      if (!id || seen.has(id)) continue;
+      if (String(t?.parent_id || "") !== forumId) continue;
+      seen.add(id);
+      out.push(t);
+    }
+  };
+  if (guildId) {
+    const active: any = await rest.get(Routes.guildActiveThreads(guildId)).catch(() => null);
+    push(active?.threads);
+  }
+  const archived: any = await rest
+    .get(Routes.channelThreads(forumId, "public"), { query: new URLSearchParams({ limit: "25" }) })
+    .catch(() => null);
+  push(archived?.threads);
+  return out;
+}
+
+/**
+ * Se Discord ha già aperto il post e il client ha visto solo il timeout,
+ * riprende quel thread invece di crearne un altro con lo stesso titolo.
+ */
+async function findPublishedBlogThreads(client?, rest?, row?, title?, sinceMs?) {
+  const guildId = String(row?.guildId || "").trim();
+  const botId = String(client?.user?.id || "").trim();
+  const want = String(title || "").trim();
+  if (!want) return [];
+  const threads = await listBlogThreads(rest, guildId);
+  const matches = threads.filter((t) => {
+    if (String(t?.name || "").trim() !== want) return false;
+    if (!threadOwnedByBot(t, botId)) return false;
+    const created = snowflakeTime(t.id);
+    return created >= sinceMs;
+  });
+  matches.sort((a, b) => snowflakeTime(a.id) - snowflakeTime(b.id));
+  const free: any[] = [];
+  for (const t of matches) {
+    const taken = await BlogArticleSchedule.exists({
+      resultThreadId: String(t.id),
+      _id: { $ne: row._id },
+    }).catch(() => null);
+    if (!taken) free.push(t);
+  }
+  return free;
+}
+
+async function dropDuplicateBlogThreads(rest?, keepId?, extras?) {
+  for (const t of extras || []) {
+    const id = String(t?.id || "");
+    if (!id || id === keepId) continue;
+    await rest.delete(Routes.channel(id)).catch((err?) => {
+      global.logger?.warn?.("[BLOG SCHEDULE] doppione non cancellato", id, err?.message || err);
+    });
+  }
+}
+
+async function ensureBlogChunks(client?, rest?, threadId?, chunks?, mentions?) {
+  if (!threadId || !Array.isArray(chunks) || chunks.length <= 1) return;
+  const msgs: any = await rest.get(Routes.channelMessages(threadId)).catch(() => null);
+  if (!Array.isArray(msgs)) throw new Error("messaggi del post blog non letti");
+  const botId = String(client?.user?.id || "").trim();
+  const have = botId ? msgs.filter((m?) => String(m?.author?.id || "") === botId).length : msgs.length;
+  for (let i = have; i < chunks.length; i += 1) {
+    await rest.post(Routes.channelMessages(threadId), {
+      body: { content: chunks[i], allowed_mentions: i === chunks.length - 1 ? mentions : { parse: [] } },
+    });
+  }
+}
+
 async function publishOne(client?, row?) {
   const rest = restOf(client);
   const sourceId = String(row.sourceThreadId);
 
   /* già creato su Discord (crash a metà): non ripubblicare */
   const existingId = String(row.resultThreadId || "").trim();
-  if (existingId) return existingId;
+  if (existingId && existingId !== "__creating__") return existingId;
   const freshPre = await BlogArticleSchedule.findById(row._id).select("resultThreadId status").lean();
-  if (String(freshPre?.resultThreadId || "").trim()) return String(freshPre.resultThreadId);
+  const freshId = String(freshPre?.resultThreadId || "").trim();
+  if (freshId && freshId !== "__creating__") return freshId;
 
   /* testo di adesso (se l'autore l'ha corretto dopo l'approvazione, esce la versione corretta) */
   const starter: any = await rest.get(Routes.channelMessage(sourceId, sourceId));
@@ -501,37 +605,66 @@ async function publishOne(client?, row?) {
     throw new Error("pubblicazione già in corso su un altro processo");
   }
 
+  const sinceMs = publishWindowStart(row);
+  const finish = async (threadId?) => {
+    const keep = String(threadId || "").trim();
+    if (!keep) throw new Error("thread blog non creato");
+    await BlogArticleSchedule.updateOne({ _id: row._id }, { $set: { resultThreadId: keep } });
+    const again = await findPublishedBlogThreads(client, rest, row, title, sinceMs);
+    await dropDuplicateBlogThreads(
+      rest,
+      keep,
+      again.filter((t) => String(t.id) !== keep),
+    );
+    await ensureBlogChunks(client, rest, keep, chunks, mentions);
+    return keep;
+  };
+
   let newId = "";
   try {
-    const created: any = await rest.post(Routes.threads(blogForumId()), {
-      body: {
-        name: title,
-        applied_tags: (row.tagIds || []).slice(0, MAX_TAGS),
-        message: {
-          content: chunks[0] || "​",
-          allowed_mentions: chunks.length === 1 ? mentions : { parse: [] },
+    const already = await findPublishedBlogThreads(client, rest, row, title, sinceMs);
+    if (already.length) {
+      newId = String(already[already.length - 1].id);
+    } else {
+      const created: any = await rest.post(Routes.threads(blogForumId()), {
+        body: {
+          name: title,
+          applied_tags: (row.tagIds || []).slice(0, MAX_TAGS),
+          message: {
+            content: chunks[0] || "​",
+            nonce: blogPublishNonce(row),
+            enforce_nonce: true,
+            allowed_mentions: chunks.length === 1 ? mentions : { parse: [] },
+          },
         },
-      },
-      files: files.length ? files : undefined,
-    });
-    newId = String(created?.id || "");
-    if (!newId) throw new Error("thread blog non creato");
-    await BlogArticleSchedule.updateOne({ _id: row._id }, { $set: { resultThreadId: newId } });
+        files: files.length ? files : undefined,
+      });
+      newId = String(created?.id || "");
+    }
+    if (!newId) {
+      const recovered = await findPublishedBlogThreads(client, rest, row, title, sinceMs);
+      newId = String(recovered[recovered.length - 1]?.id || "");
+    }
+    return await finish(newId);
   } catch (err) {
-    /* sblocca il placeholder così un retry può riprovare (solo se non abbiamo già un id vero) */
+    /* timeout o retry: Discord può aver già creato il post. Riprendilo, non sbloccare per rifarlo. */
+    const recovered = await findPublishedBlogThreads(client, rest, row, title, sinceMs).catch(() => []);
+    const keep = String(recovered[recovered.length - 1]?.id || "");
+    if (keep) {
+      try {
+        return await finish(keep);
+      } catch (finishErr) {
+        await BlogArticleSchedule.updateOne({ _id: row._id }, { $set: { resultThreadId: keep } }).catch(() => null);
+        throw finishErr;
+      }
+    }
+    /* sblocca il placeholder solo se su Discord non c'è ancora il post */
     await BlogArticleSchedule.updateOne(
       { _id: row._id, resultThreadId: "__creating__" },
       { $set: { resultThreadId: "" } },
     ).catch(() => null);
     throw err;
   }
-
-  for (let i = 1; i < chunks.length; i += 1) {
-    await rest.post(Routes.channelMessages(newId), {
-      body: { content: chunks[i], allowed_mentions: i === chunks.length - 1 ? mentions : { parse: [] } },
-    });
-  }
-  return newId;
 }
 
 /** post originale: avviso con il link, poi chiuso e bloccato */

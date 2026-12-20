@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { DiscordComponentEmbed } from "@/components/DiscordComponentEmbed";
 import { pageSocialMeta } from "@/lib/og";
-import { Scale } from "lucide-react";
-import { AppelliBoard } from "@/components/appelli/AppelliBoard";
-import { PageHero } from "@/components/PageHero";
+import { AppelliMcPortal } from "@/components/appelli/AppelliMcPortal";
 import { SiteShell } from "@/components/SiteShell";
 
 export const metadata: Metadata = {
-  ...pageSocialMeta({ path: "/appelli/", title: "Appelli", description: "Chiedi la revoca di un ban o di un mute ricevuto sul server Discord di Vinili." }),
+  ...pageSocialMeta({
+    path: "/appelli/",
+    title: "Appelli",
+    description: "Chiedi la revoca di un ban o di un mute ricevuto sul server Discord di Vinili.",
+  }),
 };
 
 export default function AppelliPage() {
@@ -18,14 +20,7 @@ export default function AppelliPage() {
         title="Appelli"
         description="Richiedi l"
       />
-      <PageHero
-        icon={<Scale />}
-        kicker="Richieste allo staff"
-        title="Una seconda"
-        accent="possibilità"
-        text="Se sei stato bannato o silenziato e pensi di meritare un'altra possibilità, racconta cosa è successo. Lo staff legge ogni richiesta e decide caso per caso."
-      />
-      <AppelliBoard />
+      <AppelliMcPortal />
     </SiteShell>
   );
 }

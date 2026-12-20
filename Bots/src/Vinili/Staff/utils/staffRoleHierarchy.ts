@@ -4,14 +4,12 @@ const {
   memberHasAnyRemappedRole,
 } = require("../../Config/emergencyRoleIdRemap") as typeof import("../../Config/emergencyRoleIdRemap");
 
+/** Scala Discord: Staff → Admin → Manager → Founder. Helper/Mod = solo Minecraft. */
 const STAFF_LADDER_KEYS_HIGH_TO_LOW = Object.freeze([
   "Founder",
   "Manager",
   "Admin",
-  "Director",
-  "SeniorModerator",
-  "Mod",
-  "Helper",
+  "Staff",
 ]);
 
 function staffRoleId(key?) {
@@ -66,11 +64,8 @@ function memberHasAnyRoleKey(member?, keys?) {
 }
 
 const STAFF_PROMOTION_ROLE_UP = Object.freeze({
-  [staffRoleId("Member")]: staffRoleId("Helper"),
-  [staffRoleId("Helper")]: staffRoleId("Mod"),
-  [staffRoleId("Mod")]: staffRoleId("SeniorModerator"),
-  [staffRoleId("SeniorModerator")]: staffRoleId("Director"),
-  [staffRoleId("Director")]: staffRoleId("Admin"),
+  [staffRoleId("Member")]: staffRoleId("Staff"),
+  [staffRoleId("Staff")]: staffRoleId("Admin"),
   [staffRoleId("Admin")]: staffRoleId("Manager"),
 });
 
@@ -78,27 +73,29 @@ const STAFF_COORDINATOR_ROLE_KEYS = Object.freeze([
   "Founder",
   "Manager",
   "Admin",
-  "Director",
-  "HighStaff",
 ]);
 
+/** Livello high: CEO (Founder), Manager e Admin. */
 const STAFF_HIGH_STAFF_ELIGIBLE_KEYS = Object.freeze([
   "Founder",
   "Manager",
   "Admin",
-  "HighStaff",
 ]);
+
+function highStaffRoleIds() {
+  return staffLadderRoleIds(STAFF_HIGH_STAFF_ELIGIBLE_KEYS);
+}
 
 function memberIsHighStaffEligible(member?) {
   return memberHasAnyRoleKey(member, STAFF_HIGH_STAFF_ELIGIBLE_KEYS);
 }
 
-function memberHasDirectorRole(member?) {
-  return memberHasAnyRoleKey(member, ["Director"]);
+function memberHasDirectorRole(_member?) {
+  return false;
 }
 
 function memberCanReviewAppelli(member?) {
-  return memberIsHighStaffEligible(member) || memberHasDirectorRole(member);
+  return memberIsHighStaffEligible(member);
 }
 
 /** Staffer del mese / della settimana — tolti su ogni depex. */
@@ -121,12 +118,15 @@ async function stripStafferAwardRoles(member?) {
 export = {
   STAFF_LADDER_KEYS_HIGH_TO_LOW,
   STAFF_HIGH_STAFF_ELIGIBLE_KEYS,
+  STAFF_PROMOTION_ROLE_UP,
+  STAFF_COORDINATOR_ROLE_KEYS,
   staffRoleId,
   staffLadderRoleIds,
   memberHasRoleId,
   memberHasConfiguredRole,
   getHighestStaffLadderRoleId,
   memberHasAnyRoleKey,
+  highStaffRoleIds,
   memberIsHighStaffEligible,
   memberHasDirectorRole,
   memberCanReviewAppelli,

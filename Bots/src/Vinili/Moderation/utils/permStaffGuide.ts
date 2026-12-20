@@ -19,11 +19,9 @@ const STAFF_GUIDE_BUTTON_IDS = new Set([
 function getStaffGuideAccessRoleIds() {
   return [
     IDs.roles?.Staff,
+    IDs.roles?.McHelper,
     IDs.roles?.Helper,
     IDs.roles?.Mod,
-    IDs.roles?.SeniorModerator,
-    IDs.roles?.Director,
-    IDs.roles?.HighStaff,
     IDs.roles?.Manager,
     IDs.roles?.Admin,
     IDs.roles?.Founder,

@@ -170,7 +170,6 @@ function docToListItem(doc?, memberCache?) {
           [String(IDs.roles.Mod || "")]: "Mod",
           [String(IDs.roles.SeniorModerator || "")]: "Senior Moderator",
           [String(IDs.roles.Director || "")]: "Director",
-          [String(IDs.roles.HighStaff || "")]: "High Staff",
           [String(IDs.roles.PartnerManager || "")]: "Partner Manager",
           [String(IDs.roles.Blogger || "")]: "Blogger",
           [String(IDs.roles.Staff || "")]: "Staff",

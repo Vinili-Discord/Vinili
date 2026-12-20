@@ -12,7 +12,12 @@ function match(interaction?) {
 }
 
 async function replyPrivate(interaction?, content?) {
-  await interaction.reply({ content, flags: PRIVATE_FLAG }).catch(() => {});
+  const payload = { content, flags: PRIVATE_FLAG };
+  if (interaction.deferred || interaction.replied) {
+    await interaction.followUp(payload).catch(() => {});
+    return;
+  }
+  await interaction.reply(payload).catch(() => {});
 }
 
 async function updatePanel(interaction?, session?, cfg?, notice = "", disabled = false, animating = false, balance = null) {
@@ -80,6 +85,11 @@ async function execute(interaction?, client?) {
 
   if (session.mode === "pvp") {
     if (parsed.action === "accept") {
+      /* Auth prima del defer: altrimenti chiunque “usa” il bottone e la sfida sembra rotta */
+      if (uid !== String(session.opponentId || "")) {
+        await replyPrivate(interaction, "<a:V_Cross:1482532424570376253> Solo l'avversario sfidato può accettare.");
+        return true;
+      }
       if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
       const out = await acceptPvpChallenge(client, interaction, session, cfg);
       if (!out.ok) {
@@ -91,6 +101,10 @@ async function execute(interaction?, client?) {
       return true;
     }
     if (parsed.action === "decline") {
+      if (uid !== String(session.opponentId || "")) {
+        await replyPrivate(interaction, "<a:V_Cross:1482532424570376253> Solo l'avversario può rifiutare la sfida.");
+        return true;
+      }
       if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
       const out = await declinePvpChallenge(interaction, session);
       if (!out.ok) {
@@ -101,6 +115,10 @@ async function execute(interaction?, client?) {
       return true;
     }
     if (parsed.action === "cancel") {
+      if (uid !== String(session.ownerId || "")) {
+        await replyPrivate(interaction, "<a:V_Cross:1482532424570376253> Solo chi ha lanciato la sfida può annullarla.");
+        return true;
+      }
       if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
       const out = await cancelPvpChallenge(interaction, session);
       if (!out.ok) {

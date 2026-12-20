@@ -169,7 +169,7 @@ function formatAutomodViolationTechnical(info?, { publicSafe = false } = {}) {
   const raw = String(info || "").trim();
   if (!raw) return null;
   if (publicSafe) {
-    if (/racist list|word_blacklist|blacklist|custom_token|blocked_glyph|script_spam|profane|vulgar/i.test(raw)) {
+    if (/racist list|word_blacklist|blacklist|custom_token|blocked_glyph|blocked israel flag|script_spam|profane|vulgar/i.test(raw)) {
       return "Corrispondenza in lista parole/simboli vietati.";
     }
     const invite = raw.match(/discord\.gg\/(\S+)/i);

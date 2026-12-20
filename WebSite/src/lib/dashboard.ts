@@ -40,14 +40,14 @@ const GUILDS_CACHE_KEY = "vc_dash_switcher_guilds_v1";
 
 /** Voci della sidebar dashboard. */
 export const DASH_NAV = [
-  { id: "servers", label: "Server", href: "/dashboard/server/", hint: "Scegli il server" },
-  { id: "guild", label: "Pannello", href: "/dashboard/guild/", hint: "Configurazione e moduli" },
-  { id: "premium", label: "Premium", href: "/dashboard/premium/", hint: "Piani e crediti" },
-  { id: "profilo", label: "Profilo", href: "/dashboard/profilo/", hint: "Account dashboard" },
+  { id: "servers", label: "Server", href: "/dashboard/?t=server", hint: "Scegli il server" },
+  { id: "guild", label: "Pannello", href: "/dashboard/?t=guild", hint: "Configurazione e moduli" },
+  { id: "premium", label: "Premium", href: "/dashboard/?t=premium", hint: "Piani e crediti" },
+  { id: "profilo", label: "Profilo", href: "/dashboard/?t=profilo", hint: "Account dashboard" },
   { id: "faq", label: "FAQ", href: "/faq/#bot", hint: "Domande sul bot" },
   { id: "feedback", label: "Feedback", href: "/feedback/#bot", hint: "Idee per il bot" },
   { id: "recensioni", label: "Recensioni", href: "/recensioni/#bot", hint: "Recensioni del bot" },
-  { id: "transcript", label: "Transcript", href: "/dashboard/transcript/", hint: "Log ticket" },
+  { id: "transcript", label: "Transcript", href: "/dashboard/?t=transcript", hint: "Log ticket" },
 ] as const;
 
 export type DashNavId = (typeof DASH_NAV)[number]["id"];
@@ -60,11 +60,11 @@ export function isGuildId(raw: string) {
   return /^\d{17,22}$/.test(String(raw || "").trim());
 }
 
-/** URL del pannello server (`/dashboard/guild/?id=`). */
+/** URL del pannello server (`/dashboard/?t=guild&id=`). */
 export function guildPageHref(guildId: string) {
   const id = String(guildId || "").trim();
-  if (!isGuildId(id)) return page("/dashboard/guild/");
-  return page(`/dashboard/guild/?id=${encodeURIComponent(id)}`);
+  if (!isGuildId(id)) return page("/dashboard/?t=guild");
+  return page(`/dashboard/?t=guild&id=${encodeURIComponent(id)}`);
 }
 
 /** Memorizza la scelta (come il switcher vecchio) e restituisce l’href del pannello. */

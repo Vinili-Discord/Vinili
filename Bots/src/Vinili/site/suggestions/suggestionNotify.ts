@@ -3,7 +3,7 @@ const mongoose = require("mongoose") as typeof import("mongoose");
 const crypto = require("node:crypto") as typeof import("node:crypto");
 const { normalizeSuggestionKind } = require("./suggestionFields") as typeof import("./suggestionFields");
 const { enqueueSiteInAppNotification, deleteSiteInAppNotifications, removeSiteInAppNotificationsMatching } = require("../notifications/siteInAppNotificationsService") as typeof import("../notifications/siteInAppNotificationsService");
-const { HIGH_STAFF_ROLE_ID } = require("./suggestionFiles") as typeof import("./suggestionFiles");
+const { highStaffRoleIds } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
 
 const HIGH_STAFF_CACHE_TTL_MS = 2 * 60 * 1000;
 
@@ -38,17 +38,25 @@ async function getHighStaffUserIds(guild?) {
   if (guildId && highStaffCache.guildId === guildId && highStaffCache.expiresAt > Date.now()) {
     return Array.isArray(highStaffCache.userIds) ? highStaffCache.userIds : [];
   }
-  if (!guild || !HIGH_STAFF_ROLE_ID) {
+  const roleIds = highStaffRoleIds();
+  if (!guild || !roleIds.length) {
     highStaffCache = { guildId, expiresAt: Date.now() + HIGH_STAFF_CACHE_TTL_MS, userIds: [] };
     return [];
   }
   await guild.members.fetch().catch(() => null);
-  const role = guild.roles.cache.get(HIGH_STAFF_ROLE_ID) || (await guild.roles.fetch(HIGH_STAFF_ROLE_ID).catch(() => null));
-  const userIds = role
-    ? Array.from(role.members.values())
-        .filter((member?: any) => member && !member.user?.bot)
-        .map((member?: any) => String(member.id))
-    : [];
+  const userIds = [];
+  const seen = new Set();
+  for (const roleId of roleIds) {
+    const role = guild.roles.cache.get(roleId) || (await guild.roles.fetch(roleId).catch(() => null));
+    if (!role) continue;
+    for (const member of role.members.values()) {
+      if (!member || member.user?.bot) continue;
+      const id = String(member.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      userIds.push(id);
+    }
+  }
   highStaffCache = { guildId, expiresAt: Date.now() + HIGH_STAFF_CACHE_TTL_MS, userIds };
   return userIds;
 }

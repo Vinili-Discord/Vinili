@@ -119,7 +119,7 @@ async function createSiteSuggestion(client?, payload: Record<string, any> = {}) 
     ok: true,
     status: 200,
     suggestion: serializeSuggestion(doc.toObject ? doc.toObject() : doc, resolved.userId),
-    message: kind === "bug" ? "Segnalazione pubblicata." : "Suggerimento pubblicato.",
+    message: kind === "bug" ? "Segnalazione inviata. La vedete solo tu e lo staff." : "Suggerimento pubblicato.",
   };
 }
 
@@ -144,7 +144,7 @@ async function setSiteSuggestionVote(client?, payload: Record<string, any> = {})
     guildId: resolved.guild.id,
     status: "pending",
   })
-    .select("upvoterUserIds downvoterUserIds userId suggestionBoard")
+    .select("upvoterUserIds downvoterUserIds userId suggestionBoard feedbackKind")
     .lean()
     .catch(() => null);
 
@@ -159,6 +159,9 @@ async function setSiteSuggestionVote(client?, payload: Record<string, any> = {})
   {
     const denied = denyStaffBoardIfNeeded(resolved.member, fresh);
     if (denied) return denied;
+    const { denySuggestionBugIfNeeded } = require("./suggestionFields") as typeof import("./suggestionFields");
+    const bugDenied = denySuggestionBugIfNeeded(resolved.member, fresh, resolved.userId);
+    if (bugDenied) return bugDenied;
   }
 
   const uid = String(resolved.userId);

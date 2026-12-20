@@ -127,11 +127,9 @@ function createMemberResolver(guild?) {
   };
 }
 
+/** Scala Discord: Staff → Admin → Manager → Founder. Helper/Mod fuori (solo MC). */
 const STAFF_LADDER_ROLES = [
-  ROLE_HELPER,
-  ROLE_MODERATOR,
-  ROLE_SENIOR_MODERATOR,
-  ROLE_DIRECTOR,
+  ROLE_STAFF,
   ROLE_ADMIN,
   ROLE_MANAGER,
   ROLE_CO_OWNER,
@@ -156,49 +154,15 @@ async function applyPexSideEffects(
     await sendBloggerWelcome(client || member?.client, member);
   }
 
-  if (STAFF_LADDER_ROLES.includes(roleId)) {
+  if (STAFF_LADDER_ROLES.includes(roleId) || roleId === ROLE_STAFF) {
     await member.roles.add(ROLE_STAFF);
     member = (await ensureRoleState(member, ROLE_STAFF, true)).member;
   }
-  if (ROLES_REQUIRING_HIGH_STAFF.includes(roleId)) {
-    await member.roles.add(ROLE_HIGH_STAFF);
-    member = (await ensureRoleState(member, ROLE_HIGH_STAFF, true)).member;
-  }
-
-  if (roleId === ROLE_HELPER) {
-    await member.roles.add(ROLE_STAFF);
-    const verification = await ensureRoleState(member, ROLE_STAFF, true);
-    if (!verification.ok) throw new Error("Pex side effect failed: staff role missing after helper promotion.");
-    member = verification.member;
-  }
-
-  if (roleId === ROLE_MODERATOR) {
-    await member.roles.remove(ROLE_HELPER);
-    const verification = await ensureRoleState(member, ROLE_HELPER, false);
-    if (!verification.ok) throw new Error("Pex side effect failed: helper role still present after moderator promotion.");
-    member = verification.member;
-  }
-
-  if (roleId === ROLE_SENIOR_MODERATOR) {
-    await member.roles.remove(ROLE_MODERATOR);
-    const verification = await ensureRoleState(member, ROLE_MODERATOR, false);
-    if (!verification.ok) throw new Error("Pex side effect failed: moderator role still present after senior moderator promotion.");
-    member = verification.member;
-  }
-
-  if (roleId === ROLE_DIRECTOR) {
-    await member.roles.remove(ROLE_SENIOR_MODERATOR);
-    const verification = await ensureRoleState(member, ROLE_SENIOR_MODERATOR, false);
-    if (!verification.ok) throw new Error("Pex side effect failed: senior moderator role still present after director promotion.");
-    member = verification.member;
-  }
-
   if (roleId === ROLE_ADMIN) {
-    await member.roles.remove(ROLE_DIRECTOR || ROLE_MODERATOR);
-    await member.roles.add(ROLE_HIGH_STAFF);
+    const legacyStrip = [ROLE_DIRECTOR, ROLE_SENIOR_MODERATOR, ROLE_MODERATOR, ROLE_HELPER].filter(Boolean);
+    if (legacyStrip.length) await member.roles.remove(legacyStrip).catch(() => null);
     const verification = await ensureMultipleRoleStates(member, [
-      { roleId: ROLE_DIRECTOR || ROLE_MODERATOR, shouldHaveRole: false },
-      { roleId: ROLE_HIGH_STAFF, shouldHaveRole: true },
+      { roleId: ROLE_STAFF, shouldHaveRole: true },
     ]);
     if (!verification.ok) throw new Error("Pex side effect failed: admin side effects not applied.");
     member = verification.member;
@@ -206,10 +170,8 @@ async function applyPexSideEffects(
 
   if (roleId === ROLE_MANAGER) {
     await member.roles.remove(ROLE_ADMIN);
-    await member.roles.add(ROLE_HIGH_STAFF);
     const verification = await ensureMultipleRoleStates(member, [
       { roleId: ROLE_ADMIN, shouldHaveRole: false },
-      { roleId: ROLE_HIGH_STAFF, shouldHaveRole: true },
     ]);
     if (!verification.ok) throw new Error("Pex side effect failed: manager side effects not applied.");
     member = verification.member;
@@ -246,7 +208,7 @@ function getHighestLadderRole(member?) {
   return null;
 }
 
-/** Index in STAFF_LADDER_ROLES (Helper=0 … Founder/Owner=max). -1 = fuori scala. */
+/** Index in STAFF_LADDER_ROLES (Staff=0 … Founder/Owner=max). -1 = fuori scala. */
 function staffLadderRankIndex(roleId?) {
   const id = String(roleId || "").trim();
   if (!id) return -1;
@@ -337,10 +299,15 @@ function peekDepexLadderTargetRoleId(ladderRoleId?) {
   if (!roleId) return null;
   if (ROLE_OWNER && roleId === ROLE_OWNER) return ROLE_MANAGER || ROLE_ADMIN || null;
   if (ROLE_MANAGER && roleId === ROLE_MANAGER) return ROLE_ADMIN || null;
-  if (ROLE_ADMIN && roleId === ROLE_ADMIN) return ROLE_DIRECTOR || null;
-  if (ROLE_DIRECTOR && roleId === ROLE_DIRECTOR) return ROLE_SENIOR_MODERATOR || null;
-  if (ROLE_SENIOR_MODERATOR && roleId === ROLE_SENIOR_MODERATOR) return ROLE_MODERATOR || null;
-  if ((ROLE_MODERATOR && roleId === ROLE_MODERATOR) || (ROLE_HELPER && roleId === ROLE_HELPER)) {
+  if (ROLE_ADMIN && roleId === ROLE_ADMIN) return ROLE_STAFF || null;
+  /* Discord Staff + legacy medi → Member (depex completo). */
+  if (
+    (ROLE_STAFF && roleId === ROLE_STAFF) ||
+    (ROLE_DIRECTOR && roleId === ROLE_DIRECTOR) ||
+    (ROLE_SENIOR_MODERATOR && roleId === ROLE_SENIOR_MODERATOR) ||
+    (ROLE_MODERATOR && roleId === ROLE_MODERATOR) ||
+    (ROLE_HELPER && roleId === ROLE_HELPER)
+  ) {
     return ROLE_MEMBER || "";
   }
   const idx = STAFF_LADDER_ROLES.indexOf(roleId);

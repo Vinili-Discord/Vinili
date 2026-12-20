@@ -16,7 +16,7 @@ const SUPPORTERS_CHANNEL_ID = IDs.channels?.supporters;
 const PIC_PERMS_ROLE_ID = IDs.roles.PicPerms;
 const PIC_PERMS_LEVEL_MIN = 10;
 const PIC_PERMS_BUNDLE_ROLE_IDS = [ IDs.roles.Follower, IDs.roles.SocialSupporter, IDs.roles.Fan, IDs.roles.Guilded ].filter(Boolean);
-const PIC_PERMS_AUTO_TRIGGER_ROLE_IDS = [ IDs.roles.Guilded, IDs.roles.SocialSupporter, IDs.roles.Fan, IDs.roles.Follower, IDs.roles.VerifiedNeo, IDs.roles.Verificata, IDs.roles.Verificato ].filter(Boolean);
+const PIC_PERMS_AUTO_TRIGGER_ROLE_IDS = [ IDs.roles.Guilded, IDs.roles.SocialSupporter, IDs.roles.Fan, IDs.roles.Follower, IDs.roles.Verified ].filter(Boolean);
 const PIC_PERMS_EXTRA_ELIGIBILITY_ROLE_IDS = [IDs.roles.Promoter].filter(Boolean);
 const AUDIT_FETCH_LIMIT = 40;
 const AUDIT_LOOKBACK_MS = 180 * 1000;
@@ -25,16 +25,8 @@ const SOCIAL_ROLE_ANNOUNCE_DEDUPE_TTL_MS = 20_000;
 const socialRoleAnnounceDedupe = new Map();
 const SELFIE_VERIFIED_GUILDED_STYLE_SPECS = [
   {
-    roleId: IDs.roles.Verificato,
-    title: `Nuovx Verified ʰᵉᐟʰⁱᵐ ${E.VC_StarPink}`,
-  },
-  {
-    roleId: IDs.roles.Verificata,
-    title: `Nuovx Verified ˢʰᵉᐟʰᵉʳ ${E.VC_StarPink}`,
-  },
-  {
-    roleId: IDs.roles.VerifiedNeo,
-    title: `Nuovx Verified ⁿ^ᐟꜝ ${E.VC_StarPink}`,
+    roleId: IDs.roles.Verified,
+    title: `Nuovx Verified ${E.VC_StarPink}`,
   },
 ].filter((s?) => s.roleId);
 const { botPhotoCdnUrl } = require("../../../shared/discord/botPhotosCdn") as typeof import("../../../shared/discord/botPhotosCdn");

@@ -1,10 +1,18 @@
 // Feedback (idee e problemi): /webhooks/site-suggestions — handler Vinili/Utils/Web/siteSuggestionsApi.js
 // Ogni azione risponde con { ok, suggestion } già aggiornato: si sostituisce nella lista.
 
+import { networkBotMcUnlocked } from "@/lib/site";
+
 export type Board = "community" | "staff";
 export type Kind = "suggestion" | "bug";
 export type Status = "pending" | "accepted" | "rejected";
-export type Topic = "server" | "staff" | "sito" | "bots" | "eventi" | "altro";
+export type Topic = "server" | "staff" | "sito" | "bots" | "minecraft" | "eventi" | "altro";
+/** @deprecated usa FeedbackScope */
+export type NetworkTarget = "server" | "bots" | "minecraft";
+/** Area primaria: Sito / Discord / Bots / Minecraft. */
+export type FeedbackScope = "sito" | "discord" | "bots" | "minecraft";
+/** Categoria sotto l’area (Generale / Eventi / Altro). Staff è una bacheca a parte. */
+export type FeedbackCategory = "generale" | "eventi" | "altro";
 
 export type Comment = {
   id: string;
@@ -60,17 +68,78 @@ export const KINDS: { id: Kind; label: string }[] = [
   { id: "bug", label: "Problema" },
 ];
 export const TOPICS: { id: Topic; label: string }[] = [
-  { id: "server", label: "Server" },
+  { id: "server", label: "Discord" },
   { id: "staff", label: "Staff" },
   { id: "sito", label: "Sito" },
   { id: "bots", label: "Bots" },
+  { id: "minecraft", label: "Minecraft" },
   { id: "eventi", label: "Eventi" },
   { id: "altro", label: "Altro" },
 ];
+
+export const FEEDBACK_SCOPES_ALL: { id: FeedbackScope; label: string; tag: Topic }[] = [
+  { id: "sito", label: "Sito", tag: "sito" },
+  { id: "discord", label: "Discord", tag: "server" },
+  { id: "bots", label: "Bots", tag: "bots" },
+  { id: "minecraft", label: "Minecraft", tag: "minecraft" },
+];
+
+/** Aree visibili (Bots/MC: pubblici o high staff). */
+export function feedbackScopesFor(highStaff?: boolean | null) {
+  return FEEDBACK_SCOPES_ALL.filter((s) => s.id === "sito" || s.id === "discord" || networkBotMcUnlocked(highStaff));
+}
+
+/** Categorie sotto ogni area (e anche sotto la bacheca Staff). */
+export const FEEDBACK_CATEGORIES: { id: FeedbackCategory; label: string }[] = [
+  { id: "generale", label: "Generale" },
+  { id: "eventi", label: "Eventi" },
+  { id: "altro", label: "Altro" },
+];
+
+export function feedbackCategoriesFor(kind?: Kind | "all") {
+  return FEEDBACK_CATEGORIES.filter((c) => !(kind === "bug" && c.id === "eventi"));
+}
+
+export function scopeTag(scope: FeedbackScope): Topic {
+  return FEEDBACK_SCOPES_ALL.find((s) => s.id === scope)?.tag ?? "server";
+}
+
+export function topicFromScopeCategory(scope: FeedbackScope, category: FeedbackCategory): Topic {
+  if (category === "eventi") return "eventi";
+  if (category === "altro") return "altro";
+  return scopeTag(scope);
+}
+
+/** @deprecated */
+export const NETWORK_TARGETS_ALL: { id: NetworkTarget; label: string }[] = [
+  { id: "server", label: "Discord" },
+  { id: "bots", label: "Bots" },
+  { id: "minecraft", label: "Minecraft" },
+];
+/** @deprecated */
+export function networkTargetsFor(highStaff?: boolean | null) {
+  return NETWORK_TARGETS_ALL.filter((t) => t.id === "server" || networkBotMcUnlocked(highStaff));
+}
+/** @deprecated */
+export const NETWORK_TARGETS = networkTargetsFor(false);
+/** @deprecated */
+export function topicChipsFor(_highStaff?: boolean | null): { id: "network" | Topic; label: string }[] {
+  return [
+    { id: "network", label: "Network" },
+    { id: "staff", label: "Staff" },
+    { id: "sito", label: "Sito" },
+    { id: "eventi", label: "Eventi" },
+    { id: "altro", label: "Altro" },
+  ];
+}
+/** @deprecated */
+export const TOPIC_CHIPS = topicChipsFor(false);
+
 export const STATUS: Record<Status, string> = { pending: "In valutazione", accepted: "Accettato", rejected: "Rifiutato" };
 export const kindLabel = (k: Kind) => (k === "bug" ? "Problema" : "Idea");
-export const topicLabel = (t: string) => TOPICS.find((x) => x.id === t)?.label ?? "Altro";
-
+export const topicLabel = (t: string, _highStaff?: boolean | null) => TOPICS.find((x) => x.id === t)?.label ?? "Altro";
+export const networkBoardLabel = (_highStaff?: boolean | null) => "Network";
+export const networkTargetLabel = (t: string) => NETWORK_TARGETS.find((x) => x.id === t)?.label ?? t;
 type Res<T> = { ok: true; data: T } | { ok: false; message: string };
 
 async function call<T>(path: string, token: string | null, init: { method?: string; body?: unknown } = {}): Promise<Res<T>> {

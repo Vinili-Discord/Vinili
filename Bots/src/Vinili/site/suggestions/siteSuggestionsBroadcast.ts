@@ -202,6 +202,16 @@ function broadcastSiteMusicQuizParty(roomId = "", action = "") {
   notifyExternalSiteRealtime(payload);
 }
 
+function broadcastSiteMusicQuizChanged(scope = "hub") {
+  const payload = {
+    type: "music_quiz_changed",
+    scope: String(scope || "hub").trim().toLowerCase() || "hub",
+    at: new Date().toISOString(),
+  };
+  broadcastSiteRealtime(payload);
+  notifyExternalSiteRealtime(payload);
+}
+
 function broadcastSitePropositiChanged(action = "") {
   const payload = {
     type: "propositi_changed",
@@ -472,6 +482,7 @@ export = {
   broadcastSiteReviewsChanged,
   broadcastSiteConfessionaleChanged,
   broadcastSiteMusicQuizParty,
+  broadcastSiteMusicQuizChanged,
   broadcastSitePropositiChanged,
   broadcastAlberoChanged,
   broadcastSiteStaffPausesChanged,

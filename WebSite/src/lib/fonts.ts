@@ -35,3 +35,27 @@ export const greatVibes = localFont({
   display: "swap",
   preload: false,
 });
+
+/** Store Minecraft: pixel titles (Press Start 2P). */
+export const pressStart2p = localFont({
+  src: [{ path: "../fonts/press-start-2p-latin.woff2", weight: "400", style: "normal" }],
+  variable: "--font-mc-pixel",
+  display: "swap",
+  preload: false,
+});
+
+/** Store Minecraft: UI leggibile stile terminale (VT323). */
+export const vt323 = localFont({
+  src: [{ path: "../fonts/vt323-latin.woff2", weight: "400", style: "normal" }],
+  variable: "--font-mc-ui",
+  display: "swap",
+  preload: false,
+});
+
+/** Store Minecraft: label/bottoni (Silkscreen). */
+export const silkscreen = localFont({
+  src: [{ path: "../fonts/silkscreen-latin.woff2", weight: "400", style: "normal" }],
+  variable: "--font-mc-label",
+  display: "swap",
+  preload: false,
+});

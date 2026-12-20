@@ -32,7 +32,7 @@ export default function ConfessionalePage() {
         kicker="Community"
         title="Il"
         accent="confessionale"
-        text="Qui puoi sfogarti o segnalare qualcosa senza firmarti. Il messaggio compare senza nome e senza account Discord, e non teniamo traccia di chi l’ha scritto."
+        text="Qui puoi sfogarti o segnalare qualcosa senza firmarti. Il messaggio compare senza nome e senza account Discord. Lo staff può rimuovere contenuti fuori regolamento (spam, offese, illegali): resta valido quanto scritto nelle regole del server."
       />
       <ConfessionaleBoard />
     </SiteShell>

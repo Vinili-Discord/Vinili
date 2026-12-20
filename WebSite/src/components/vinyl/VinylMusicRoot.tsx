@@ -6,10 +6,14 @@
  */
 
 import { sitePathname } from "@/lib/locale-path";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MusicDock } from "@/components/MusicDock";
+import { McMusicDock } from "@/components/McMusicDock";
 import { isDesktopApp } from "@/lib/desktop-app";
+import { isMcExperience } from "@/lib/mc-site";
+import { subscribeMcPageActive } from "@/lib/mc-page-active";
 import { isSearchCrawlerClient } from "@/lib/search-crawler";
 import { loadYtApi, resolveVinylYt, type YtPlayer } from "@/lib/youtube-player";
 import {
@@ -51,15 +55,37 @@ function pathSuppressesSiteMusic(pathname: string) {
   /* Evento Star Wars: BGM dedicato (EventoMusic). */
   if (p === "/evento" || p.startsWith("/evento/")) return true;
   if (p === "/puzzle" || p.startsWith("/puzzle/")) return true;
-  /* Music Quiz: si ascoltano i brani del quiz, la musica del sito si toglie (anche il player d'angolo) */
-  if (p === "/music-quiz" || p.startsWith("/music-quiz/")) return true;
-  /* Albero Natale: scena immersiva senza player angolo. */
-  if (p === "/albero" || p.startsWith("/albero/")) return true;
+  /* Music Quiz / quiz musicali: si ascoltano i brani del gioco, la musica del sito si toglie */
+  if (p === "/quiz/music-quiz" || p.startsWith("/quiz/music-quiz/")) return true;
+  if ((p === "/quiz" || p === "/quiz/") && typeof window !== "undefined") {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      if (String(qs.get("t") || "").toLowerCase() === "music") return true;
+    } catch {
+      /* ignore */
+    }
+  }
+  if (p === "/quiz") {
+    try {
+      const t = new URLSearchParams(window.location.search).get("t");
+      if (t === "music" || t === "canzone" || t === "copertina") return true;
+    } catch {
+      /* ignore */
+    }
+  }
   /* /seratafilm resta sulla musica sito (o EventoMusic se immersione SW). */
   return false;
 }
 
+/** Albero: niente MusicDock flottante (copre i controlli); play dalla toolbar. */
+function pathHidesMusicDock(pathname: string) {
+  const raw = String(pathname || "");
+  const p = raw.replace(/\/+$/, "") || "/";
+  return p === "/albero" || p.startsWith("/albero/") || /(?:^|\/)albero(?:\/|$)/i.test(raw);
+}
+
 export function VinylMusicRoot() {
+  const pathname = usePathname();
   /** Host React-owned; dentro creiamo un div monouso per YT (altrimenti insertBefore/removeChild). */
   const host = useRef<HTMLDivElement>(null);
   const yt = useRef<YtPlayer | null>(null);
@@ -81,6 +107,7 @@ export function VinylMusicRoot() {
   const [duration, setDuration] = useState(0);
   const [hint, setHint] = useState(false);
   const [suppress, setSuppress] = useState(false);
+  const [hideDock, setHideDock] = useState(false);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
@@ -88,8 +115,33 @@ export function VinylMusicRoot() {
   const pendingSeekRef = useRef<number | null>(null);
   /** pre-caricamento: il brano parte muto per un attimo e si ferma, così al play è già scaricato */
   const prebufRef = useRef(false);
-  const trackTitle = resolveVinylYt().title;
+  const [trackTitle, setTrackTitle] = useState(() => resolveVinylYt().title);
+  const playlistMode = useRef(Boolean(resolveVinylYt().playlistId));
+  const loadedTrackId = useRef<string | null>(null);
+  /* ssr:false: al primo paint già su /play|/store o host MC → jukebox, non MusicDock classico. */
+  const [mcUi, setMcUi] = useState(() =>
+    typeof window !== "undefined" &&
+    isMcExperience(window.location.hostname, window.location.pathname),
+  );
 
+  useEffect(() => {
+    const sync = () => {
+      setMcUi(isMcExperience(window.location.hostname, window.location.pathname));
+    };
+    sync();
+    const unsub = subscribeMcPageActive(sync);
+    window.addEventListener("pageshow", sync);
+    window.addEventListener("popstate", sync);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      unsub();
+      window.removeEventListener("pageshow", sync);
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [pathname]);
   useEffect(() => listenSocialPhoneOpen(setPhoneOpen), []);
   useEffect(() => {
     /* Crawler: niente iframe YT (GSC lo prendeva come video da indicizzare sulle pagine quiz). */
@@ -108,9 +160,12 @@ export function VinylMusicRoot() {
     let serataMute = false;
     const sync = () => {
       try {
-        setSuppress(pathSuppressesSiteMusic(sitePathname()) || serataMute);
+        const path = sitePathname() || pathname || "/";
+        setSuppress(pathSuppressesSiteMusic(path) || serataMute);
+        setHideDock(pathHidesMusicDock(path));
       } catch {
         setSuppress(serataMute);
+        setHideDock(false);
       }
     };
     sync();
@@ -123,7 +178,7 @@ export function VinylMusicRoot() {
       window.removeEventListener("popstate", sync);
       unsub();
     };
-  }, []);
+  }, [pathname]);
 
   const persistNow = useCallback((extra?: { wantPlay?: boolean; t?: number }) => {
     const p = yt.current;
@@ -143,6 +198,21 @@ export function VinylMusicRoot() {
     });
   }, []);
 
+  const forceAudible = useCallback((p: YtPlayer) => {
+    try {
+      /* prebuf muto / volume 0 → «parte» ma non si sente (soprattutto da toolbar /albero) */
+      if (volumeRef.current < 0.05) {
+        volumeRef.current = 0.5;
+        setVolumeState(0.5);
+        writeVinylMusic({ vol: 0.5 });
+      }
+      p.unMute();
+      p.setVolume(Math.round(volumeRef.current * 100));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const applyPlayState = useCallback(() => {
     const p = yt.current;
     if (!p || !readyRef.current) return;
@@ -156,17 +226,25 @@ export function VinylMusicRoot() {
     }
     try {
       if (wantPlay.current) {
-        p.unMute();
-        p.setVolume(Math.round(volumeRef.current * 100));
+        forceAudible(p);
         const st = p.getPlayerState();
         if (st !== 1 && st !== 3) p.playVideo();
+        /* YT a volte resta muto dopo prebuf: ripeti unmute */
+        window.setTimeout(() => {
+          if (!wantPlay.current || suppressRef.current || !yt.current) return;
+          forceAudible(yt.current);
+        }, 120);
+        window.setTimeout(() => {
+          if (!wantPlay.current || suppressRef.current || !yt.current) return;
+          forceAudible(yt.current);
+        }, 600);
       } else {
         p.pauseVideo();
       }
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [forceAudible]);
 
   const ensureYt = useCallback(() => {
     if (isSearchCrawlerClient()) return;
@@ -176,6 +254,9 @@ export function VinylMusicRoot() {
     booting.current = true;
     if (wantPlay.current) setLoading(true);
     const track = resolveVinylYt();
+    playlistMode.current = Boolean(track.playlistId);
+    loadedTrackId.current = track.id;
+    setTrackTitle(track.title);
     const saved = readVinylMusic();
     loadYtApi()
       .then((YT) => {
@@ -227,9 +308,9 @@ export function VinylMusicRoot() {
         })();
         const sameTrack0 = !saved.trackId || saved.trackId === track.id;
         const startAt = sameTrack0 ? Math.floor(resumeTimeFromSaved(saved, durNota)) : 0;
-        const usaStart = startAt > 1 && (durNota <= 0 || startAt < durNota - 5);
+        const usaStart = !track.playlistId && startAt > 1 && (durNota <= 0 || startAt < durNota - 5);
         new YT.Player(slot, {
-          videoId: track.id,
+          ...(track.playlistId ? {} : { videoId: track.id }),
           width: 1,
           height: 1,
           host: "https://www.youtube-nocookie.com",
@@ -242,7 +323,11 @@ export function VinylMusicRoot() {
             playsinline: 1,
             rel: 0,
             iv_load_policy: 3,
-            ...(usaStart ? { start: startAt } : {}),
+            ...(track.playlistId
+              ? { listType: "playlist", list: track.playlistId, index: 0 }
+              : usaStart
+                ? { start: startAt }
+                : {}),
           },
           events: {
             onReady: (e) => {
@@ -266,12 +351,18 @@ export function VinylMusicRoot() {
                   }
                 }
                 const sameTrack = !saved.trackId || saved.trackId === track.id;
-                const t = sameTrack ? resumeTimeFromSaved(saved, dur) : 0;
+                const t = sameTrack && !track.playlistId ? resumeTimeFromSaved(saved, dur) : 0;
                 /* Non seek subito: su VOD multi-ora blocca il primo frame. Dopo PLAYING.
                    Se si è già partiti da lì (start) il salto non serve. */
                 const giaLi = usaStart && Math.abs(t - startAt) < 20;
                 pendingSeekRef.current = t > 0.4 && !giaLi ? t : null;
                 if (dur > 0) setSeek(Math.min(1, t / dur));
+                try {
+                  const meta = e.target.getVideoData?.();
+                  if (meta?.title) setTrackTitle(meta.title);
+                } catch {
+                  /* ignore */
+                }
               } catch {
                 /* ignore */
               }
@@ -321,10 +412,20 @@ export function VinylMusicRoot() {
             onStateChange: (e) => {
               if (e.data === YT.PlayerState.ENDED) {
                 try {
-                  e.target.seekTo(0, true);
-                  if (wantPlay.current && !suppressRef.current) e.target.playVideo();
+                  if (playlistMode.current) {
+                    /* Playlist OST: brano successivo (alla fine riparte dal primo). */
+                    e.target.nextVideo?.();
+                  } else {
+                    e.target.seekTo(0, true);
+                    if (wantPlay.current && !suppressRef.current) e.target.playVideo();
+                  }
                 } catch {
-                  /* ignore */
+                  try {
+                    if (playlistMode.current) e.target.playVideoAt?.(0);
+                    else if (wantPlay.current && !suppressRef.current) e.target.playVideo();
+                  } catch {
+                    /* ignore */
+                  }
                 }
               }
               if (e.data === YT.PlayerState.BUFFERING && wantPlay.current) {
@@ -342,12 +443,7 @@ export function VinylMusicRoot() {
                   }
                   return;
                 }
-                try {
-                  e.target.unMute();
-                  e.target.setVolume(Math.round(volumeRef.current * 100));
-                } catch {
-                  /* ignore */
-                }
+                forceAudible(e.target);
               }
               if (e.data === YT.PlayerState.PLAYING) {
                 const seekTo = pendingSeekRef.current;
@@ -359,6 +455,13 @@ export function VinylMusicRoot() {
                     /* ignore */
                   }
                 }
+                try {
+                  const meta = e.target.getVideoData?.();
+                  if (meta?.title) setTrackTitle(meta.title);
+                } catch {
+                  /* ignore */
+                }
+                if (wantPlay.current) forceAudible(e.target);
                 setOn(true);
                 setLoading(false);
                 setFailed(false);
@@ -385,7 +488,7 @@ export function VinylMusicRoot() {
         setLoading(false);
         setFailed(true);
       });
-  }, [applyPlayState]);
+  }, [applyPlayState, forceAudible]);
 
   useEffect(() => {
     const saved = readVinylMusic();
@@ -454,6 +557,48 @@ export function VinylMusicRoot() {
       }
     };
   }, [ensureYt]);
+
+  /* Soft-nav Discord → /store|/play|/vota (o host MC): swap OST + jukebox, non lasciare il chill classico. */
+  useEffect(() => {
+    const want = resolveVinylYt();
+    playlistMode.current = Boolean(want.playlistId);
+    setTrackTitle(want.title);
+    if (loadedTrackId.current === want.id) return;
+    if (!yt.current && !booting.current && !readyRef.current) {
+      loadedTrackId.current = null;
+      return;
+    }
+    const resume = wantPlay.current;
+    try {
+      ytMo.current?.disconnect();
+    } catch {
+      /* ignore */
+    }
+    ytMo.current = null;
+    try {
+      yt.current?.destroy();
+    } catch {
+      /* ignore */
+    }
+    yt.current = null;
+    readyRef.current = false;
+    booting.current = false;
+    loadedTrackId.current = null;
+    setReady(false);
+    setOn(false);
+    setSeek(0);
+    setDuration(0);
+    try {
+      if (host.current) host.current.innerHTML = "";
+    } catch {
+      /* ignore */
+    }
+    if (resume) {
+      wantPlay.current = true;
+      ensureYt();
+      applyPlayState();
+    }
+  }, [mcUi, pathname, ensureYt, applyPlayState]);
 
   useEffect(() => {
     if (suppress) {
@@ -572,6 +717,30 @@ export function VinylMusicRoot() {
     setPlaying(!wantPlay.current);
   }, [setPlaying]);
 
+  const skipPrev = useCallback(() => {
+    const p = yt.current;
+    if (!p || !readyRef.current || !playlistMode.current) return;
+    try {
+      p.previousVideo?.();
+      wantPlay.current = true;
+      setPlaying(true);
+    } catch {
+      /* ignore */
+    }
+  }, [setPlaying]);
+
+  const skipNext = useCallback(() => {
+    const p = yt.current;
+    if (!p || !readyRef.current || !playlistMode.current) return;
+    try {
+      p.nextVideo?.();
+      wantPlay.current = true;
+      setPlaying(true);
+    } catch {
+      /* ignore */
+    }
+  }, [setPlaying]);
+
   const seekTo = useCallback(
     (seconds: number) => {
       const p = yt.current;
@@ -653,6 +822,13 @@ export function VinylMusicRoot() {
       seek,
       ready,
       toggle,
+      warm: () => {
+        try {
+          warmRef.current?.();
+        } catch {
+          /* ignore */
+        }
+      },
       setPlaying,
       setVolume: setVol,
       seekTo,
@@ -673,13 +849,13 @@ export function VinylMusicRoot() {
           <div
             ref={host}
             aria-hidden
-            className="pointer-events-none fixed left-0 top-0 -z-[1] size-px overflow-hidden"
+            /* 1×1 visibile al compositor (niente clip:0): WebView2/Chrome mutano YT se è totalmente ritagliato */
+            className="pointer-events-none fixed left-0 top-0 -z-[1] overflow-hidden"
             style={{
-              clipPath: "inset(50%)",
-              clip: "rect(0, 0, 0, 0)",
-              opacity: 0,
+              width: 1,
+              height: 1,
+              opacity: 0.01,
               border: 0,
-              contain: "strict",
             }}
           />,
           document.body,
@@ -690,27 +866,51 @@ export function VinylMusicRoot() {
     <>
       {/* Portal su body: un antenato con transform spezza `fixed` e Safari fa leakare il play YT. */}
       {ytHost}
-      {!suppress && !phoneOpen ? (
+      {!suppress && !phoneOpen && !hideDock ? (
         <div className="contents" onPointerOver={() => warmRef.current?.()} onFocusCapture={() => warmRef.current?.()}>
-        <MusicDock
-          label={trackTitle}
-          on={on}
-          onToggle={toggle}
-          volume={volume}
-          onVolume={setVol}
-          seek={seek}
-          onSeek={seekRatio}
-          seekEnabled
-          duration={duration}
-          hint={
-            loading && !on
-              ? "Caricamento…"
-              : hint && !on
-                ? "Tocca play per riprendere"
-                : null
-          }
-          failed={failed && !on ? "Musica non disponibile" : null}
-        />
+        {mcUi ? (
+          <McMusicDock
+            label={trackTitle}
+            on={on}
+            onToggle={toggle}
+            volume={volume}
+            onVolume={setVol}
+            seek={seek}
+            onSeek={seekRatio}
+            seekEnabled
+            duration={duration}
+            onPrev={mcUi ? skipPrev : undefined}
+            onNext={mcUi ? skipNext : undefined}
+            hint={
+              loading && !on
+                ? "Caricamento…"
+                : hint && !on
+                  ? "Tocca play per riprendere"
+                  : null
+            }
+            failed={failed && !on ? "Musica non disponibile" : null}
+          />
+        ) : (
+          <MusicDock
+            label={trackTitle}
+            on={on}
+            onToggle={toggle}
+            volume={volume}
+            onVolume={setVol}
+            seek={seek}
+            onSeek={seekRatio}
+            seekEnabled
+            duration={duration}
+            hint={
+              loading && !on
+                ? "Caricamento…"
+                : hint && !on
+                  ? "Tocca play per riprendere"
+                  : null
+            }
+            failed={failed && !on ? "Musica non disponibile" : null}
+          />
+        )}
         </div>
       ) : null}
     </>

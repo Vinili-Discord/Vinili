@@ -1,0 +1,8 @@
+[
+  {
+    "packageFamilyName": "ViniliCaff.ViniliCaff_vyz88ex8a6sxw",
+    "paths": ["*"],
+    "excludePaths": [],
+    "allowSubdomains": true
+  }
+]

@@ -16,7 +16,7 @@ const {
 } = require("../../Staff/utils/serataFilmAttendanceUtils") as typeof import("../../Staff/utils/serataFilmAttendanceUtils");
 /* Pagina serata film: staff full (non soli PM/Blogger) + chi ha il ruolo commemorativo dell'evento in corso. */
 /* il Director non è High Staff: entra come staff (PROFILE_FULL) */
-const HIGH_STAFF_ACCESS_ROLE_IDS = [IDs.roles?.Founder, IDs.roles?.Admin, IDs.roles?.HighStaff]
+const HIGH_STAFF_ACCESS_ROLE_IDS = [IDs.roles?.Founder, IDs.roles?.Manager, IDs.roles?.Admin]
   .map((id?) => String(id || "").trim())
   .filter(Boolean);
 
@@ -147,7 +147,7 @@ function buildFilmStreamUrl(userId?) {
  * Override: VC_SERATAFILM_FILM_URL (http/s) o VC_SERATAFILM_FILM_FILE (path locale).
  */
 const DEFAULT_SERATAFILM_LINK_FILM =
-  "https://cdn.vinili.xyz/images/seratafilm/limpero-colpisce-ancora.mp4";
+  "https://cdn.vinili.xyz/images/seratafilm/il-ritorno-dello-jedi.mp4";
 
 function readSeratafilmLinkFilm() {
   const envUrl = String(process.env.VC_SERATAFILM_FILM_URL || "").trim();

@@ -6,8 +6,8 @@ function memberCanAckPartnerManagerShopRedeem(member?, ticketDoc?) {
   if (!member?.id || !ticketDoc) return false;
   const openerId = String(ticketDoc.userId || "").trim();
   if (!openerId || String(member.id) === openerId) return false;
-  const highStaffRole = String(IDs.roles?.HighStaff || "").trim();
-  if (highStaffRole && member.roles?.cache?.has(highStaffRole)) return true;
+  const { memberIsHighStaffEligible } = require("../utils/staffRoleHierarchy") as typeof import("../utils/staffRoleHierarchy");
+  if (memberIsHighStaffEligible(member)) return true;
   const claimer = String(ticketDoc.claimedBy || "").trim();
   return Boolean(claimer && String(member.id) === claimer);
 }

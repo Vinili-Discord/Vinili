@@ -8,6 +8,8 @@ logging:
   level:
     root: WARN
     lavalink: WARN
+    # Traccia non disponibile (es. SoundCloud): Lavalink risponde già al bot, lo stack inquina PM2.
+    lavalink.server.player.AudioLoaderRestHandler: OFF
     # YouTube clients (TVHTML5 / WEBEMBEDDED) falliscono spesso e ritentano:
     # AllClientsFailedException + dump formati itag inquinano PM2 senza essere crash.
     # WARN temporaneo: vedere quale client fallisce (SABR / login / 403)

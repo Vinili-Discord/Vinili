@@ -119,7 +119,7 @@ export function MusicQuizPackSetup({ slug }: { slug: string }) {
     } catch {
       /* ignore */
     }
-    router.push(page(`/music-quiz/party/?room=${encodeURIComponent(r.data.room.roomId)}`));
+    router.push(page(`/quiz/?t=music&view=party&room=${encodeURIComponent(r.data.room.roomId)}`));
   }
 
   if (streaming && pack) {
@@ -155,7 +155,7 @@ export function MusicQuizPackSetup({ slug }: { slug: string }) {
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-espresso/30 via-espresso/75 to-espresso" />
         <div className="relative grid grid-cols-1 gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-12">
           <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-            <SmartLink href={page("/music-quiz/")} className="mb-5 inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1.5 text-sm text-crema/70 ring-1 ring-sand/15 transition hover:text-crema">
+            <SmartLink href={page("/quiz/?t=music")} className="mb-5 inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1.5 text-sm text-crema/70 ring-1 ring-sand/15 transition hover:text-crema">
               <ArrowLeft className="size-4" aria-hidden /> Tutti i quiz
             </SmartLink>
             {pack ? (
@@ -169,7 +169,7 @@ export function MusicQuizPackSetup({ slug }: { slug: string }) {
                       title={pack.title}
                       align="left"
                       className="absolute right-2 top-2 z-10"
-                      onDeleted={() => router.push(page("/music-quiz/"))}
+                      onDeleted={() => router.push(page("/quiz/?t=music"))}
                     />
                   ) : null}
                 </div>

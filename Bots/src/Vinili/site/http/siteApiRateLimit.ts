@@ -80,6 +80,7 @@ function isReadOnlySiteGet(req?) {
   if (path.startsWith("/webhooks/site-candidature")) return true;
   if (path.startsWith("/webhooks/site-unban")) return true;
   if (path.startsWith("/webhooks/site-unmute")) return true;
+  if (path.startsWith("/webhooks/site-mc-")) return true;
   if (path.startsWith("/webhooks/site-reviews")) return true;
   if (path.startsWith("/webhooks/site-boards")) return true;
   if (path.startsWith("/webhooks/site-hogwarts-sorting/forbidden-books")) return true;
@@ -203,6 +204,7 @@ const STRICT_WEBHOOK_PREFIXES = [
   "/webhooks/site-confessionale",
   "/webhooks/site-propositi",
   "/webhooks/site-feedback",
+  "/webhooks/site-vinny",
 ];
 
 function mountSiteApiRateLimit(app?) {

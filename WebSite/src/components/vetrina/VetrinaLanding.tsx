@@ -18,7 +18,7 @@ const DOORS: { kind: BoardKind; title: string; text: string; icon: LucideIcon; h
     title: "Server",
     text: "Community di gaming, musica, chiacchiere ed eventi. Sfogliale e trova quella giusta per te.",
     icon: Server,
-    href: "/vetrina/server/",
+    href: "/vetrina/?kind=server",
     tint: "rgba(226, 85, 255,0.45)",
   },
   {
@@ -26,7 +26,7 @@ const DOORS: { kind: BoardKind; title: string; text: string; icon: LucideIcon; h
     title: "Bot",
     text: "Bot per musica, moderazione, giochi e utilità, provati e recensiti dalla community.",
     icon: Bot,
-    href: "/vetrina/bot/",
+    href: "/vetrina/?kind=bot",
     tint: "rgba(88,101,242,0.45)",
   },
 ];
@@ -132,7 +132,7 @@ export function VetrinaLanding() {
           const shelf = shelves[d.kind];
           const monthShelf = monthShelves[d.kind];
           if (shelf && shelf.items.length === 0 && monthShelf && monthShelf.items.length === 0) return null;
-          const monthHref = page(`${d.href}?sort=month`);
+          const monthHref = page(`${d.href}&sort=month`);
           return (
             <div key={d.kind} className="mt-16 space-y-16">
               {shelf && shelf.items.length > 0 ? (
@@ -189,7 +189,7 @@ export function VetrinaLanding() {
         <div className="mt-20 flex flex-col items-center gap-4 rounded-[2rem] border border-dashed border-sand/20 p-10 text-center">
           <p className="font-display text-3xl">Hai un server o un bot?</p>
           <p className="max-w-md text-crema/55">Mettilo in vetrina: compili la scheda, lo staff la controlla e dopo l’approvazione può ricevere voti e recensioni.</p>
-          <SmartLink href={page("/vetrina/invia/")} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-6 py-3 font-bold text-ink transition-transform hover:-translate-y-0.5">
+          <SmartLink href={page("/vetrina/?t=invia")} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-6 py-3 font-bold text-ink transition-transform hover:-translate-y-0.5">
             <Plus className="size-4" /> Metti in vetrina
           </SmartLink>
         </div>

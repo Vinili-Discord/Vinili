@@ -29,6 +29,7 @@ import {
   subscribeCredits,
   type CreditsMove,
 } from "@/lib/dashboard-premium";
+import { dashTabHref } from "@/lib/dashboard-tabs";
 import { page } from "@/lib/site";
 import { DashboardShell } from "./DashboardShell";
 import { DashToast, Panel, StateCard, StatTile, StatusBadge, dashPrimaryBtn, dashSecondaryBtn, discordBtn } from "./guild/bits";
@@ -270,7 +271,7 @@ function ActivatePremium({
           {candidates.length === 0 ? (
             <p className="mt-2 rounded-xl border border-dashed border-sand/20 px-4 py-6 text-center text-sm text-crema/60">
               Il bot non è in nessuno dei server che gestisci.{" "}
-              <SmartLink href={page("/dashboard/server/")} className="font-semibold text-ember underline-offset-2 hover:underline">
+              <SmartLink href={dashTabHref("server")} className="font-semibold text-ember underline-offset-2 hover:underline">
                 Aggiungilo
               </SmartLink>{" "}
               e torna qui.
@@ -567,7 +568,7 @@ export function PremiumBoardTabs({ active, onPick }: { active: View; onPick?: (i
           );
         }
         return (
-          <SmartLink key={t.id} href={page(`/dashboard/premium/?tab=${t.id}`)} role="tab" aria-selected={on} className={className}>
+          <SmartLink key={t.id} href={dashTabHref("premium", t.id)} role="tab" aria-selected={on} className={className}>
             {t.label}
           </SmartLink>
         );
@@ -588,7 +589,8 @@ export function PremiumBoard({ view: viewProp = "premium" }: { view?: View }) {
 
   useEffect(() => {
     const sync = () => {
-      const q = new URLSearchParams(window.location.search).get("tab");
+      const sp = new URLSearchParams(window.location.search);
+      const q = sp.get("s") || sp.get("tab");
       if (q === "premium" || q === "crediti" || q === "abbonamento" || q === "vantaggi") setView(q);
     };
     sync();
@@ -599,9 +601,7 @@ export function PremiumBoard({ view: viewProp = "premium" }: { view?: View }) {
   const pickView = (id: View) => {
     setView(id);
     try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", id);
-      window.history.replaceState(null, "", url.toString());
+      window.history.replaceState(null, "", dashTabHref("premium", id));
     } catch {
       /* ignore */
     }

@@ -97,11 +97,14 @@ export const QUEUE_FILTERS: Record<string, { id: string; label: string }[]> = {
     { id: "helper", label: "Helper" },
     { id: "partnermanager", label: "Partner Manager" },
     { id: "blogger", label: "Blogger" },
+    { id: "mchelper", label: "Helper" },
   ],
   appelli: [
     { id: "", label: "Tutti" },
     { id: "unban", label: "Unban" },
     { id: "unmute", label: "Unmute" },
+    { id: "mc_unban", label: "Unban MC" },
+    { id: "mc_unmute", label: "Unmute MC" },
   ],
   revisione: [
     { id: "", label: "Tutte" },

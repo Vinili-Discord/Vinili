@@ -13,7 +13,11 @@ const SiteFeedback = dynamic(
 );
 
 export const metadata: Metadata = {
-  ...pageSocialMeta({ path: "/feedback/", title: "Feedback", description: "Idee e segnalazioni per Vinili: proponi qualcosa di nuovo o segnala un problema, e vota le proposte degli altri membri." }),
+  ...pageSocialMeta({
+    path: "/feedback/",
+    title: "Feedback",
+    description: "Idee, segnalazioni e proposte per migliorare Vinili.",
+  }),
 };
 
 export default function FeedbackPage() {
@@ -23,14 +27,14 @@ export default function FeedbackPage() {
       <DiscordComponentEmbed
         path="/feedback/"
         title="Feedback"
-        description="Hai un"
+        description="Idee, segnalazioni e proposte per migliorare Vinili."
       />
       <PageHero
         icon={<Lightbulb />}
         kicker="Feedback"
         title="Il tuo feedback per"
         accent="Vinili"
-        text="Hai un’idea per il server o qualcosa non funziona? Scrivilo qui, indica se è un’idea o un problema e aggiungi una foto se aiuta a capire. Gli altri membri possono votare e commentare."
+        text="Un’idea o un problema, di qualsiasi categoria. Le segnalazioni bug le vedono solo lo staff e chi le ha mandate."
       />
       <SiteFeedback />
     </SiteShell>

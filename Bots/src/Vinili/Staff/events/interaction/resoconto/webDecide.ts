@@ -117,6 +117,21 @@ async function decideResocontoFromWeb(guild?, actorMember?, opts: Record<string,
       message: "Non autorizzato a gestire questo resoconto.",
     };
   }
+  try {
+    const { isResocontoSegmentActiveForHighStaff } = require("../../../utils/resocontoAccess") as typeof import("../../../utils/resocontoAccess");
+    const segment = kind === "p" ? "pm" : kind === "b" ? "blogger" : "staff";
+    if ((kind === "p" || kind === "b") && !isResocontoSegmentActiveForHighStaff(segment)) {
+      return {
+        ok: false,
+        status: 410,
+        error: "resoconto_archived",
+        message:
+          kind === "b"
+            ? "I resoconti Blogger non sono più in carico all'High Staff."
+            : "I resoconti Partner Manager non sono più disponibili.",
+      };
+    }
+  } catch (_) {}
 
   const resocontoItemCtx = { messageId, userId, kind, roleId, channelId };
   const ensureResocontoItem = (syncedItem?, extra: Record<string, any> = {}) => {

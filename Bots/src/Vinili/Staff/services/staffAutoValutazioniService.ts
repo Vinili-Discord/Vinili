@@ -59,7 +59,8 @@ function isStaffMember(member?) {
   return Boolean(
     member.roles?.cache?.has(String(IDs.roles?.Staff)) ||
     resolveStaffRole(member) ||
-    member.roles?.cache?.has(String(IDs.roles?.HighStaff)),
+    member.roles?.cache?.has(String(IDs.roles?.Admin)) ||
+    member.roles?.cache?.has(String(IDs.roles?.Manager)),
   );
 }
 

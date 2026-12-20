@@ -143,11 +143,13 @@ export const DICTS: Record<CuratedLocale, Dict> = {
     "nav.main": "Principale",
     "nav.wiki": "Wiki",
     "nav.sponsor": "Sponsor",
+    "nav.mcStore": "Store Minecraft",
+    "nav.hint.mcStore": "Pacchetti e battlepass del server",
     "nav.support": "Supporta",
     "nav.vote": "Vota",
     "nav.voteServer": "Vota il server",
     "nav.reviews": "Recensioni",
-    "nav.donations": "Donazioni",
+    "nav.donations": "Negozio",
     "nav.perks": "Perks",
     "nav.community": "Community",
     "nav.bachecaWall": "Bacheca",
@@ -258,7 +260,7 @@ export const DICTS: Record<CuratedLocale, Dict> = {
 
     "nav.hint.vote": "Ricompense",
     "nav.hint.reviews": "Cosa dicono di noi",
-    "nav.hint.donations": "Sostieni la community",
+    "nav.hint.donations": "Pacchetti e ruoli",
     "nav.hint.perks": "Vantaggi",
     "nav.hint.rules": "Regolamento",
     "nav.hint.faq": "Domande frequenti",
@@ -355,6 +357,7 @@ export const DICTS: Record<CuratedLocale, Dict> = {
     "footer.statusMaint": "In manutenzione",
     "footer.statusUnknown": "Status…",
     "footer.about": "Chi siamo",
+    "footer.contact": "Contatti",
     "footer.terms": "Termini",
     "footer.privacy": "Privacy",
     "footer.cookies": "Cookie",
@@ -579,11 +582,13 @@ export const DICTS: Record<CuratedLocale, Dict> = {
     "nav.main": "Main",
     "nav.wiki": "Wiki",
     "nav.sponsor": "Sponsors",
+    "nav.mcStore": "Minecraft Store",
+    "nav.hint.mcStore": "Server ranks and battlepass",
     "nav.support": "Support",
     "nav.vote": "Vote",
     "nav.voteServer": "Vote for the server",
     "nav.reviews": "Reviews",
-    "nav.donations": "Donations",
+    "nav.donations": "Shop",
     "nav.perks": "Perks",
     "nav.community": "Community",
     "nav.bachecaWall": "Board",
@@ -694,7 +699,7 @@ export const DICTS: Record<CuratedLocale, Dict> = {
 
     "nav.hint.vote": "Rewards",
     "nav.hint.reviews": "What people say",
-    "nav.hint.donations": "Support the community",
+    "nav.hint.donations": "Packages and roles",
     "nav.hint.perks": "Benefits",
     "nav.hint.rules": "Server rules",
     "nav.hint.faq": "Frequently asked questions",
@@ -791,6 +796,7 @@ export const DICTS: Record<CuratedLocale, Dict> = {
     "footer.statusMaint": "Under maintenance",
     "footer.statusUnknown": "Status…",
     "footer.about": "About us",
+    "footer.contact": "Contact",
     "footer.terms": "Terms",
     "footer.privacy": "Privacy",
     "footer.cookies": "Cookies",
@@ -1015,11 +1021,13 @@ export const DICTS: Record<CuratedLocale, Dict> = {
     "nav.main": "Principal",
     "nav.wiki": "Wiki",
     "nav.sponsor": "Patrocinadores",
+    "nav.mcStore": "Store Minecraft",
+    "nav.hint.mcStore": "Paquetes y battlepass del servidor",
     "nav.support": "Apoyar",
     "nav.vote": "Votar",
     "nav.voteServer": "Vota el servidor",
     "nav.reviews": "Reseñas",
-    "nav.donations": "Donaciones",
+    "nav.donations": "Tienda",
     "nav.perks": "Perks",
     "nav.community": "Comunidad",
     "nav.bachecaWall": "Tablón",
@@ -1130,7 +1138,7 @@ export const DICTS: Record<CuratedLocale, Dict> = {
 
     "nav.hint.vote": "Recompensas",
     "nav.hint.reviews": "Qué dicen de nosotros",
-    "nav.hint.donations": "Apoya la comunidad",
+    "nav.hint.donations": "Paquetes y roles",
     "nav.hint.perks": "Ventajas",
     "nav.hint.rules": "Reglamento",
     "nav.hint.faq": "Preguntas frecuentes",
@@ -1227,6 +1235,7 @@ export const DICTS: Record<CuratedLocale, Dict> = {
     "footer.statusMaint": "En mantenimiento",
     "footer.statusUnknown": "Status…",
     "footer.about": "Quiénes somos",
+    "footer.contact": "Contacto",
     "footer.terms": "Términos",
     "footer.privacy": "Privacidad",
     "footer.cookies": "Cookies",
@@ -1655,6 +1664,28 @@ export function I18nProvider({
       const path = location.pathname;
       if (skipsLocale(path)) return;
       const bare = stripLocale(path);
+      /* store/shop root (e /store/): niente /it/ — lì vive lo store Minecraft */
+      const storeHost =
+        /^(minecraft|www\.minecraft|store|www\.store|shop|www\.shop|appeal|www\.appeal|vota|www\.vota)\.vinili\.xyz$/i.test(
+          location.hostname,
+        );
+      if (
+        storeHost &&
+        (bare === "/" ||
+          bare === "/play" ||
+          bare === "/play/" ||
+          bare === "/store" ||
+          bare === "/store/" ||
+          bare === "/appelli" ||
+          bare === "/appelli/" ||
+          bare === "/vota" ||
+          bare === "/vota/" ||
+          bare === "/regole" ||
+          bare === "/regole/")
+      ) {
+        if (path !== bare) history.replaceState(history.state, "", bare + location.search + location.hash);
+        return;
+      }
       const want = withLocale(bare, locale);
       if (path !== want) history.replaceState(history.state, "", want + location.search + location.hash);
     } catch {

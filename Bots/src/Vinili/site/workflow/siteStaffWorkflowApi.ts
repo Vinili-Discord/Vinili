@@ -12,7 +12,7 @@ const {
   webRejectCandidateApplication,
   webAcceptCandidateApplication,
 } = require("../../site/staff/candidature/candidatureApplicationHandlers") as typeof import("../../site/staff/candidature/candidatureApplicationHandlers");
-const { decideUnbanAppeal, decideUnmuteAppeal } = require("../staff/siteStaffAppealsRuntime") as typeof import("../staff/siteStaffAppealsRuntime");
+const { decideUnbanAppeal, decideUnmuteAppeal, decideMcAppeal } = require("../staff/siteStaffAppealsRuntime") as typeof import("../staff/siteStaffAppealsRuntime");
 const {
   listStaffWorkflowForInbox,
   getStaffWorkflowDetailFromDb,
@@ -102,6 +102,13 @@ async function countPendingWorkflow(guildId?, queue?, extras: Record<string, any
   if (weekKey && /^\d{4}-\d{2}-\d{2}$/.test(weekKey)) {
     filter.workflowWeekKey = weekKey;
   }
+  if (String(queue || "") === "resoconti") {
+    try {
+      const { excludedHighStaffResocontoWorkflowKinds } = require("../../Staff/utils/resocontoAccess") as typeof import("../../Staff/utils/resocontoAccess");
+      const excluded = excludedHighStaffResocontoWorkflowKinds();
+      if (excluded.length) filter.workflowKind = { $nin: excluded };
+    } catch (_) {}
+  }
   return SiteDocument.countDocuments(filter).catch(() => 0);
 }
 
@@ -157,12 +164,23 @@ async function buildWorkflowSummary(client?, member?, canManageHighStaff?) {
     if (canReviewBoards) wantedQueues.push("revisione");
     try {
       if (wantedQueues.length) {
-        const match = {
+        let excludedResoKinds = [];
+        try {
+          const { excludedHighStaffResocontoWorkflowKinds } = require("../../Staff/utils/resocontoAccess") as typeof import("../../Staff/utils/resocontoAccess");
+          excludedResoKinds = excludedHighStaffResocontoWorkflowKinds();
+        } catch (_) {}
+        const match: Record<string, any> = {
           docType: WORKFLOW_DOC,
           guildId: String(guild.id || ""),
           status: "pending",
           workflowQueue: { $in: wantedQueues },
         };
+        if (excludedResoKinds.length && wantedQueues.includes("resoconti")) {
+          match.$or = [
+            { workflowQueue: { $ne: "resoconti" } },
+            { workflowKind: { $nin: excludedResoKinds } },
+          ];
+        }
         const grouped = await SiteDocument.aggregate([
           { $match: match },
           {
@@ -510,15 +528,23 @@ async function handleSiteStaffWorkflowPost(client?, req?, res?) {
         return res.status(400).json({ ok: false, error: "missing_fields", message: "messageId, userId e kind richiesti." });
       }
       if (action === "accept") {
-        result =
-          kind === "unmute"
-            ? await decideUnmuteAppeal(guild, userId, messageId, true, access.member)
-            : await decideUnbanAppeal(guild, userId, messageId, true, access.member);
+        if (kind === "mc_unban" || kind === "mc_unmute") {
+          result = await decideMcAppeal(guild, userId, messageId, true, access.member, kind);
+        } else {
+          result =
+            kind === "unmute"
+              ? await decideUnmuteAppeal(guild, userId, messageId, true, access.member)
+              : await decideUnbanAppeal(guild, userId, messageId, true, access.member);
+        }
       } else if (action === "reject") {
-        result =
-          kind === "unmute"
-            ? await decideUnmuteAppeal(guild, userId, messageId, false, access.member)
-            : await decideUnbanAppeal(guild, userId, messageId, false, access.member);
+        if (kind === "mc_unban" || kind === "mc_unmute") {
+          result = await decideMcAppeal(guild, userId, messageId, false, access.member, kind);
+        } else {
+          result =
+            kind === "unmute"
+              ? await decideUnmuteAppeal(guild, userId, messageId, false, access.member)
+              : await decideUnbanAppeal(guild, userId, messageId, false, access.member);
+        }
       } else {
         return res.status(400).json({ ok: false, error: "bad_action", message: "Azione non valida." });
       }

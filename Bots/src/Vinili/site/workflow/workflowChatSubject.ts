@@ -116,6 +116,8 @@ function appealLabelFromWorkflow(workflow?) {
   const kind = String(workflow?.workflowKind || workflow?.workflowType || "")
     .trim()
     .toLowerCase();
+  if (kind === "mc_unmute") return "richiesta unmute Minecraft";
+  if (kind === "mc_unban") return "richiesta unban Minecraft";
   if (kind === "unmute") return "richiesta unmute";
   if (kind === "unban") return "richiesta unban";
   return "richiesta unban/unmute";
@@ -279,6 +281,8 @@ async function ensureInviteQueueWorkflowFromKey(client?, guildId?, dedupeKey?, q
         title: live.title,
         body: live.body,
         createdAt: live.createdAt,
+        displayName: live.displayName || live.subjectName || "",
+        avatarUrl: live.avatarUrl || "",
       }).catch(() => null);
     } else {
       return null;

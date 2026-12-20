@@ -108,6 +108,7 @@ export function ReviewCard({
             {r.kind === "staff" && r.staffName && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-crema/6 py-0.5 pl-0.5 pr-2 text-crema/65 ring-1 ring-sand/12">
                 <Avatar src={r.staffAvatarUrl} name={r.staffName} className="size-4 text-[0.5rem]" /> per {r.staffName}
+                {r.staffScope === "minecraft" ? " · MC" : r.staffScope === "discord" ? " · Discord" : ""}
               </span>
             )}
           </div>

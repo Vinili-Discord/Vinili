@@ -75,6 +75,7 @@ export = {
             bet: clampBet(rawBet, access.cfg),
             cfg: access.cfg,
             playerName: economyUsername(msg.author),
+            client: c,
           });
           const spin = await playRpsSession(c, msg, session, quickChoice);
           if (!spin.ok) {
@@ -135,6 +136,7 @@ export = {
           mode: "pvp",
           opponentId: targetUser.id,
           opponentName: economyUsername(targetUser),
+          client: c,
         });
         await warmupRpsPanel();
         const notice = `<:V_Info:1482526956703580372> **${session.playerName}** sfida **${session.opponentName}** per **${formatGaleoni(session.bet)}** ciascuno.\n${targetUser}, accetta o rifiuta entro 90 secondi.`;
@@ -153,6 +155,7 @@ export = {
         bet: clampBet(rawBet, access.cfg),
         cfg: access.cfg,
         playerName: economyUsername(msg.author),
+        client: c,
       });
       await warmupRpsPanel();
       await post(msg, {

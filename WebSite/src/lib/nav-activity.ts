@@ -60,6 +60,22 @@ function normalizePath(raw?: string | null): string {
 }
 
 export function navActivityPathFromHref(href?: string | null): NavActivityPath | "" {
+  const raw = String(href || "").trim();
+  if (!raw) return "";
+  /* Hub staff collassato: `/staff/?t=compiti|vendite` → chiavi legacy path. */
+  try {
+    const u = new URL(raw.includes("://") ? raw : `https://vinili.local${raw.startsWith("/") ? raw : `/${raw}`}`);
+    const base = normalizePath(u.pathname);
+    if (base === "/staff") {
+      const t = String(u.searchParams.get("t") || u.searchParams.get("tab") || "")
+        .trim()
+        .toLowerCase();
+      if (t === "compiti") return NAV_ACTIVITY_PATHS.compiti;
+      if (t === "vendite") return NAV_ACTIVITY_PATHS.vendite;
+    }
+  } catch {
+    /* ignore */
+  }
   const p = normalizePath(href);
   if (!p) return "";
   for (const key of Object.values(NAV_ACTIVITY_PATHS)) {

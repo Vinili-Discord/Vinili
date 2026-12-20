@@ -21,6 +21,7 @@ import {
   kindLabelKey,
   loadNotifications,
   localizedNotifCopy,
+  markAllNotifsRead,
   markNotifRead,
   resolveDestUrl,
   timeAgoNotif,
@@ -43,7 +44,7 @@ const BELL_SYNC = "vc:notif-bell-sync";
 
 function kindIcon(kind: string) {
   if (kind === "vote" || kind === "vote_reminder") return Star;
-  if (kind === "wordle_reminder" || kind === "advent_reminder" || kind === "gara_reminder") return Sparkles;
+  if (kind === "wordle_reminder" || kind === "advent_reminder" || kind === "gara_reminder" || kind === "accademia_reminder" || kind === "war_reminder") return Sparkles;
   if (kind === "success") return CheckCircle2;
   if (kind === "contest") return Heart;
   if (kind === "review" || kind === "suggestion") return MessageSquare;
@@ -54,7 +55,7 @@ function kindIcon(kind: string) {
 }
 
 function kindTone(kind: string) {
-  if (kind === "vote" || kind === "vote_reminder" || kind === "wordle_reminder" || kind === "advent_reminder" || kind === "gara_reminder" || kind === "success")
+  if (kind === "vote" || kind === "vote_reminder" || kind === "wordle_reminder" || kind === "advent_reminder" || kind === "gara_reminder" || kind === "accademia_reminder" || kind === "war_reminder" || kind === "success")
     return "text-ember bg-caramel/20 ring-caramel/30";
   if (kind === "contest") return "text-rose-200 bg-rose-500/20 ring-rose-400/30";
   if (kind === "review") return "text-ember bg-ember/20 ring-ember/30";
@@ -267,15 +268,22 @@ export function NotifLiveToasts() {
     };
   }, [ready, token, user?.id]);
 
-  /* app per computer: tasto «Segna come letta» della notifica di Windows */
+  /* app per computer: «Segna come letta» / «Segna tutte» dal tray e dalle toast Windows */
   useEffect(() => {
     if (!isDesktopApp() || !ready || !token) return;
-    const w = window as Window & { __vcDesktopMarkRead?: (id: string) => void };
+    const w = window as Window & {
+      __vcDesktopMarkRead?: (id: string) => void;
+      __vcDesktopMarkAllRead?: () => void;
+    };
     w.__vcDesktopMarkRead = (id: string) => {
       if (id) void markNotifRead(token, String(id)).catch(() => undefined);
     };
+    w.__vcDesktopMarkAllRead = () => {
+      void markAllNotifsRead(token).catch(() => undefined);
+    };
     return () => {
       delete w.__vcDesktopMarkRead;
+      delete w.__vcDesktopMarkAllRead;
     };
   }, [ready, token]);
 

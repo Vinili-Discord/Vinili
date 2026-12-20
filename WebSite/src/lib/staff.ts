@@ -1,6 +1,8 @@
 // Area staff: gate GET /webhooks/site-staff-access (+ flag permessi per nav e pagine).
 // Handler: Vinili/Utils/Web/siteStaffAccessApi.js
 
+import { page } from "@/lib/site";
+
 export type StaffIdentity = {
   userId: string;
   displayName: string;
@@ -12,7 +14,7 @@ export type StaffAccess = {
   ok: true;
   canManage: boolean;
   isHighStaff: boolean;
-  /** Ladder staff (Helper→Founder): per nascondere badge candidature serve anche PM + Blogger. */
+  /** Ladder staff (Helper→Founder): con PM archiviato, per nascondere badge candidature basta anche Blogger. */
   hasStaffTrack?: boolean;
   isPm: boolean;
   isBlogger?: boolean;
@@ -32,7 +34,20 @@ export type StaffAccess = {
   permissions?: Record<string, boolean>;
 };
 
+/** Tab hub `/staff/?t=` (strumenti + sezioni path collassate). */
+export type StaffPageId =
+  | "profilo"
+  | "pm"
+  | "punti-tolti"
+  | "notifiche"
+  | "guida"
+  | "gestione"
+  | "compiti"
+  | "vendite"
+  | "pause";
+
 export type StaffNavItem = {
+  id: StaffPageId | "seratafilm";
   href: string;
   label: string;
   hint: string;
@@ -44,17 +59,47 @@ export type StaffNavItem = {
   accountMenuOnly?: boolean;
 };
 
-/** Nav area staff (strumenti PM/punti/notifiche restano su /staff/ via link diretti, non in sidebar). */
+/** Href tab hub staff (`/staff/` o `/staff/?t=…`). */
+export function staffTabHref(id: StaffPageId): string {
+  if (id === "profilo") return page("/staff/");
+  return page(`/staff/?t=${id}`);
+}
+
+/** Programma Partner Manager archiviato sul server Vinili (shop PM / punti tolti / candidature). */
+export const PARTNER_MANAGER_PROGRAM_ENABLED = false;
+
+/** Nav area staff (strumenti profilo/PM/punti/notifiche via `?t=`, non in sidebar). */
 export const STAFF_NAV: StaffNavItem[] = [
-  { href: "/staff/guida/", label: "Guida", hint: "Manualistica staff" },
-  { href: "/staff/gestione/", label: "Gestione", hint: "Pex / depex staff", needAny: ["canManage", "canManagePm"] },
-  { href: "/staff/compiti/", label: "Compiti", hint: "Compiti settimanali", need: "canCompiti" },
-  /* Referral + Ordini insieme: lo staff vede il suo referral, l'High Staff anche ordini/sponsor/VIP (Director escluso) */
-  { href: "/staff/vendite/", label: "Vendite", hint: "Referral, pagamenti e sponsor", needAny: ["canCompiti", "isHighStaff", "hasStaffTrack"] },
-  /* Pause: ladder + PM. Non i soli Blogger. */
-  { href: "/staff/pause/", label: "Pause", hint: "Calendario pause", needAny: ["canCompiti", "isPm", "isHighStaff"] },
+  { id: "guida", href: staffTabHref("guida"), label: "Guida", hint: "Manualistica staff" },
   {
-    href: "/seratafilm/",
+    id: "gestione",
+    href: staffTabHref("gestione"),
+    label: "Gestione",
+    hint: "Pex / depex staff",
+    needAny: PARTNER_MANAGER_PROGRAM_ENABLED ? ["canManage", "canManagePm"] : ["canManage"],
+  },
+  { id: "compiti", href: staffTabHref("compiti"), label: "Compiti", hint: "Compiti settimanali", need: "canCompiti" },
+  /* Referral + Ordini insieme: lo staff vede il suo referral, l'High Staff anche ordini/sponsor/VIP (Director escluso) */
+  {
+    id: "vendite",
+    href: staffTabHref("vendite"),
+    label: "Vendite",
+    hint: "Referral, pagamenti e sponsor",
+    needAny: ["canCompiti", "isHighStaff", "hasStaffTrack"],
+  },
+  /* Pause: ladder (+ PM se programma attivo). Non i soli Blogger. */
+  {
+    id: "pause",
+    href: staffTabHref("pause"),
+    label: "Pause",
+    hint: "Calendario pause",
+    needAny: PARTNER_MANAGER_PROGRAM_ENABLED
+      ? ["canCompiti", "isPm", "isHighStaff"]
+      : ["canCompiti", "isHighStaff"],
+  },
+  {
+    id: "seratafilm",
+    href: page("/seratafilm/"),
     label: "Serata Film",
     hint: "Serata cinema dello staff",
     need: "canCompiti",
@@ -63,15 +108,18 @@ export const STAFF_NAV: StaffNavItem[] = [
 ];
 
 export function canAccessGestione(access: StaffAccess): boolean {
+  if (!PARTNER_MANAGER_PROGRAM_ENABLED) return Boolean(access.canManage);
   return Boolean(access.canManage || access.canManagePm);
 }
 
-export function canAccessPmShop(access: StaffAccess): boolean {
-  return Boolean(access.isPm || access.isHighStaff);
+export function canAccessPmShop(_access: StaffAccess): boolean {
+  if (!PARTNER_MANAGER_PROGRAM_ENABLED) return false;
+  return Boolean(_access.isPm || _access.isHighStaff);
 }
 
-export function canAccessPuntiTolti(access: StaffAccess): boolean {
-  return Boolean(access.canViewPmPointsRemoved || access.isPm || access.isHighStaff);
+export function canAccessPuntiTolti(_access: StaffAccess): boolean {
+  if (!PARTNER_MANAGER_PROGRAM_ENABLED) return false;
+  return Boolean(_access.canViewPmPointsRemoved || _access.isPm || _access.isHighStaff);
 }
 
 export function canAccessInbox(access: StaffAccess): boolean {

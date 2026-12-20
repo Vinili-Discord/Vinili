@@ -196,7 +196,7 @@ function ExpCards({ keys, cfg, setExp }: { keys: BumpExpKey[]; cfg: BumpVotesCon
       text={
         <>
           Serve il modulo Livelli & EXP acceso. I tassi base di chat/vocale e i moltiplicatori stanno in{" "}
-          <a href="?s=livelli&t=exp" className="font-semibold text-ember underline-offset-2 hover:underline">
+          <a href="?t=guild&s=livelli&g=exp" className="font-semibold text-ember underline-offset-2 hover:underline">
             Livelli & EXP
           </a>
           . Qui configuri i premi di bump/voto.

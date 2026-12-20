@@ -14,6 +14,34 @@ function toDashboardCategoryName(value?) {
   return raw;
 }
 
+/** Il vecchio ruolo High Staff vale Admin, Manager e CEO. */
+function expandLegacyHighStaffRoleIds(roleIds?) {
+  const legacy = String(IDs.roles?.HighStaff || "").trim();
+  const high = [IDs.roles?.Admin, IDs.roles?.Manager, IDs.roles?.Founder]
+    .map((id?) => String(id || "").trim())
+    .filter(Boolean);
+  const out = [];
+  const seen = new Set();
+  for (const roleId of Array.isArray(roleIds) ? roleIds : []) {
+    const id = String(roleId || "").trim();
+    if (!id) continue;
+    const expanded = legacy && id === legacy ? high : [id];
+    for (const next of expanded) {
+      if (!next || seen.has(next)) continue;
+      seen.add(next);
+      out.push(next);
+    }
+  }
+  return out;
+}
+
+function resolveHighStaffRoleId(roleId?) {
+  const id = String(roleId || "").trim();
+  const legacy = String(IDs.roles?.HighStaff || "").trim();
+  if (legacy && id === legacy) return String(IDs.roles?.Admin || "").trim() || id;
+  return id;
+}
+
 const BOT_STATE_KEY = "multiGuildTicketConfig.v1";
 const TICKET_TYPES = ["supporto", "partnership", "high", "perks"];
 const PANEL_SWITCH_BEHAVIORS = [
@@ -267,27 +295,27 @@ function defaultTypeConfig(type?) {
   if (type === "supporto") {
     return {
       enabled: true,
-      staffRoleIds: [IDs.roles?.Staff, IDs.roles?.HighStaff].filter(Boolean).map(String),
+      staffRoleIds: [IDs.roles?.Staff, IDs.roles?.Admin, IDs.roles?.Manager, IDs.roles?.Founder].filter(Boolean).map(String),
       label: "Supporto",
     };
   }
   if (type === "partnership") {
     return {
       enabled: true,
-      staffRoleIds: [IDs.roles?.PartnerManager, IDs.roles?.HighStaff].filter(Boolean).map(String),
+      staffRoleIds: [IDs.roles?.PartnerManager, IDs.roles?.Admin, IDs.roles?.Manager, IDs.roles?.Founder].filter(Boolean).map(String),
       label: "Partnership",
     };
   }
   if (type === "high") {
     return {
       enabled: true,
-      staffRoleIds: [IDs.roles?.HighStaff].filter(Boolean).map(String),
+      staffRoleIds: [IDs.roles?.Admin, IDs.roles?.Manager, IDs.roles?.Founder].filter(Boolean).map(String),
       label: "High Staff",
     };
   }
   return {
     enabled: true,
-    staffRoleIds: [IDs.roles?.SeniorModerator, IDs.roles?.Director, IDs.roles?.HighStaff]
+    staffRoleIds: [IDs.roles?.SeniorModerator, IDs.roles?.Director, IDs.roles?.Admin, IDs.roles?.Manager, IDs.roles?.Founder]
       .filter(Boolean)
       .map(String),
     label: "Perks",
@@ -310,7 +338,7 @@ function normalizeTypeEntry(type?, raw?) {
         : Boolean(raw.enabled ?? raw.e ?? true);
   return {
     enabled,
-    staffRoleIds: staffRoleIds.length ? staffRoleIds : base.staffRoleIds,
+    staffRoleIds: staffRoleIds.length ? expandLegacyHighStaffRoleIds(staffRoleIds) : base.staffRoleIds,
     label,
   };
 }
@@ -332,7 +360,7 @@ function idsFallbackConfig(guildId?) {
     logChannelId: normalizeId(IDs.channels?.ticketLogs),
     memberRoleId: normalizeId(IDs.roles?.Member),
     staffRoleId: normalizeId(IDs.roles?.Staff),
-    highStaffRoleId: normalizeId(IDs.roles?.HighStaff),
+    highStaffRoleId: normalizeId(IDs.roles?.Admin),
     blacklistRoleId: normalizeId(IDs.roles?.blacklistTicket),
     categoryName: DASHBOARD_DEFAULT_CATEGORY_NAME,
     types: normalizeTypes(null),
@@ -351,7 +379,7 @@ function rowToConfig(row?) {
     logChannelId: normalizeId(row.logChannelId ?? row.lc),
     memberRoleId: normalizeId(row.memberRoleId ?? row.mr),
     staffRoleId: normalizeId(row.staffRoleId ?? row.sr),
-    highStaffRoleId: normalizeId(row.highStaffRoleId ?? row.hs),
+    highStaffRoleId: resolveHighStaffRoleId(normalizeId(row.highStaffRoleId ?? row.hs)),
     blacklistRoleId: normalizeId(row.blacklistRoleId ?? row.br),
     categoryName: (() => {
       const raw = String(row.categoryName ?? row.cn ?? "").trim();
@@ -406,7 +434,7 @@ function mergeWithFallback(guildId?, stored?) {
     logChannelId: stored.logChannelId || fallback.logChannelId,
     memberRoleId: stored.memberRoleId || fallback.memberRoleId,
     staffRoleId: stored.staffRoleId || fallback.staffRoleId,
-    highStaffRoleId: stored.highStaffRoleId || fallback.highStaffRoleId,
+    highStaffRoleId: resolveHighStaffRoleId(stored.highStaffRoleId) || fallback.highStaffRoleId,
     blacklistRoleId: stored.blacklistRoleId || fallback.blacklistRoleId,
     categoryName: toDashboardCategoryName(stored.categoryName || fallback.categoryName),
     types: (() => {
@@ -416,7 +444,7 @@ function mergeWithFallback(guildId?, stored?) {
         const f = fallback.types[type];
         out[type] = {
           enabled: s ? s.enabled !== false : f.enabled !== false,
-          staffRoleIds: s?.staffRoleIds?.length ? s.staffRoleIds : f.staffRoleIds,
+          staffRoleIds: s?.staffRoleIds?.length ? expandLegacyHighStaffRoleIds(s.staffRoleIds) : f.staffRoleIds,
           label: (s?.label || f.label || type).trim(),
         };
       }
@@ -596,7 +624,7 @@ function getTicketTypeStaffRoleIds(guildId?, type?) {
   const settings = getTicketSettingsSync(guildId);
   const key = String(type || "").toLowerCase() === "highstaff" ? "high" : String(type || "").toLowerCase();
   const ids = settings.types?.[key]?.staffRoleIds;
-  return Array.isArray(ids) ? ids.filter(Boolean) : [];
+  return Array.isArray(ids) ? expandLegacyHighStaffRoleIds(ids) : [];
 }
 
 export = {

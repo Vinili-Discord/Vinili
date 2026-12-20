@@ -1,6 +1,7 @@
 /**
  * Founder-only "view as" preview for website staff UI/API.
- * Header: X-VC-View-As: real|logout|member|helper|mod|senior|director|highstaff|pm
+ * Header: X-VC-View-As: real|logout|member|staff|highstaff|pm
+ * Legacy alias: helper|mod|senior|director → staff
  * Marker: viewAsRoleHard1
  */
 const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
@@ -11,10 +12,7 @@ const PRESETS = Object.freeze([
   "real",
   "logout",
   "member",
-  "helper",
-  "mod",
-  "senior",
-  "director",
+  "staff",
   "highstaff",
   "pm",
 ]);
@@ -25,9 +23,18 @@ function normalizeViewAs(raw?) {
     .toLowerCase()
     .replace(/\s+/g, "");
   if (!v || v === "real" || v === "none" || v === "off") return "";
-  if (v === "seniormoderator" || v === "seniormod") return "senior";
   if (v === "hs" || v === "high") return "highstaff";
   if (v === "partnermanager" || v === "partner") return "pm";
+  if (
+    v === "helper" ||
+    v === "mod" ||
+    v === "senior" ||
+    v === "seniormoderator" ||
+    v === "seniormod" ||
+    v === "director"
+  ) {
+    return "staff";
+  }
   if (PRESETS.includes(v)) return v === "real" ? "" : v;
   return "";
 }
@@ -108,46 +115,16 @@ function flagsForPreset(preset?) {
       canConfessionale: false,
     };
   }
-  if (p === "helper") {
-    return { ...base, ok: true, hasStaffTrack: true, canCompiti: true, canConfessionale: true, canViewResoconti: true };
-  }
-  if (p === "mod") {
+  if (p === "staff") {
     return {
       ...base,
       ok: true,
       hasStaffTrack: true,
       canCompiti: true,
       canConfessionale: true,
-      candidatureReview: true,
+      candidatureReview: false,
+      appelliReview: false,
       canViewResoconti: true,
-    };
-  }
-  if (p === "senior") {
-    return {
-      ...base,
-      ok: true,
-      hasStaffTrack: true,
-      canCompiti: true,
-      canConfessionale: true,
-      candidatureReview: true,
-      appelliReview: true,
-      canViewResoconti: true,
-    };
-  }
-  if (p === "director") {
-    return {
-      ...base,
-      ok: true,
-      hasStaffTrack: true,
-      director: true,
-      canCompiti: true,
-      canConfessionale: true,
-      candidatureReview: true,
-      appelliReview: true,
-      /* inboxNoDirector1 */
-      canViewResoconti: false,
-      canViewPmPointsRemoved: false,
-      canReviewPmPointsRemoved: false,
     };
   }
   if (p === "highstaff") {
@@ -271,10 +248,7 @@ function labelForPreset(preset?) {
   const map = {
     logout: "Logout",
     member: "Membro",
-    helper: "Helper",
-    mod: "Mod",
-    senior: "Senior Mod",
-    director: "Director",
+    staff: "Discord Staff",
     highstaff: "High Staff",
     pm: "Partner Manager",
   };
@@ -291,7 +265,7 @@ function compitiRoleOverride(preset?) {
   if (p === "highstaff") {
     return { highStaff: true, workerSelf: false, deny: false };
   }
-  if (p === "helper" || p === "mod" || p === "senior" || p === "director") {
+  if (p === "staff") {
     return { highStaff: false, workerSelf: true, deny: false };
   }
   return null;
@@ -320,14 +294,9 @@ function roleIdsForViewAsPreset(preset?) {
     return out;
   };
   if (p === "logout" || p === "member") return pick("Member");
-  if (p === "helper") return pick("Member", "Staff", "Helper");
-  if (p === "mod") return pick("Member", "Staff", "Helper", "Mod");
-  if (p === "senior") return pick("Member", "Staff", "Helper", "Mod", "SeniorModerator");
-  if (p === "director") {
-    return pick("Member", "Staff", "Helper", "Mod", "SeniorModerator", "Director");
-  }
+  if (p === "staff") return pick("Member", "Staff");
   if (p === "highstaff") {
-    return pick("Member", "Staff", "HighStaff", "Admin", "Manager");
+    return pick("Member", "Staff", "Admin", "Manager");
   }
   if (p === "pm") return pick("Member", "PartnerManager");
   return null;

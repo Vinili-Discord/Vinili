@@ -1,6 +1,6 @@
 /**
  * Annunci nei canali di fazione (uno per lato, stesso canale per tutte le epoche):
- * nuove reclute, reminder guerra al capo (:50, solo se la fazione non ha scelto), esito battaglie,
+ * nuove reclute, reminder guerra al capo sul sito (:50, solo se la fazione non ha scelto), esito battaglie,
  * promozioni di rango, acquisti truppe e bonus grossi in banca, cambio d'epoca.
  * Invio via REST: funziona sia nel bot sia in site-api (dove avvengono smistamento, ranghi e acquisti).
  */
@@ -334,29 +334,72 @@ async function tickFactionAnnouncements(client?, now = new Date()) {
   } catch (_) {}
 
   if (now.getUTCMinutes() < REMINDER_MINUTE || romeHour(now) < REMINDER_FIRST_HOUR) return { ok: true };
-  const { findMarshalUserId } = require("./starWarsFactionRankService") as typeof import("./starWarsFactionRankService");
   const sent = [];
   for (const fid of pair) {
     const bank = await Eco.getFactionBank(eventKey, fid).catch(() => null);
     if (!bank) continue;
     const acted = bank.stanceHour === hourKey || String(bank.lastAttackAt || "").startsWith(hourKey);
     if (acted) continue;
+    const guildId = mainGuildId(client);
+    const officers = await listWarOfficerIds(guildId, fid).catch(() => []);
+    if (!officers.length) continue;
     if (!(await claimOnce(`warrem_${eventKey}_${fid}_${hourKey}`))) continue;
-    const marshal = await findMarshalUserId(mainGuildId(client), fid, eventKey).catch(() => null);
     const endClock = romeClockOfHourKey(hourKey, 1);
-    const who = marshal ? `<@${marshal}>, la` : "La";
-    await sendToFaction(client, fid, {
-      title: "⏰ Guerra: mancano 10 minuti",
-      description: [
-        `${who} fazione **${factionName(fid, epoch)}** non ha ancora scelto per quest'ora.`,
-        `Entro le **${endClock}** dichiara **attacco** o **difesa** dal [sito](${SITE_FACTION_URL}).`,
-        "Se non scegli, l'arsenale difende da solo con tutte le truppe.",
-      ].join("\n"),
-      mentionUserIds: marshal ? [marshal] : [],
-    });
+    const { enqueueSiteInAppNotification } = require(__eventCoreVinili(
+      "site/notifications/siteInAppNotificationsService",
+    )) as typeof import("../../../../../../src/Vinili/site/notifications/siteInAppNotificationsService");
+    let shouldSkipSiteInAppNotif = null;
+    try {
+      ({ shouldSkipSiteInAppNotif } = require(__eventCoreVinili("site/http/siteNotifPrefs")) as typeof import("../../../../../../src/Vinili/site/http/siteNotifPrefs"));
+    } catch (_) {}
+    for (const userId of officers) {
+      try {
+        if (shouldSkipSiteInAppNotif && (await shouldSkipSiteInAppNotif(guildId, userId, { kind: "war_reminder" }))) continue;
+      } catch (_) {}
+      await enqueueSiteInAppNotification({
+        guildId,
+        userId,
+        title: "Guerra: mancano 10 minuti",
+        body: `La fazione ${factionName(fid, epoch)} non ha ancora scelto per quest'ora. Entro le ${endClock} dichiara attacco o difesa. Se nessuno sceglie, l'arsenale difende da solo con tutte le truppe.`,
+        kind: "war_reminder",
+        openUrl: "/evento/?t=fazione",
+        dedupeKey: `war_reminder_${eventKey}_${fid}_${hourKey}`,
+        dedupeWindowMs: 2 * 60 * 60 * 1000,
+        pushTtlSeconds: 10 * 60,
+      }).catch((err?) => {
+        global.logger?.warn?.("[STARWARS] reminder guerra sito:", err?.message || err);
+      });
+    }
     sent.push(fid);
   }
   return { ok: true, reminders: sent };
+}
+
+/** Chi può dichiarare attacco o difesa (rango 3 e marshal). Gli id salvati restano quelli delle Guerre dei Cloni. */
+async function listWarOfficerIds(guildId?, factionId?) {
+  const g = String(guildId || "").trim();
+  const fid = String(factionId || "").trim();
+  if (!g || !fid) return [];
+  const sideIds = sideOf(fid) === "left" ? LEFT_IDS : sideOf(fid) === "right" ? RIGHT_IDS : [fid];
+  const { ActivityUserProfile } = require(__eventCoreVinili("Community/schemas/communitySchemas"));
+  const { ROOT } = require("./starWarsEventWalletService") as typeof import("./starWarsEventWalletService");
+  const docs = await ActivityUserProfile.find({
+    guildId: g,
+    [`${ROOT}.factionId`]: { $in: sideIds },
+    [`${ROOT}.factionRankTier`]: { $gte: 3 },
+  })
+    .select({ userId: 1 })
+    .lean()
+    .catch(() => []);
+  const ids = [];
+  const seen = new Set();
+  for (const doc of Array.isArray(docs) ? docs : []) {
+    const uid = String(doc?.userId || "").trim();
+    if (!/^\d{17,22}$/.test(uid) || seen.has(uid)) continue;
+    seen.add(uid);
+    ids.push(uid);
+  }
+  return ids;
 }
 
 export = {

@@ -167,6 +167,7 @@ async function getCandidatureEligibilitySummary(client?, accessToken?) {
         helper: { eligible: false, code: "not_in_guild", message: msg },
         partnermanager: { eligible: false, code: "not_in_guild", message: msg },
         blogger: { eligible: false, code: "not_in_guild", message: msg },
+        mchelper: { eligible: false, code: "not_in_guild", message: msg },
       };
     }
     return resolved;
@@ -176,6 +177,7 @@ async function getCandidatureEligibilitySummary(client?, accessToken?) {
   const helperRes = await checkMemberCandidatureEligibility(member, "helper");
   const pmRes = await checkMemberCandidatureEligibility(member, "partnermanager");
   const bloggerRes = await checkMemberCandidatureEligibility(member, "blogger");
+  const mcHelperRes = await checkMemberCandidatureEligibility(member, "mchelper");
   const pack = (e?) =>
     e.ok
       ? { eligible: true }
@@ -197,6 +199,7 @@ async function getCandidatureEligibilitySummary(client?, accessToken?) {
     helper: pack(helperRes),
     partnermanager: pack(pmRes),
     blogger: pack(bloggerRes),
+    mchelper: pack(mcHelperRes),
   };
 }
 

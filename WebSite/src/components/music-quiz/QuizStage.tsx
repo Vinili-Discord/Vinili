@@ -286,7 +286,7 @@ export function AnswerGrid({
 }) {
   const revealed = (correctIndex != null && correctIndex >= 0) || Boolean(timedOut);
   return (
-    <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+    <div className="relative z-10 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
       {options.map((opt, i) => {
         const isRight = revealed && !timedOut && i === correctIndex;
         const isWrongPick = timedOut || (revealed && picked === i && i !== correctIndex);
@@ -296,12 +296,16 @@ export function AnswerGrid({
             key={`${i}-${opt}`}
             type="button"
             disabled={disabled}
-            onClick={() => onPick(i)}
+            onClick={() => {
+              if (disabled) return;
+              onPick(i);
+            }}
             whileTap={disabled ? undefined : { scale: 0.97 }}
             animate={isWrongPick ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
             transition={{ duration: 0.35 }}
             className={cn(
-              "group flex min-h-16 min-w-0 items-center gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition-colors",
+              /* già risposto / rivelato: cursore normale (not-allowed sembrava un blocco bug) */
+              "group relative z-10 flex min-h-16 min-w-0 cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition-colors disabled:cursor-default",
               isRight
                 ? "bg-emerald-500/15 text-crema ring-emerald-400/60"
                 : isWrongPick

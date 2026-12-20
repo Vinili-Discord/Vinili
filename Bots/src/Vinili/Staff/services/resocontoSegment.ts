@@ -13,8 +13,12 @@ const { processPmResocontoMember } = require("./resocontoSegmentPm") as typeof i
 const { processBloggerResocontoMember } = require("./resocontoSegmentBlogger") as typeof import("./resocontoSegmentBlogger");
 
 async function runWeeklyStaffResocontoSegment(client?, segment?, opts: Record<string, any> = {}) {
-  const allowed = new Set(["pm", "blogger", "helper", "mod", "senior_moderator", "director"]);
+  const allowed = new Set(["pm", "blogger", "staff", "helper", "mod", "senior_moderator", "director"]);
   if (!allowed.has(segment)) return { sent: 0, eligible: 0, segment };
+  try {
+    const { isResocontoSegmentActiveForHighStaff } = require("../utils/resocontoAccess") as typeof import("../utils/resocontoAccess");
+    if (!isResocontoSegmentActiveForHighStaff(segment)) return { sent: 0, eligible: 0, segment, skipped: "archived" };
+  } catch (_) {}
   const jobsDebug = String(process.env.DEBUG_JOBS || "").trim() === "1";
   const targetUserId = String(opts.userId || opts.targetUserId || "").trim();
   const forceTarget = Boolean(opts.force && /^\d{16,20}$/.test(targetUserId));
@@ -43,19 +47,12 @@ async function runWeeklyStaffResocontoSegment(client?, segment?, opts: Record<st
   const staffDocs = await ActivityUserProfile.find({ guildId, staff: { $exists: true } }, { userId: 1, staff: 1 }).lean().catch(() => []);
 
   const wantStaffForSegment =
+    segment === "staff" ||
     segment === "helper" ||
     segment === "mod" ||
     segment === "senior_moderator" ||
     segment === "director"
-      ? String(
-          segment === "helper"
-            ? IDs.roles.Helper
-            : segment === "mod"
-              ? IDs.roles.Mod
-              : segment === "senior_moderator"
-                ? IDs.roles.SeniorModerator
-                : IDs.roles.Director,
-        )
+      ? String(IDs.roles.Staff || "")
       : null;
 
   const idsFromStaffDocs = (Array.isArray(staffDocs) ? staffDocs : [])
@@ -207,7 +204,7 @@ async function runWeeklyStaffResocontoSegment(client?, segment?, opts: Record<st
       sentCount += bloggerResult.sent;
     }
   }
-  if (segment === "director") {
+  if (segment === "staff" || segment === "director") {
     await writeLastResocontoRun();
   }
   return { sent: sentCount, eligible: eligibleCount, completed: completedCount, skipped: skippedCounts, segment };

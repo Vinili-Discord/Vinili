@@ -1,7 +1,7 @@
 /** Gestione staff: azioni sul membro (pex, depex, pause, avvisi). */
 const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
 const { memberHasStaffRole, memberIsBlogger, getStaffListPausedUserIds } = require("../../Community/utils/staffListUtils") as typeof import("../../Community/utils/staffListUtils");
-const { runProfileStaffPex, runProfileStaffDepex, runProfileStaffCompleteDepex, runProfileStaffWarnAdd, runProfileStaffWarnRemove, runProspectStaffPex, runProspectStaffPexToPartnerManager, runProspectStaffPexToBlogger, getHighestLadderRole, getNextLadderRoleId, assertStaffCareerHierarchy } = require("../../Staff/utils/staffPanelActions") as typeof import("../../Staff/utils/staffPanelActions");
+const { runProfileStaffPex, runProfileStaffDepex, runProfileStaffCompleteDepex, runProfileStaffWarnAdd, runProfileStaffWarnRemove, runProspectStaffPex, runProspectStaffPexToPartnerManager, runProspectStaffPexToBlogger, runRestoreLeaveStaff, getHighestLadderRole, getNextLadderRoleId, assertStaffCareerHierarchy } = require("../../Staff/utils/staffPanelActions") as typeof import("../../Staff/utils/staffPanelActions");
 const { viewerIsFounder } = require("../../Staff/utils/staffProfilePanelRuntime") as typeof import("../../Staff/utils/staffProfilePanelRuntime");
 const { clearStaffProfileCacheForUser } = require("./siteStaffProfileApi") as typeof import("./siteStaffProfileApi");
 const { clearWebsiteMemberCaches, fetchWebsiteGuildMember, ensureWebsiteGuild } = require("../../site/http/websiteGuildMemberFetch") as typeof import("../../site/http/websiteGuildMemberFetch");
@@ -17,12 +17,10 @@ const MANAGE_ACTIONS = new Set([
   "pex",
   "pex_pm",
   "pex_blogger",
-  "pex_helper",
-  "pex_mod",
-  "pex_senior_moderator",
-  "pex_director",
+  "pex_staff",
   "pex_admin",
   "pex_manager",
+  "restore_leave",
   "depex",
   "depex_pm",
   "depex_blogger",
@@ -42,7 +40,7 @@ const PAUSE_MANAGE_ACTIONS = new Set(["pause_accept", "pause_reject", "pause_can
 const PM_GESTORE_MANAGE_ACTIONS = new Set([
   "pex",
   "pex_pm",
-  "pex_helper",
+  "pex_staff",
   "depex_pm",
   "pause_accept",
   "pause_reject",
@@ -50,24 +48,21 @@ const PM_GESTORE_MANAGE_ACTIONS = new Set([
 ]);
 
 const FOUNDER_ONLY_PROSPECT_PEX = new Set([
-  "pex_mod",
-  "pex_senior_moderator",
-  "pex_director",
   "pex_admin",
   "pex_manager",
 ]);
 
 const PROSPECT_PEX_ROLE_BY_ACTION = {
-  pex_helper: () => IDs.roles?.Helper,
-  pex_mod: () => IDs.roles?.Mod,
-  pex_senior_moderator: () => IDs.roles?.SeniorModerator,
-  pex_director: () => IDs.roles?.Director,
+  pex_staff: () => IDs.roles?.Staff,
   pex_admin: () => IDs.roles?.Admin,
   pex_manager: () => IDs.roles?.Manager,
 };
 
 function cleanActionMessage(msg?) {
-  return stripDiscordDecorations(msg) || "Operazione non riuscita.";
+  /* Niente fallback qui: i chiamanti scelgono «completata» vs «non riuscita».
+     runProfileStaffPex (ecc.) torna spesso `{ ok: true }` senza message — prima diventava
+     «Operazione non riuscita.» anche sul successo. */
+  return stripDiscordDecorations(msg);
 }
 
 async function assertManageAccess(client?, req?, { write = false } = {}) {
@@ -146,7 +141,7 @@ async function handleSiteStaffManagePost(client?, req?, res?) {
       }
     }
 
-    const reason = String(body.reason || "").trim().slice(0, 500);
+    let reason = String(body.reason || "").trim().slice(0, 500);
     const removeId = Math.floor(Number(body.removeId || body.index || 0));
     const pauseId = String(body.pauseId || body.id || "").trim();
 
@@ -177,13 +172,29 @@ async function handleSiteStaffManagePost(client?, req?, res?) {
       });
     }
 
-    const needsReason = !action.endsWith("_rm") && !PAUSE_MANAGE_ACTIONS.has(action);
+    const needsReason =
+      !action.endsWith("_rm") && !PAUSE_MANAGE_ACTIONS.has(action) && action !== "restore_leave";
+    if (action === "restore_leave" && reason.length < 3) {
+      reason = "Ripristino dopo uscita dal server";
+    }
     if (needsReason && reason.length < 3) {
       return res.status(400).json({
         ok: false,
         error: "bad_reason",
         message: "Inserisci un motivo (almeno 3 caratteri).",
       });
+    }
+    if (action === "pex_pm") {
+      try {
+        const { isMainPartnerProgramEnabled } = require("../../Partner/core/partnerManagerProgramKillSwitch") as typeof import("../../Partner/core/partnerManagerProgramKillSwitch");
+        if (!isMainPartnerProgramEnabled()) {
+          return res.status(410).json({
+            ok: false,
+            error: "partner_manager_archived",
+            message: "Il programma Partner Manager è archiviato: non si possono più pexare PM.",
+          });
+        }
+      } catch (_) {}
     }
     if (action.endsWith("_rm") && (!Number.isInteger(removeId) || removeId < 1)) {
       return res.status(400).json({
@@ -221,6 +232,7 @@ async function handleSiteStaffManagePost(client?, req?, res?) {
       action === "pex" ||
       action === "pex_pm" ||
       action === "pex_blogger" ||
+      action === "restore_leave" ||
       Object.prototype.hasOwnProperty.call(PROSPECT_PEX_ROLE_BY_ACTION, action);
     if (
       !memberHasStaffRole(targetMember) &&
@@ -240,6 +252,7 @@ async function handleSiteStaffManagePost(client?, req?, res?) {
       action === "pex" ||
       action === "pex_pm" ||
       action === "pex_blogger" ||
+      action === "restore_leave" ||
       action === "depex" ||
       action === "depex_pm" ||
       action === "depex_blogger" ||
@@ -254,6 +267,9 @@ async function handleSiteStaffManagePost(client?, req?, res?) {
           : String(IDs.roles?.Helper || "").trim() || null;
       } else if (Object.prototype.hasOwnProperty.call(PROSPECT_PEX_ROLE_BY_ACTION, action)) {
         destinationRoleId = String(PROSPECT_PEX_ROLE_BY_ACTION[action]() || "").trim() || null;
+      } else if (action === "restore_leave") {
+        /* Rank gate: destination risolto in runRestoreLeaveStaff; qui basta che il target non superi l'attore. */
+        destinationRoleId = null;
       }
       const rankGate = assertStaffCareerHierarchy(access.member, targetMember, {
         destinationRoleId,
@@ -290,6 +306,8 @@ async function handleSiteStaffManagePost(client?, req?, res?) {
       result = await runProspectStaffPexToPartnerManager(guild, client, targetUser, actorUser, reason);
     } else if (action === "pex_blogger") {
       result = await runProspectStaffPexToBlogger(guild, client, targetUser, actorUser, reason);
+    } else if (action === "restore_leave") {
+      result = await runRestoreLeaveStaff(guild, client, targetUser, actorUser, reason);
     } else if (Object.prototype.hasOwnProperty.call(PROSPECT_PEX_ROLE_BY_ACTION, action)) {
       if (FOUNDER_ONLY_PROSPECT_PEX.has(action) && !viewerIsFounder(access.member)) {
         return res.status(403).json({
@@ -419,6 +437,7 @@ async function handleSiteStaffManagePost(client?, req?, res?) {
       action === "pex" ||
       action === "pex_pm" ||
       action === "pex_blogger" ||
+      action === "restore_leave" ||
       Object.prototype.hasOwnProperty.call(PROSPECT_PEX_ROLE_BY_ACTION, action) ||
       action.startsWith("depex") ||
       PAUSE_MANAGE_ACTIONS.has(action)

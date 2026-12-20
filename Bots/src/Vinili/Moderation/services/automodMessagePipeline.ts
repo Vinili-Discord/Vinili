@@ -167,6 +167,16 @@ async function runAutoModMessage(message?) {
     const deleted = await deleteMessage(message, state, [{ ...asciiArt, heat: 0 }]);
     return { blocked: Boolean(deleted), action: deleted ? "delete" : "enforcement_failed", heat: state.heat };
   }
+  /* bandiera Israele: solo cancellazione, niente heat né mute 1.2 */
+  const israelFlag = (Array.isArray(rawViolations) ? rawViolations : []).find((v?) => String(v?.key || "") === "israel_flag");
+  const otherThanIsraelFlag = (Array.isArray(rawViolations) ? rawViolations : []).filter((v?) => {
+    const key = String(v?.key || "");
+    return key && key !== "israel_flag";
+  });
+  if (israelFlag && !otherThanIsraelFlag.length) {
+    const deleted = await deleteMessage(message, state, [{ ...israelFlag, heat: 0 }]);
+    return { blocked: Boolean(deleted), action: deleted ? "delete" : "enforcement_failed", heat: state.heat };
+  }
   const legitConversation = looksLikeLegitConversation(stripQuotedAndCodeText(String(message.content || "")) || String(message.content || ""),);
   const violations = normalizeViolationsForHeat(rawViolations, { legitConversation, profile });
   if (!violations.length) return { blocked: false };

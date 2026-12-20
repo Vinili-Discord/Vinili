@@ -9,10 +9,11 @@ const {
   editTicketMemberOverwrite,
 } = require("./ticketHighStaffOverwrites") as typeof import("./ticketHighStaffOverwrites");
 const PARTNERMANAGER_ROLE_ID = IDs.roles.PartnerManager;
-const HIGHSTAFF_ROLE_ID = IDs.roles.HighStaff;
+const { highStaffRoleIds } = require("../../../Vinili/Staff/utils/staffRoleHierarchy") as typeof import("../../../Vinili/Staff/utils/staffRoleHierarchy");
+const HIGHSTAFF_ROLE_ID = IDs.roles.Admin;
 const RESOCONTO_PM_REVIEWER_USER_IDS = getResocontoReviewerUserIdsForSegment("pm");
 
-const PARTNERSHIP_TICKET_STAFF_ROLE_IDS = [PARTNERMANAGER_ROLE_ID, HIGHSTAFF_ROLE_ID]
+const PARTNERSHIP_TICKET_STAFF_ROLE_IDS = [PARTNERMANAGER_ROLE_ID, ...highStaffRoleIds()]
   .filter(Boolean)
   .map(String);
 
@@ -42,7 +43,7 @@ async function applyPartnershipTicketRoleOverwrites(channel?) {
 
 function getPartnershipTicketStaffRoleIds(guildId?) {
   const pmRoleId = getPartnerManagerRoleId(guildId) || PARTNERMANAGER_ROLE_ID;
-  return [pmRoleId, HIGHSTAFF_ROLE_ID].filter(Boolean).map(String);
+  return [pmRoleId, ...highStaffRoleIds()].filter(Boolean).map(String);
 }
 
 function memberIsResocontoPmReviewer(member?) {

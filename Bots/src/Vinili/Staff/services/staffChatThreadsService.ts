@@ -8,21 +8,16 @@ const { resolveExistingStaffThread } = require("../../Staff/utils/staffManagedTh
 
 let ensureChatThreadsPromise = null;
 
-/* pm/blogger: migrati a canali dedicati (IDs.channels.partnersChat / bloggersChat). */
+/* pm/blogger: canali dedicati. middlers (Senior/Director) ritirati col flatten Discord Staff. */
+const RETIRED_STAFF_CHAT_THREAD_KEYS = Object.freeze([
+  { key: "senior", name: "༄🧥︲middlers" },
+]);
+
 const STAFF_CHAT_THREAD_SPECS = [
-  {
-    key: "senior",
-    name: "༄🧥︲middlers",
-    roleIds: () => [IDs.roles?.SeniorModerator, IDs.roles?.Director].filter(Boolean).map(String),
-    introLines: (mentions?) => [
-      `${mentions} **Chat Senior Mod & Director**`,
-      "Thread dedicato a Senior Moderator e Director.",
-    ],
-  },
   {
     key: "highStaff",
     name: "༄🥶︲highers",
-    roleIds: () => [IDs.roles?.HighStaff].filter(Boolean).map(String),
+    roleIds: () => [IDs.roles?.Founder, IDs.roles?.Manager, IDs.roles?.Admin].filter(Boolean).map(String),
     introLines: (mentions?) => [
       `${mentions} **Chat High Staff**`,
       "Thread dedicato all'High Staff.",
@@ -60,9 +55,24 @@ function isTransientOverwriteError(err?) {
   );
 }
 
+function isMissingOverwriteTargetError(err?) {
+  const msg = String(err?.message || err || "");
+  return /not a User nor a Role|Unknown Role|Unknown Member|Invalid Form Body/i.test(msg);
+}
+
+async function guildHasRole(guild?, roleId?) {
+  const rid = String(roleId || "").trim();
+  if (!guild || !rid) return false;
+  if (guild.roles?.cache?.get?.(rid)) return true;
+  if (typeof guild.roles?.fetch !== "function") return false;
+  const role = await guild.roles.fetch(rid).catch(() => null);
+  return Boolean(role);
+}
+
 async function ensureStaffChatParentRoleOverwrite(parent?, roleId?) {
   if (!parent?.permissionOverwrites?.edit || !roleId) return;
   const rid = String(roleId);
+  if (!(await guildHasRole(parent.guild, rid))) return;
   const perms = buildStaffChatParentRoleOverwrite(rid);
   const reason = "Accesso thread chat staff (solo thread, non canale padre)";
   let lastErr = null;
@@ -72,11 +82,12 @@ async function ensureStaffChatParentRoleOverwrite(parent?, roleId?) {
       return;
     } catch (err) {
       lastErr = err;
+      if (isMissingOverwriteTargetError(err)) return;
       if (!isTransientOverwriteError(err) || attempt === 2) break;
       await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
     }
   }
-  if (lastErr && !isTransientOverwriteError(lastErr)) {
+  if (lastErr && !isTransientOverwriteError(lastErr) && !isMissingOverwriteTargetError(lastErr)) {
     global.logger?.warn?.("[STAFF CHAT THREAD] Overwrite ruolo fallito:", rid, lastErr?.message || lastErr);
   }
 }
@@ -231,6 +242,24 @@ async function retireStaffChatHubMessage(parent?) {
   }
 }
 
+/** Cancella thread ritirati (es. middlers) e pulisce BotState. */
+async function retireRetiredStaffChatThreads(client?, parent?, saved: Record<string, any> = {}) {
+  for (const retired of RETIRED_STAFF_CHAT_THREAD_KEYS) {
+    const savedId = String(saved?.[retired.key] || "").trim();
+    const thread =
+      (await resolveExistingStaffThread(client, parent, retired.name, savedId, "[STAFF CHAT THREAD]")) ||
+      null;
+    if (thread?.delete) {
+      await thread.delete("Ritiro thread middlers (Discord Staff flatten)").catch((err?) => {
+        global.logger?.warn?.("[STAFF CHAT THREAD] Delete middlers fallito:", err?.message || err);
+      });
+    }
+    if (savedId || thread?.id) {
+      await setStaffChatThreadId(retired.key, null);
+    }
+  }
+}
+
 async function ensureStaffChatThreadsOnReadyImpl(client?) {
   const guildId = String(IDs.guilds?.main || "");
   const parentId = String(IDs.channels?.staffChat || "").trim();
@@ -247,6 +276,7 @@ async function ensureStaffChatThreadsOnReadyImpl(client?) {
   }
   await ensureStaffChatParentRoleOverwrites(parent);
   const saved = await getStaffChatThreadIds();
+  await retireRetiredStaffChatThreads(client, parent, saved);
   const partnersChat = String(IDs.channels?.partnersChat || "").trim();
   const bloggersChat = String(IDs.channels?.bloggersChat || "").trim();
   /* Seed BotState con i canali dedicati (niente più thread pm/blogger). */

@@ -16,7 +16,7 @@ async function cancelPendingResocontiWorkflowForUser(guildId?, userId?, extras: 
     workflowQueue: "resoconti",
     status: "pending",
   };
-  if (kind === "s" || kind === "p") filter.workflowKind = kind;
+  if (kind === "s" || kind === "p" || kind === "b") filter.workflowKind = kind;
   const result = await SiteDocument.updateMany(
     filter,
     {
@@ -65,7 +65,7 @@ async function pruneDepexedPendingResoconti(guild?, guildId?) {
     const uid = String(doc?.userId || "").trim();
     const dedupeKey = String(doc?.dedupeKey || "").trim();
     const kind = String(doc?.workflowKind || "").trim().toLowerCase();
-    if (!uid || !dedupeKey || (kind !== "s" && kind !== "p")) continue;
+    if (!uid || !dedupeKey || (kind !== "s" && kind !== "p" && kind !== "b")) continue;
 
     if (!memberByUser.has(uid)) {
       const member = await getGuildMemberCached(guild, uid, { preferFresh: true }).catch(() => null);

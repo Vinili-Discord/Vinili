@@ -2,7 +2,7 @@
 const mongoose = require("mongoose") as typeof import("mongoose");
 const { saveDiscussionImages } = require("../../site/http/siteDiscussionImages") as typeof import("../../site/http/siteDiscussionImages");
 const { SiteDocument } = require("../../Community/schemas/communitySchemas") as typeof import("../../Community/schemas/communitySchemas");
-const { suggestionBoardOf, sanitizeBody } = require("./suggestionFields") as typeof import("./suggestionFields");
+const { suggestionBoardOf, sanitizeBody, denySuggestionBugIfNeeded } = require("./suggestionFields") as typeof import("./suggestionFields");
 const { broadcastSiteSuggestionsChanged } = require("./siteSuggestionsBroadcast") as typeof import("./siteSuggestionsBroadcast");
 const { resolveWebsiteGuildMember } = require("../../site/http/siteRoleRequestApi") as typeof import("../../site/http/siteRoleRequestApi");
 const { guildMemberDisplayAvatarUrlDynamic, guildMemberDisplayAvatarUrlStatic } = require("../../../shared/discord/guildDiscordIdentity") as typeof import("../../../shared/discord/guildDiscordIdentity");
@@ -40,7 +40,7 @@ async function addSiteSuggestionComment(client?, payload: Record<string, any> = 
     _id: suggestionId,
     guildId: resolved.guild.id,
   })
-    .select("status comments userId suggestionBoard")
+    .select("status comments userId suggestionBoard feedbackKind")
     .lean()
     .catch(() => null);
 
@@ -50,6 +50,8 @@ async function addSiteSuggestionComment(client?, payload: Record<string, any> = 
   {
     const denied = denyStaffBoardIfNeeded(resolved.member, existing);
     if (denied) return denied;
+    const bugDenied = denySuggestionBugIfNeeded(resolved.member, existing, resolved.userId);
+    if (bugDenied) return bugDenied;
   }
   if (String(existing.status || "") !== "pending") {
     return {
@@ -199,6 +201,8 @@ async function updateSiteSuggestionComment(client?, payload: Record<string, any>
   {
     const denied = denyStaffBoardIfNeeded(resolved.member, doc);
     if (denied) return denied;
+    const bugDenied = denySuggestionBugIfNeeded(resolved.member, doc, resolved.userId);
+    if (bugDenied) return bugDenied;
   }
 
   const arr = Array.isArray(doc.comments) ? doc.comments : [];
@@ -252,6 +256,8 @@ async function deleteSiteSuggestionComment(client?, payload: Record<string, any>
   {
     const denied = denyStaffBoardIfNeeded(resolved.member, doc);
     if (denied) return denied;
+    const bugDenied = denySuggestionBugIfNeeded(resolved.member, doc, resolved.userId);
+    if (bugDenied) return bugDenied;
   }
 
   const arr = Array.isArray(doc.comments) ? doc.comments : [];
@@ -339,6 +345,8 @@ async function setSiteSuggestionCommentVote(client?, payload: Record<string, any
   {
     const denied = denyStaffBoardIfNeeded(resolved.member, doc);
     if (denied) return denied;
+    const bugDenied = denySuggestionBugIfNeeded(resolved.member, doc, resolved.userId);
+    if (bugDenied) return bugDenied;
   }
 
   const arr = Array.isArray(doc.comments) ? doc.comments : [];

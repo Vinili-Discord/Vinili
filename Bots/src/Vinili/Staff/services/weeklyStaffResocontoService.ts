@@ -17,21 +17,34 @@ const { runWeeklyStaffResocontoSegment } = require("./resocontoSegment") as type
 const { runWeeklyLimitAutoValutazioniCatchupSegment } = require("./resocontoCatchup") as typeof import("./resocontoCatchup");
 const { shouldStartExternalWorkerLoop } = require("../../../shared/runtime/externalWorkerGate") as typeof import("../../../shared/runtime/externalWorkerGate");
 const RESOCONTO_CRON_EXPRESSION = "0 15 * * 0";
-const RESOCONTO_SUNDAY_SEGMENTS = ["pm", "blogger", "helper", "mod", "senior_moderator", "director"];
-const STAFF_RESOCONTO_SEGMENTS = ["helper", "mod", "senior_moderator", "director"];
+const RESOCONTO_SUNDAY_SEGMENTS = ["pm", "blogger", "staff"];
+const STAFF_RESOCONTO_SEGMENTS = ["staff"];
 const RESOCONTO_CRON_SEGMENTS = RESOCONTO_SUNDAY_SEGMENTS.map((segment?) => ({
   segment,
   expression: RESOCONTO_CRON_EXPRESSION,
 }));
 let weeklyStaffResocontoTasks = [];
 
+function activeSundayResocontoSegments() {
+  try {
+    const { isResocontoSegmentActiveForHighStaff } = require("../utils/resocontoAccess") as typeof import("../utils/resocontoAccess");
+    return RESOCONTO_SUNDAY_SEGMENTS.filter((s?) => isResocontoSegmentActiveForHighStaff(s));
+  } catch (_) {
+    return STAFF_RESOCONTO_SEGMENTS.slice();
+  }
+}
+
 async function runWeeklyStaffResoconti(client?, opts: Record<string, any> = {}) {
   const seg = opts.segment;
   if (seg && seg !== "all") {
+    try {
+      const { isResocontoSegmentActiveForHighStaff } = require("../utils/resocontoAccess") as typeof import("../utils/resocontoAccess");
+      if (!isResocontoSegmentActiveForHighStaff(seg)) return;
+    } catch (_) {}
     await runWeeklyStaffResocontoSegment(client, seg, opts);
     return;
   }
-  for (const s of RESOCONTO_SUNDAY_SEGMENTS) {
+  for (const s of activeSundayResocontoSegments()) {
     await runWeeklyStaffResocontoSegment(client, s, opts);
   }
 }
@@ -88,6 +101,12 @@ function hasPassedPmResocontoTime(now = new Date()) {
 }
 
 async function runSameDayPmResocontoRecovery(client?) {
+  try {
+    const { isResocontoSegmentActiveForHighStaff } = require("../utils/resocontoAccess") as typeof import("../utils/resocontoAccess");
+    if (!isResocontoSegmentActiveForHighStaff("pm")) return;
+  } catch (_) {
+    return;
+  }
   const now = new Date();
   if (!hasPassedPmResocontoTime(now)) return;
   const guildId = String(IDs.guilds?.main || "");
@@ -135,11 +154,23 @@ function startWeeklyStaffResocontoLoop(client?) {
   }, 75_000).unref?.();
 
   setTimeout(() => {
+    try {
+      const { isResocontoSegmentActiveForHighStaff } = require("../utils/resocontoAccess") as typeof import("../utils/resocontoAccess");
+      if (!isResocontoSegmentActiveForHighStaff("blogger")) return;
+    } catch (_) {
+      return;
+    }
     const { repairPendingBloggerResoconti } = require("./resocontoSegmentBlogger") as typeof import("./resocontoSegmentBlogger");
     repairPendingBloggerResoconti(client).catch((err?) => {
       global.logger?.error?.("[WEEKLY STAFF RESOCONTO] Blogger repair failed:", err);
     });
   }, 90_000).unref?.();
+
+  setTimeout(() => {
+    cancelArchivedHighStaffResoconti(client).catch((err?) => {
+      global.logger?.error?.("[WEEKLY STAFF RESOCONTO] Cancel archived resoconti failed:", err);
+    });
+  }, 100_000).unref?.();
 
   const { startResocontoReviewerRewardRecoveryLoop } = require("./resocontoReviewerRewardService") as typeof import("./resocontoReviewerRewardService");
   startResocontoReviewerRewardRecoveryLoop(client);
@@ -232,8 +263,47 @@ async function buildStaffResocontoApplyPlanForMember(guild?, userId?, staffRoleI
   });
 }
 
+async function cancelArchivedHighStaffResoconti(client?) {
+  const {
+    excludedHighStaffResocontoWorkflowKinds,
+  } = require("../utils/resocontoAccess") as typeof import("../utils/resocontoAccess");
+  const kinds = excludedHighStaffResocontoWorkflowKinds();
+  if (!kinds.length) return 0;
+  const guildId = String(IDs.guilds?.main || "").trim();
+  if (!guildId) return 0;
+  const { SiteDocument } = require("../../Community/schemas/communitySchemas") as typeof import("../../Community/schemas/communitySchemas");
+  const { WORKFLOW_DOC } = require("../../site/workflow/workflowWrites") as typeof import("../../site/workflow/workflowWrites");
+  const result = await SiteDocument.updateMany(
+    {
+      docType: WORKFLOW_DOC,
+      guildId,
+      workflowQueue: "resoconti",
+      status: "pending",
+      workflowKind: { $in: kinds },
+    },
+    {
+      $set: {
+        status: "cancelled",
+        decidedAt: new Date(),
+        staffReason: "Annullato (resoconto non più in carico all'High Staff)",
+        workflowDecidedBy: "system",
+      },
+    },
+  ).catch(() => null);
+  const modified = Number(result?.modifiedCount || 0);
+  if (modified > 0) {
+    try {
+      const { broadcastSiteStaffWorkflowChanged } = require("../../site/suggestions/siteSuggestionsBroadcast") as typeof import("../../site/suggestions/siteSuggestionsBroadcast");
+      broadcastSiteStaffWorkflowChanged("resoconti");
+    } catch (_) {}
+    global.logger?.info?.(`[WEEKLY STAFF RESOCONTO] Annullati ${modified} resoconti archiviati (kinds=${kinds.join(",")}).`);
+  }
+  return modified;
+}
+
 export = {
   startWeeklyStaffResocontoLoop,
+  cancelArchivedHighStaffResoconti,
   getPartnerLeaderboardWeekBoundsUtc,
   getCurrentResocontoPexWeekWindowUtc,
   wasFirstStaffPromotionFromMemberInWindow,

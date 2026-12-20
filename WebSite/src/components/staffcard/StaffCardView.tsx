@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  BookOpen,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
@@ -22,7 +21,6 @@ import {
   Users,
   PauseCircle,
   Sprout,
-  Star,
   Trophy,
 } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
@@ -112,26 +110,47 @@ function Navigator({ roster, current, onGo }: { roster: { label: string; members
 
 /* ── riquadro numerico cliccabile ── */
 
-function Tile({ value, label, icon, tone, onClick, badge }: { value: number | string; label: string; icon: React.ReactNode; tone?: "pos" | "neg" | "warn"; onClick?: () => void; badge?: number }) {
+function Tile({
+  value,
+  label,
+  icon,
+  tone,
+  onClick,
+  badge,
+  compact,
+}: {
+  value: number | string;
+  label: string;
+  icon: React.ReactNode;
+  tone?: "pos" | "neg" | "warn";
+  onClick?: () => void;
+  badge?: number;
+  /** Una sola tile: riga orizzontale, niente buco in griglia. */
+  compact?: boolean;
+}) {
   const Comp = onClick ? "button" : "div";
   return (
     <Comp
       {...(onClick ? { type: "button" as const, onClick } : {})}
       className={cn(
-        "relative flex flex-col items-start rounded-2xl bg-gradient-to-b from-caramel/[0.08] via-roast/80 to-roast p-4 text-left ring-1 ring-sand/12 transition-[transform,background-color,box-shadow,opacity] duration-200 ease-out",
+        "relative rounded-2xl bg-gradient-to-b from-caramel/[0.08] via-roast/80 to-roast text-left ring-1 ring-sand/12 transition-[transform,background-color,box-shadow,opacity] duration-200 ease-out",
+        compact ? "flex w-full max-w-md items-center gap-4 p-4 sm:p-5" : "flex flex-col items-start p-4",
         onClick && "hover:-translate-y-0.5 hover:ring-caramel/40",
       )}
     >
       <span
         className={cn(
-          "flex size-9 items-center justify-center rounded-xl ring-1 [&>svg]:size-4",
+          "flex shrink-0 items-center justify-center rounded-xl ring-1 [&>svg]:size-4",
+          compact ? "size-11" : "size-9",
           tone === "pos" ? "bg-[#3f7d4e]/20 text-[#9fd3ac] light:text-[#2f6b3f] ring-[#3f7d4e]/35" : tone === "neg" || tone === "warn" ? "bg-[#a83a2c]/15 text-[#f0a493] light:text-[#a83a2c] ring-[#a83a2c]/30" : "bg-caramel/15 text-ember ring-caramel/25",
         )}
       >
         {icon}
       </span>
-      <span className="mt-3 font-display text-3xl font-semibold leading-none lining-nums">{value}</span>
-      <span className="mt-1 text-xs text-crema/55">{label}</span>
+      <span className={cn("min-w-0", compact ? "flex flex-col" : "contents")}>
+        <span className={cn("font-display font-semibold leading-none lining-nums", compact ? "text-4xl" : "mt-3 text-3xl")}>{value}</span>
+        <span className={cn("text-xs text-crema/55", compact ? "mt-1" : "mt-1")}>{label}</span>
+      </span>
       {badge ? <span className="absolute right-3 top-3 rounded-full bg-ember px-2 py-0.5 text-[0.65rem] font-bold text-ink lining-nums">{badge}</span> : null}
     </Comp>
   );
@@ -244,7 +263,6 @@ export function StaffCardView({
     me?.onPause && { k: "pause", t: "In pausa", c: "bg-sand/15 text-sand", icon: <PauseCircle className="size-3.5 text-[#614690]" aria-hidden /> },
     me?.isNew && { k: "new", t: "Nuovo in staff", c: "bg-ember/15 text-ember", icon: <Sprout className="size-3.5 text-[#3f8f4e]" aria-hidden /> },
     me?.isStaffDelMese && { k: "mese", t: "Staffer del mese", c: "bg-ember/15 text-ember", icon: <Trophy className="size-3.5 text-[#ac16c6]" aria-hidden /> },
-    me?.isStaffDelSettimana && { k: "sett", t: "Staffer della settimana", c: "bg-ember/15 text-ember", icon: <Star className="size-3.5 text-[#bb18d8]" aria-hidden /> },
   ].filter(Boolean) as { k: string; t: string; c: string; icon: React.ReactNode }[];
   /* nella testata del profilo, accanto ai ruoli, come i loro adesivi */
   const flagsKey = flags.map((f) => f.k).join(",");
@@ -328,6 +346,16 @@ export function StaffCardView({
 
   const isHS = Boolean(access?.isHighStaff);
   const isBloggerOnly = String(card.role?.kind || "") === "blogger_only";
+  const subjectBadgeKinds = new Set((card.role?.badges ?? []).map((b) => String(b.kind || "").toLowerCase()));
+  /* High Staff eligible: Founder / Manager / Admin / HighStaff — niente val/warn sul loro profilo. */
+  const subjectIsHigh = Boolean(
+    card.role?.isFounder ||
+      subjectBadgeKinds.has("founder") ||
+      subjectBadgeKinds.has("manager") ||
+      subjectBadgeKinds.has("admin") ||
+      subjectBadgeKinds.has("highstaff"),
+  );
+  const subjectIsFounder = Boolean(card.role?.isFounder || subjectBadgeKinds.has("founder"));
   const actions = new Set(mng?.actions ?? []);
   const ctx: StatCtx = {
     token,
@@ -340,8 +368,17 @@ export function StaffCardView({
   };
   const p = card.partner;
   const showPm = Boolean(card.role?.isPm && p);
-  const canManageCareer = Boolean(mng?.canManage && !mng.readOnly && !card.isSelf && mng.member && actions.size);
+  const canManageCareer = Boolean(
+    mng?.canManage && !mng.readOnly && !card.isSelf && mng.member && actions.size && !subjectIsFounder,
+  );
   const q = card.pause?.quota ?? { remaining: null as number | null };
+  const showValWarnTiles = !subjectIsHigh;
+  const showPauseTile = !subjectIsFounder;
+  const showPmTiles = Boolean(showPm && p);
+  const pmTileCount = showPmTiles ? 3 + (access?.canViewPmPointsRemoved || card.isSelf ? 1 : 0) : 0;
+  const statTileCount = (showValWarnTiles ? 3 : 0) + (showPauseTile ? 1 : 0) + pmTileCount;
+  const showStatTiles = statTileCount > 0;
+  const loneStatTile = statTileCount === 1;
 
   /* Blogger: niente scheda staff (val/pause/carriera/strumenti) — solo resoconti articoli (+ gestisci per HS). */
   if (isBloggerOnly) {
@@ -358,12 +395,6 @@ export function StaffCardView({
               <Settings2 className="size-4" /> Gestisci
             </button>
           )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <a href="/staff/guida/" className="inline-flex items-center gap-2 rounded-full bg-crema/8 px-4 py-2 text-sm font-semibold ring-1 ring-sand/20 hover:bg-crema/12">
-            <BookOpen className="size-4 text-caramel" /> Guida Blogger
-          </a>
         </div>
 
         {(access?.canViewResoconti || card.isSelf) && (
@@ -408,61 +439,62 @@ export function StaffCardView({
         </div>
       ) : null}
 
-      {/* riquadri: ognuno apre il suo pannello */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <Tile value={card.valutazioni?.positive ?? 0} label="Valutazioni positive" icon={<ThumbsUp />} tone="pos" onClick={() => setSheet("pos")} />
-        <Tile value={card.valutazioni?.negative ?? 0} label="Valutazioni negative" icon={<ThumbsDown />} tone="neg" onClick={() => setSheet("neg")} />
-        <Tile value={card.warn?.count ?? 0} label="Warn staff" icon={<TriangleAlert />} tone="warn" onClick={() => setSheet("warn")} />
-        <Tile value={q.remaining ?? "—"} label="Giorni di pausa rimanenti" icon={<CalendarDays />} onClick={() => setSheet("pause")} badge={card.pause?.pendingCount} />
-        {showPm && p && (
-          <>
-            <Tile value={p.points} label="Punti PM" icon={<Coins />} onClick={() => setSheet("pm")} />
-            <Tile value={p.partnerCount} label="Partner" icon={<Handshake />} onClick={() => setSheet("pm")} />
-            <Tile value={p.redeemSpend} label="Spesi in shop" icon={<ShoppingBag />} onClick={() => setSheet("pm")} />
-            {(access?.canViewPmPointsRemoved || card.isSelf) && <Tile value={p.pendingPuntiTolti ?? 0} label="Punti tolti in attesa" icon={<ShieldAlert />} onClick={() => setSheet("pt")} />}
-          </>
-        )}
-      </div>
+      {/* riquadri: ognuno apre il suo pannello (1 sola → barra compatta, niente buco in griglia) */}
+      {showStatTiles && (
+        <div
+          className={cn(
+            loneStatTile ? "flex" : "grid grid-cols-2 gap-3 sm:grid-cols-3",
+            !loneStatTile && statTileCount >= 4 && "lg:grid-cols-4",
+          )}
+        >
+          {showValWarnTiles && (
+            <>
+              <Tile value={card.valutazioni?.positive ?? 0} label="Valutazioni positive" icon={<ThumbsUp />} tone="pos" onClick={() => setSheet("pos")} />
+              <Tile value={card.valutazioni?.negative ?? 0} label="Valutazioni negative" icon={<ThumbsDown />} tone="neg" onClick={() => setSheet("neg")} />
+              <Tile value={card.warn?.count ?? 0} label="Warn staff" icon={<TriangleAlert />} tone="warn" onClick={() => setSheet("warn")} />
+            </>
+          )}
+          {showPauseTile && (
+            <Tile
+              value={q.remaining ?? "—"}
+              label="Giorni di pausa rimanenti"
+              icon={<CalendarDays />}
+              onClick={() => setSheet("pause")}
+              badge={card.pause?.pendingCount}
+              compact={loneStatTile}
+            />
+          )}
+          {showPmTiles && p && (
+            <>
+              <Tile value={p.points} label="Punti PM" icon={<Coins />} onClick={() => setSheet("pm")} />
+              <Tile value={p.partnerCount} label="Partner" icon={<Handshake />} onClick={() => setSheet("pm")} />
+              <Tile value={p.redeemSpend} label="Spesi in shop" icon={<ShoppingBag />} onClick={() => setSheet("pm")} />
+              {(access?.canViewPmPointsRemoved || card.isSelf) && <Tile value={p.pendingPuntiTolti ?? 0} label="Punti tolti in attesa" icon={<ShieldAlert />} onClick={() => setSheet("pt")} />}
+            </>
+          )}
+        </div>
+      )}
 
       {middle}
 
       {/* +history del server: solo sui profili Partner Manager, non su Helper/Mod/ecc. */}
       {historyGuildId && showPm ? <PartnerHistorySection token={token} guildId={historyGuildId} /> : null}
 
-      {(access?.canViewResoconti || card.isSelf) && <Resoconto key={userId} token={token} userId={userId} canDecide={Boolean(access?.canViewResoconti && isHS)} onChanged={refresh} />}
+      {!subjectIsHigh && (access?.canViewResoconti || card.isSelf) && (
+        <Resoconto key={userId} token={token} userId={userId} canDecide={Boolean(access?.canViewResoconti && isHS)} onChanged={refresh} />
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Block title="Pause" icon={<CalendarDays />} link={{ href: "/staff/pause/", label: "Calendario" }}>
-          <p className="text-sm text-crema/70">{card.pause?.statusLine || "—"}</p>
-          <ul className="mt-3 space-y-2">
-            {(card.pause?.history ?? []).slice(0, 4).map((h) => (
-              <li key={String(h.id || h.pauseId)} className="flex items-center justify-between gap-3 rounded-xl bg-crema/[0.04] px-3 py-2 text-sm ring-1 ring-sand/10">
-                <span className="lining-nums">
-                  {h.start} → {h.end}
-                  {h.motivazione && <span className="block text-xs text-crema/45">{h.motivazione}</span>}
-                </span>
-                <span className="shrink-0 text-xs font-semibold text-crema/60">{h.statusLabel}</span>
-              </li>
-            ))}
-            {!(card.pause?.history?.length) && <li className="text-sm text-crema/45">Nessuna pausa recente.</li>}
-          </ul>
-          <button type="button" onClick={() => setSheet("pause")} className="mt-3 text-sm font-semibold text-caramel hover:text-ember">
-            Tutte le pause{card.pause?.pendingCount ? ` · ${card.pause.pendingCount} da gestire` : ""}
-          </button>
-        </Block>
-
         <Block title="Carriera" icon={<Gavel />}>
-          <ol className="relative space-y-3 border-l border-sand/20 pl-5">
+          <ol className="relative space-y-4 border-l border-sand/20 pl-5">
             {(card.career?.rolesHistory ?? []).map((r, i) => (
-              <li key={i} className="relative">
+              <li key={i} className="relative min-w-0">
                 <span className="absolute -left-[1.6rem] top-1.5 size-2.5 rounded-full bg-caramel ring-4 ring-roast" />
-                <p className="text-sm font-semibold">
-                  {cleanRole(r.oldRole)} → <span className="text-ember">{cleanRole(r.newRole)}</span>
+                <p className="text-sm font-semibold break-words">
+                  {cleanRole(r.oldRole) || "—"} → <span className="text-ember">{cleanRole(r.newRole) || "—"}</span>
                 </p>
-                <p className="text-xs text-crema/45">
-                  {r.dateLabel}
-                  {r.reason ? ` · ${r.reason}` : ""}
-                </p>
+                {r.dateLabel ? <p className="mt-0.5 text-xs text-crema/45">{r.dateLabel}</p> : null}
+                {r.reason ? <p className="mt-1 text-xs leading-relaxed text-crema/55 break-words whitespace-pre-wrap">{r.reason}</p> : null}
               </li>
             ))}
             {!card.career?.rolesHistory?.length && <li className="text-sm text-crema/45">Cronologia non disponibile.</li>}

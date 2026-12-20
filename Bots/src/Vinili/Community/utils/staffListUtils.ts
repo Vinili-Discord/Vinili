@@ -10,31 +10,45 @@ const STAFF_NEW_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const ROLE_EMOJIS = {
   [IDs.roles.Blogger]: { emoji: E.VC_Blogger },
   [IDs.roles.PartnerManager]: { emoji: E.VC_PartnerManager },
-  [IDs.roles.Helper]: { emoji: E.VC_Helper },
-  [IDs.roles.Mod]: { emoji: E.VC_Mod },
-  [IDs.roles.SeniorModerator]: { emoji: E.VC_SeniorModerator },
-  [IDs.roles.Director]: { emoji: E.VC_Director },
+  [IDs.roles.Staff]: { emoji: E.VC_Staff || E.VC_Helper },
   [IDs.roles.Admin]: { emoji: E.VC_Admin },
   [IDs.roles.Manager]: { emoji: E.VC_Manager },
   [IDs.roles.Founder]: { emoji: E.VC_Founder },
 };
 
-const STAFF_LIST_SECTION_ROLE_IDS = Object.keys(ROLE_EMOJIS);
-const HIGH_STAFF_ROLE_ID = String(IDs.roles.HighStaff || "").trim();
+const STAFF_LIST_SECTION_ROLE_IDS = Object.keys(ROLE_EMOJIS).filter(Boolean);
 const BLOGGER_ROLE_ID = String(IDs.roles.Blogger || "").trim();
+/** Legacy gradi medi Discord: ancora sul server → contano come Discord Staff in organico. */
+const LEGACY_DISCORD_STAFF_ROLE_IDS = [
+  IDs.roles.Helper,
+  IDs.roles.Mod,
+  IDs.roles.SeniorModerator,
+  IDs.roles.Director,
+]
+  .map((id?) => String(id || "").trim())
+  .filter(Boolean);
 /** Ruoli operativi (pause, resoconti, accessi staff): senza Blogger. */
 const STAFF_ROLE_IDS_BASE = STAFF_LIST_SECTION_ROLE_IDS.filter((id?) => String(id) !== BLOGGER_ROLE_ID);
-const STAFF_ROLE_IDS =
-  HIGH_STAFF_ROLE_ID && !STAFF_ROLE_IDS_BASE.includes(HIGH_STAFF_ROLE_ID)
-    ? [...STAFF_ROLE_IDS_BASE, HIGH_STAFF_ROLE_ID]
-    : [...STAFF_ROLE_IDS_BASE];
-const STAFF_LIST_ROLE_ID_SET = new Set(STAFF_LIST_SECTION_ROLE_IDS.map((id?) => String(id)));
+const STAFF_ROLE_IDS = [
+  ...STAFF_ROLE_IDS_BASE,
+  ...LEGACY_DISCORD_STAFF_ROLE_IDS.filter((id?) => !STAFF_ROLE_IDS_BASE.includes(id)),
+];
+const STAFF_LIST_ROLE_ID_SET = new Set(
+  [...STAFF_LIST_SECTION_ROLE_IDS, ...LEGACY_DISCORD_STAFF_ROLE_IDS].map((id?) => String(id)),
+);
 const MEMBER_ROLE_ID = String(IDs.roles.Member || "");
 const PM_ROLE_ID = String(IDs.roles.PartnerManager || "");
 const STAFF_GENERIC_ROLE_ID = String(IDs.roles.Staff || "");
 
 function memberHasStaffRole(member?) {
   return STAFF_ROLE_IDS.some((roleId?) => member?.roles?.cache?.has?.(roleId));
+}
+
+/** Ha Discord Staff (o un legacy medio ancora sul membro). */
+function memberHasDiscordStaffSectionRole(member?) {
+  const staffId = STAFF_GENERIC_ROLE_ID;
+  if (staffId && member?.roles?.cache?.has?.(staffId)) return true;
+  return LEGACY_DISCORD_STAFF_ROLE_IDS.some((roleId?) => member?.roles?.cache?.has?.(roleId));
 }
 
 function memberIsBlogger(member?) {
@@ -87,8 +101,7 @@ function rowQualifiesForStaffListNewBadge(row?, history = []) {
   const oldWasStaffForPm =
     oldRole &&
     oldRole !== PM_ROLE_ID &&
-    (STAFF_LIST_ROLE_ID_SET.has(oldRole) ||
-      (HIGH_STAFF_ROLE_ID && oldRole === HIGH_STAFF_ROLE_ID) ||
+      (STAFF_LIST_ROLE_ID_SET.has(oldRole) ||
       (STAFF_GENERIC_ROLE_ID && oldRole === STAFF_GENERIC_ROLE_ID));
   const staffToPm = newRole === PM_ROLE_ID && oldWasStaffForPm;
   const pmToStaffLadder =
@@ -171,7 +184,9 @@ export = {
   STAFF_LIST_SECTION_ROLE_IDS,
   STAFF_ROLE_IDS,
   BLOGGER_ROLE_ID,
+  LEGACY_DISCORD_STAFF_ROLE_IDS,
   memberHasStaffRole,
+  memberHasDiscordStaffSectionRole,
   memberIsBlogger,
   memberOnStaffList,
   didStaffMembershipChange,

@@ -73,18 +73,28 @@ function sponsorLines(sp?): Lines | null {
 }
 
 /** Prezzo giusto per questo ordine e questo utente (null = non lo so calcolare). */
-function expectedPrice(order: { kind: string; tier?: string | null; sponsor?: any }, supporterPct: number, ms = Date.now()) {
+function expectedPrice(
+  order: { kind: string; tier?: string | null; sponsor?: any; giftCreditEur?: number | null },
+  supporterPct: number,
+  ms = Date.now(),
+) {
   const promo = promoPercentAt(ms);
   let lines: Lines | null = null;
   if (order.kind === "donazione") {
     const base = DONATION_EUR[String(order.tier || "")];
     lines = base == null ? null : [{ price: base, permanent: false }];
+  } else if (order.kind === "giftcard" || order.kind === "mc_pack") {
+    const { mcPackPrice } = require("./mcGiftcards") as typeof import("./mcGiftcards");
+    const base = mcPackPrice(order.tier);
+    /* giftcard / pack MC: niente sconto VIP/promo sul listino store */
+    lines = base == null ? null : [{ price: base, permanent: true }];
   } else {
     lines = sponsorLines(order.sponsor);
   }
   if (!lines) return null;
   const total = lines.reduce((s, l) => s + linePrice(l.price, promo, supporterPct, l.permanent), 0);
-  return Math.round(total * 100) / 100;
+  const credit = Math.max(0, Number(order.giftCreditEur) || 0);
+  return Math.round(Math.max(0, total - credit) * 100) / 100;
 }
 
 export = { expectedPrice, promoPercentAt };

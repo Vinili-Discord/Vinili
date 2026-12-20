@@ -228,6 +228,15 @@ body {
     padding-top: 3.75rem;
   }
 }
+/* Hero compact (ticket, candidature, tool page): meno vuoto sotto la testata. */
+.vc-page-hero[data-compact] + * {
+  padding-top: 0.75rem;
+}
+@media (min-width: 640px) {
+  .vc-page-hero[data-compact] + * {
+    padding-top: 1rem;
+  }
+}
 
 /* Reveal: animazione CSS con forwards â†’ finisce sempre a opacity 1 (no stuck Motion/IO). */
 @keyframes vc-reveal-in {
@@ -1360,3 +1369,266 @@ html[data-vc-filmpip="1"] .vc-film-video {
   box-shadow: 0 0 0 3px rgb(226 85 255 / 0.35);
   cursor: pointer;
 }
+
+/* —— Store Minecraft: font pixel + palette in-game —— */
+.mc-store {
+  --mc-grass: #62c43a;
+  --mc-grass-deep: #3d8c28;
+  --mc-gold: #ffd83d;
+  --mc-gold-deep: #e0a820;
+  --mc-diamond: #55ffff;
+  --mc-emerald: #17dd62;
+  --mc-lapis: #4a7cff;
+  --mc-redstone: #ff4a4a;
+  --mc-dirt: #8b6914;
+  --mc-sky: #78a7ff;
+  --mc-nether: #c43a3a;
+}
+.mc-store .mc-title {
+  font-family: var(--font-mc-pixel), ui-monospace, monospace;
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+  text-shadow: 2px 2px 0 #000, -1px 0 0 #000, 0 -1px 0 #000;
+}
+.mc-store .mc-ui {
+  font-family: var(--font-mc-ui), ui-monospace, monospace;
+  letter-spacing: 0.01em;
+}
+.mc-store .mc-label {
+  font-family: var(--font-mc-label), ui-monospace, monospace;
+  letter-spacing: 0.04em;
+}
+.mc-store .mc-price {
+  font-family: var(--font-mc-pixel), ui-monospace, monospace;
+  color: var(--mc-gold);
+  text-shadow: 2px 2px 0 #3a2800, 0 0 18px rgba(255, 216, 61, 0.35);
+}
+.mc-store .mc-btn-grass {
+  background: linear-gradient(180deg, var(--mc-grass) 0%, var(--mc-grass-deep) 100%);
+  color: #0a1a08;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.mc-store .mc-btn-gold {
+  background: linear-gradient(180deg, var(--mc-gold) 0%, var(--mc-gold-deep) 100%);
+  color: #2a1a00;
+}
+.mc-store .mc-btn-diamond {
+  background: linear-gradient(180deg, #8af7ff 0%, #2ec4d4 100%);
+  color: #062428;
+}
+.mc-amulet-strip {
+  height: 800%;
+  animation: mc-amulet-frames 1.6s steps(8) infinite;
+}
+@keyframes mc-amulet-frames {
+  to {
+    transform: translateY(-100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-amulet-strip {
+    animation: none;
+  }
+}
+
+/* Tooltip set Minecraft (bordo viola doppio come in-game) */
+.mc-store .mc-set-tooltip {
+  background: #100010;
+  border: 2px solid #25005e;
+  box-shadow:
+    inset 0 0 0 1px #5000aa,
+    4px 4px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* Ticket sul sito Minecraft: stessa pietra, pixel e bottoni delle altre pagine MC. */
+.mc-tickets {
+  --mc-stone:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 8px, transparent 8px 16px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.12) 0 8px, transparent 8px 16px),
+    linear-gradient(180deg, #3a3a3a 0%, #2a2a2a 40%, #1c1c1c 100%);
+  color: #e8f0ff;
+  font-family: var(--font-mc-ui), ui-monospace, monospace;
+}
+.mc-tickets .font-display,
+.mc-tickets h2 {
+  font-family: var(--font-mc-pixel), ui-monospace, monospace;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+  text-shadow: 2px 2px 0 #000;
+}
+.mc-tickets .font-display {
+  font-size: 0.78rem;
+  color: var(--mc-gold);
+}
+.mc-tickets .text-crema,
+.mc-tickets .text-crema\/85,
+.mc-tickets .text-crema\/80,
+.mc-tickets .text-crema\/70,
+.mc-tickets .text-crema\/65,
+.mc-tickets .text-crema\/60,
+.mc-tickets .text-crema\/55,
+.mc-tickets .text-crema\/50,
+.mc-tickets .text-crema\/45,
+.mc-tickets .text-crema\/40,
+.mc-tickets .text-crema\/35,
+.mc-tickets .text-crema\/30,
+.mc-tickets .text-crema\/25 {
+  color: #c8e8ff;
+}
+.mc-tickets .text-caramel,
+.mc-tickets .text-ember,
+.mc-tickets .text-sand {
+  color: var(--mc-gold);
+}
+.mc-tickets .placeholder\:text-crema\/30::placeholder,
+.mc-tickets .placeholder\:text-crema\/35::placeholder {
+  color: #9fd4ff;
+}
+.mc-tickets .rounded-2xl,
+.mc-tickets .rounded-xl,
+.mc-tickets .rounded-lg,
+.mc-tickets .rounded-3xl,
+.mc-tickets .rounded-md,
+.mc-tickets .rounded-\[1\.5rem\],
+.mc-tickets .rounded-\[2rem\],
+.mc-tickets .rounded-t-3xl,
+.mc-tickets .sm\:rounded-3xl {
+  border-radius: 0;
+}
+.mc-tickets button.rounded-full,
+.mc-tickets a.rounded-full,
+.mc-tickets label.rounded-full,
+.mc-tickets .rounded-full.bg-crema,
+.mc-tickets .rounded-full.ring-1,
+.mc-tickets .grid.rounded-full {
+  border-radius: 0;
+}
+.mc-tickets .bg-espresso\/80,
+.mc-tickets .bg-espresso,
+.mc-tickets .bg-roast\/50,
+.mc-tickets .bg-roast\/60,
+.mc-tickets .bg-roast\/85,
+.mc-tickets .bg-roast,
+.mc-tickets .from-caramel\/\[0\.1\],
+.mc-tickets .via-roast\/85,
+.mc-tickets .to-roast {
+  background-color: transparent;
+  background-image: var(--mc-stone);
+}
+.mc-tickets .ring-1,
+.mc-tickets .ring-sand\/15,
+.mc-tickets .ring-sand\/10,
+.mc-tickets .ring-sand\/12,
+.mc-tickets .ring-sand\/20,
+.mc-tickets .ring-sand\/25,
+.mc-tickets .ring-caramel\/25,
+.mc-tickets .ring-caramel\/30,
+.mc-tickets .ring-caramel\/40 {
+  --tw-ring-shadow: 0 0 #0000;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.08), inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+}
+.mc-tickets .rounded-\[2rem\],
+.mc-tickets .rounded-\[1\.5rem\],
+.mc-tickets .lg\:rounded-\[2rem\] {
+  border: 4px solid #1a1a1a;
+  box-shadow:
+    inset 3px 3px 0 rgba(255, 255, 255, 0.08),
+    inset -3px -3px 0 rgba(0, 0, 0, 0.5);
+}
+.mc-tickets .border-sand\/10,
+.mc-tickets .border-sand\/20,
+.mc-tickets .border-r {
+  border-color: #1a1a1a;
+}
+.mc-tickets [class*="from-caramel"][class*="to-ember"] {
+  background-image: linear-gradient(180deg, var(--mc-grass) 0%, var(--mc-grass-deep) 100%);
+  color: #0a1a08;
+  border: 4px solid #1a1a1a;
+  border-radius: 0;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.25),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.25);
+  font-family: var(--font-mc-label), ui-monospace, monospace;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.mc-tickets .bg-crema.text-espresso,
+.mc-tickets .bg-caramel.text-ink {
+  background: linear-gradient(180deg, var(--mc-grass) 0%, var(--mc-grass-deep) 100%);
+  color: #0a1a08;
+  border: 2px solid #1a1a1a;
+  border-radius: 0;
+}
+.mc-tickets .bg-crema\/10,
+.mc-tickets .bg-crema\/\[0\.04\],
+.mc-tickets .bg-crema\/\[0\.05\],
+.mc-tickets .bg-crema\/\[0\.06\],
+.mc-tickets .bg-crema\/6,
+.mc-tickets .bg-crema\/8,
+.mc-tickets .bg-black\/25,
+.mc-tickets .bg-espresso\/70 {
+  background-color: #1a1a1a;
+  background-image: none;
+}
+.mc-tickets textarea,
+.mc-tickets input[type="search"],
+.mc-tickets input[type="text"] {
+  border: 2px solid #1a1a1a;
+  border-radius: 0;
+  background: rgba(26, 26, 26, 0.8);
+  color: #e8f0ff;
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.55);
+  font-family: var(--font-mc-ui), ui-monospace, monospace;
+  font-size: 1.15rem;
+}
+.mc-tickets .bg-crema.text-espresso.rounded-2xl,
+.mc-tickets [class*="from-[#2d1c4a]"] {
+  border: 2px solid #1a1a1a;
+  border-radius: 0;
+}
+.mc-tickets .bg-crema.text-espresso.rounded-2xl {
+  background: #d8d0b0;
+  color: #1a1408;
+}
+.mc-tickets [class*="from-[#2d1c4a]"] {
+  background-image: linear-gradient(180deg, #3d5a32 0%, #243820 100%);
+  color: #e8f0ff;
+}
+.mc-tickets .text-xs,
+.mc-tickets .text-sm,
+.mc-tickets .text-\[0\.7rem\],
+.mc-tickets .text-\[0\.8rem\] {
+  font-family: var(--font-mc-ui), ui-monospace, monospace;
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+.mc-tickets .uppercase.tracking-\[0\.3em\] {
+  font-family: var(--font-mc-label), ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  color: var(--mc-gold);
+}
+.mc-tickets .fixed.inset-0.bg-espresso {
+  background-image: var(--mc-stone);
+}
+.mc-tickets [role="radio"] {
+  border: 2px solid #1a1a1a;
+  background-color: #2b2b2b;
+  background-image: none;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.08),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+}
+.mc-tickets [role="radio"][aria-checked="true"] {
+  background-image: linear-gradient(180deg, var(--mc-grass) 0%, var(--mc-grass-deep) 100%);
+  color: #0a1a08;
+}
+.mc-tickets [role="radio"][aria-checked="true"] * {
+  color: #0a1a08;
+}
+.mc-tickets .bg-caramel\/10 {
+  background-color: rgba(255, 216, 61, 0.12);
+  background-image: none;
+  border: 2px solid #1a1a1a;
+}
+

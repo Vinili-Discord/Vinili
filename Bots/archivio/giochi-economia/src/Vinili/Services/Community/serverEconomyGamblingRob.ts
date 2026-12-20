@@ -38,6 +38,14 @@ function isRobBankTarget(targetId?) {
   return id === ROB_BANK_TARGET_ID || id === "gringott" || id === "banca" || id === "cassaforte";
 }
 
+function robBankTargetId(client?) {
+  try {
+    const presentation = require("../../Utils/Economy/economyPresentation").resolveEconomyPresentation(client);
+    if (presentation?.hogwartsEconomyLive) return "gringott";
+  } catch (_) {}
+  return ROB_BANK_TARGET_ID;
+}
+
 function dayKey(date = new Date()) {
   return date.toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
 }
@@ -111,7 +119,22 @@ async function releaseCooldown(guildId?, userId?, action?) {
   ).catch(() => null);
 }
 
-async function peekRobCooldown(guildId?, userId?) {
+function snowflakeId(value?) {
+  const s = String(value ?? "").trim();
+  return /^\d{16,20}$/.test(s) ? s : "";
+}
+
+/** Accetta `(guildId, userId)` oppure `(client, guildId, userId)`. */
+function robCooldownPair(a?, b?, c?) {
+  const idA = snowflakeId(a);
+  const idB = snowflakeId(b);
+  const idC = snowflakeId(c);
+  if (idB && idC) return { guildId: idB, userId: idC };
+  return { guildId: idA, userId: idB };
+}
+
+async function peekRobCooldown(a?, b?, c?) {
+  const { guildId, userId } = robCooldownPair(a, b, c);
   const state = await getEconomyState(guildId, userId);
   const left = remainingMs(state?.cooldowns?.rob);
   if (left > 0) {
@@ -125,7 +148,8 @@ async function peekRobCooldown(guildId?, userId?) {
   return { ok: true, remainingMs: 0 };
 }
 
-async function clearRobCooldown(guildId?, userId?) {
+async function clearRobCooldown(a?, b?, c?) {
+  const { guildId, userId } = robCooldownPair(a, b, c);
   await releaseCooldown(guildId, userId, "rob");
   return { ok: true };
 }
@@ -404,7 +428,8 @@ function evaluateRpsOutcome(choiceA?, choiceB?) {
 
 async function lockRpsPvpStakes(client?, guild?, challengerId?, opponentId?, betAmount?, actorId?, currency = CURRENCY_CAFFE) {
   const cfg = svc().economyConfig(client);
-  const parsed = parseBet(String(betAmount), cfg, currency);
+  const cur = resolveBetCurrency(currency, client);
+  const parsed = parseBet(String(betAmount), cfg, cur);
   if (!parsed.ok) return parsed;
   const guildId = normalizeId(guild?.id);
   const challenger = normalizeId(challengerId);
@@ -431,6 +456,7 @@ async function lockRpsPvpStakes(client?, guild?, challengerId?, opponentId?, bet
       reason: "rps: puntata pvp",
       actorId: normalizeId(actorId) || uid,
       source: "economy_rps_pvp",
+      client,
     });
     if (!spent?.ok) {
       for (const ref of stakes) {
@@ -442,7 +468,12 @@ async function lockRpsPvpStakes(client?, guild?, challengerId?, opponentId?, bet
           reason: "rps: rimborso pvp",
           actorId: normalizeId(actorId) || ref.userId,
           source: "economy_rps_pvp",
+          client,
         }).catch(() => null);
+      }
+      const who = uid === challenger ? "tua" : "dell'avversario";
+      if (spent?.code === "insufficient_funds") {
+        return { ok: false, message: `Saldo ${who} insufficiente per bloccare la puntata.` };
       }
       return { ok: false, message: "Non sono riuscito a bloccare le puntate. Riprova." };
     }
@@ -458,11 +489,12 @@ async function refundRpsPvpStake(client?, guildId?, userId?, amount?, actorId?, 
   const paid = await addCurrency({
     guildId: normalizeId(guildId),
     userId: normalizeId(userId),
-    currency: currency || CURRENCY_CAFFE,
+    currency: resolveBetCurrency(currency, client),
     amount: value,
     reason,
     actorId: normalizeId(actorId) || normalizeId(userId),
     source: "economy_rps_pvp",
+    client,
   });
   return paid?.ok ? { ok: true, amount: value } : { ok: false, message: "Rimborso non riuscito." };
 }
@@ -473,6 +505,7 @@ async function applyRpsCooldown(client?, guildId?, userId?, cfg?) {
 
 async function settleRpsPvp(client?, guild?, challengerId?, opponentId?, challengerChoice?, opponentChoice?, betAmount?, actorId?, currency = CURRENCY_CAFFE) {
   const cfg = svc().economyConfig(client);
+  const cur = resolveBetCurrency(currency, client);
   const bet = Math.max(0, Math.floor(Number(betAmount) || 0));
   const guildId = normalizeId(guild?.id);
   const challenger = normalizeId(challengerId);
@@ -481,8 +514,8 @@ async function settleRpsPvp(client?, guild?, challengerId?, opponentId?, challen
   if (!outcome.ok) return { ok: false, message: "Mosse non valide." };
   const actor = normalizeId(actorId) || challenger;
   if (outcome.draw) {
-    await refundRpsPvpStake(client, guildId, challenger, bet, actor, currency, "rps: pareggio pvp");
-    await refundRpsPvpStake(client, guildId, opponent, bet, actor, currency, "rps: pareggio pvp");
+    await refundRpsPvpStake(client, guildId, challenger, bet, actor, cur, "rps: pareggio pvp");
+    await refundRpsPvpStake(client, guildId, opponent, bet, actor, cur, "rps: pareggio pvp");
     await applyRpsCooldown(client, guildId, challenger, cfg);
     await applyRpsCooldown(client, guildId, opponent, cfg);
     return {
@@ -491,7 +524,7 @@ async function settleRpsPvp(client?, guild?, challengerId?, opponentId?, challen
       draw: true,
       win: false,
       payout: bet,
-      currency,
+      currency: cur,
       winnerId: null,
       loserId: null,
       result: { player: normalizeRps(challengerChoice), bot: normalizeRps(opponentChoice) },
@@ -503,15 +536,16 @@ async function settleRpsPvp(client?, guild?, challengerId?, opponentId?, challen
   const paid = await addCurrency({
     guildId,
     userId: winnerId,
-    currency,
+    currency: cur,
     amount: pot,
     reason: "rps: vincita pvp",
     actorId: actor,
     source: "economy_rps_pvp",
+    client,
   });
   if (!paid?.ok) {
-    await refundRpsPvpStake(client, guildId, challenger, bet, actor, currency, "rps: errore vincita pvp");
-    await refundRpsPvpStake(client, guildId, opponent, bet, actor, currency, "rps: errore vincita pvp");
+    await refundRpsPvpStake(client, guildId, challenger, bet, actor, cur, "rps: errore vincita pvp");
+    await refundRpsPvpStake(client, guildId, opponent, bet, actor, cur, "rps: errore vincita pvp");
     return { ok: false, message: "Non sono riuscito a pagare la vincita. Le puntate sono state rimborsate." };
   }
   await applyRpsCooldown(client, guildId, challenger, cfg);
@@ -522,7 +556,7 @@ async function settleRpsPvp(client?, guild?, challengerId?, opponentId?, challen
     draw: false,
     win: winnerId === challenger,
     payout: pot,
-    currency,
+    currency: cur,
     winnerId,
     loserId,
     result: { player: normalizeRps(challengerChoice), bot: normalizeRps(opponentChoice) },
@@ -547,7 +581,8 @@ async function payTrisWin(client?, message?, amount?, currency = CURRENCY_CAFFE,
 
 async function lockTrisPvpStakes(client?, guild?, challengerId?, opponentId?, betAmount?, actorId?, currency = CURRENCY_CAFFE) {
   const cfg = svc().economyConfig(client);
-  const parsed = parseBet(String(betAmount), cfg, currency);
+  const cur = resolveBetCurrency(currency, client);
+  const parsed = parseBet(String(betAmount), cfg, cur);
   if (!parsed.ok) return parsed;
   const guildId = normalizeId(guild?.id);
   const challenger = normalizeId(challengerId);
@@ -574,6 +609,7 @@ async function lockTrisPvpStakes(client?, guild?, challengerId?, opponentId?, be
       reason: "tris: puntata pvp",
       actorId: normalizeId(actorId) || uid,
       source: "economy_tris_pvp",
+      client,
     });
     if (!spent?.ok) {
       for (const ref of stakes) {
@@ -585,6 +621,7 @@ async function lockTrisPvpStakes(client?, guild?, challengerId?, opponentId?, be
           reason: "tris: rimborso pvp",
           actorId: normalizeId(actorId) || ref.userId,
           source: "economy_tris_pvp",
+          client,
         }).catch(() => null);
       }
       return { ok: false, message: "Non sono riuscito a bloccare le puntate. Riprova." };
@@ -601,11 +638,12 @@ async function refundTrisPvpStake(client?, guildId?, userId?, amount?, actorId?,
   const paid = await addCurrency({
     guildId: normalizeId(guildId),
     userId: normalizeId(userId),
-    currency: currency || CURRENCY_CAFFE,
+    currency: resolveBetCurrency(currency, client),
     amount: value,
     reason,
     actorId: normalizeId(actorId) || normalizeId(userId),
     source: "economy_tris_pvp",
+    client,
   });
   return paid?.ok ? { ok: true, amount: value } : { ok: false, message: "Rimborso non riuscito." };
 }
@@ -616,11 +654,12 @@ async function refundEconomyStake(client?, guildId?, userId?, amount?, actorId?,
   const paid = await addCurrency({
     guildId: normalizeId(guildId),
     userId: normalizeId(userId),
-    currency: currency || CURRENCY_CAFFE,
+    currency: resolveBetCurrency(currency, client),
     amount: value,
     reason,
     actorId: normalizeId(actorId) || normalizeId(userId),
     source: String(source || "economy_refund").slice(0, 48),
+    client,
   });
   return paid?.ok ? { ok: true, amount: value } : { ok: false, message: "Rimborso non riuscito." };
 }
@@ -631,6 +670,7 @@ async function applyTrisCooldown(client?, guildId?, userId?, cfg?) {
 
 async function settleTrisPvp(client?, guild?, challengerId?, opponentId?, winnerId?, draw?, betAmount?, actorId?, currency = CURRENCY_CAFFE) {
   const cfg = svc().economyConfig(client);
+  const cur = resolveBetCurrency(currency, client);
   const bet = Math.max(0, Math.floor(Number(betAmount) || 0));
   const guildId = normalizeId(guild?.id);
   const challenger = normalizeId(challengerId);
@@ -638,31 +678,32 @@ async function settleTrisPvp(client?, guild?, challengerId?, opponentId?, winner
   const actor = normalizeId(actorId) || challenger;
   const winId = normalizeId(winnerId);
   if (draw) {
-    await refundTrisPvpStake(client, guildId, challenger, bet, actor, currency, "tris: pareggio pvp");
-    await refundTrisPvpStake(client, guildId, opponent, bet, actor, currency, "tris: pareggio pvp");
+    await refundTrisPvpStake(client, guildId, challenger, bet, actor, cur, "tris: pareggio pvp");
+    await refundTrisPvpStake(client, guildId, opponent, bet, actor, cur, "tris: pareggio pvp");
     await applyTrisCooldown(client, guildId, challenger, cfg);
     await applyTrisCooldown(client, guildId, opponent, cfg);
-    return { ok: true, game: "tris_pvp", draw: true, win: false, payout: bet, currency, winnerId: null, loserId: null };
+    return { ok: true, game: "tris_pvp", draw: true, win: false, payout: bet, currency: cur, winnerId: null, loserId: null };
   }
   const loserId = winId === challenger ? opponent : challenger;
   const pot = bet * 2;
   const paid = await addCurrency({
     guildId,
     userId: winId,
-    currency,
+    currency: cur,
     amount: pot,
     reason: "tris: vincita pvp",
     actorId: actor,
     source: "economy_tris_pvp",
+    client,
   });
   if (!paid?.ok) {
-    await refundTrisPvpStake(client, guildId, challenger, bet, actor, currency, "tris: errore vincita pvp");
-    await refundTrisPvpStake(client, guildId, opponent, bet, actor, currency, "tris: errore vincita pvp");
+    await refundTrisPvpStake(client, guildId, challenger, bet, actor, cur, "tris: errore vincita pvp");
+    await refundTrisPvpStake(client, guildId, opponent, bet, actor, cur, "tris: errore vincita pvp");
     return { ok: false, message: "Non sono riuscito a pagare la vincita. Le puntate sono state rimborsate." };
   }
   await applyTrisCooldown(client, guildId, challenger, cfg);
   await applyTrisCooldown(client, guildId, opponent, cfg);
-  return { ok: true, game: "tris_pvp", draw: false, win: winId === challenger, payout: pot, currency, winnerId: winId, loserId };
+  return { ok: true, game: "tris_pvp", draw: false, win: winId === challenger, payout: pot, currency: cur, winnerId: winId, loserId };
 }
 
 async function playScratchBet(client?, message?, betRaw?, currency = CURRENCY_CAFFE, options: Record<string, any> = {}) {
@@ -961,6 +1002,7 @@ export = {
   flushSlotsGuiPendingBank,
   getGamblingSpendableBalance,
   isRobBankTarget,
+  robBankTargetId,
   lockRpsPvpStakes,
   lockTrisPvpStakes,
   normalizeCoinChoice,
@@ -986,6 +1028,7 @@ export = {
   refundEconomyStake,
   refundRpsPvpStake,
   refundTrisPvpStake,
+  resolveBetCurrency,
   rob,
   robBank,
   settleRpsPvp,

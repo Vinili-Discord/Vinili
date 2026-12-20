@@ -365,14 +365,30 @@ async function membersHere(guild?, list: Birthday[] = []) {
 
 let ticking = false;
 
-/** Giro ogni 5 minuti: ogni server annuncia una volta al giorno, all'ora scelta nel suo fuso. */
+/** Un annuncio chat a persona al giorno (evita doppioni se impostano il compleanno a giornata iniziata). */
+async function claimFreshBirthdayChat(guildId?, userIds: string[] = [], today = "") {
+  const { tryClaimBotStateOnce } = require("../../shared/botState/botStateStore") as any;
+  const gid = String(guildId || "").trim();
+  const day = String(today || "").trim();
+  const out: string[] = [];
+  if (!gid || !day) return out;
+  for (const raw of userIds) {
+    const uid = String(raw || "").trim();
+    if (!uid) continue;
+    if (await tryClaimBotStateOnce(`birthdayChat:${gid}:${uid}:${day}`, { source: "birthdays" }).catch(() => false)) {
+      out.push(uid);
+    }
+  }
+  return out;
+}
+
+/** Giro ogni 5 minuti: dopo l'ora scelta, annuncia chi ancora non ha avuto il messaggio oggi. */
 async function runBirthdaysTick(client?) {
   if (ticking || !client?.guilds?.cache) return;
   ticking = true;
   try {
     await ensureMainSeed(mainGuildId()).catch(() => false);
     const all = await T.allGuildBlobs("birthdays").catch(() => ({}));
-    const { tryClaimBotStateOnce } = require("../../shared/botState/botStateStore") as any;
     const byDate = new Map<string, Birthday[]>();
     for (const [gid, raw] of Object.entries(all || {})) {
       const guild = client.guilds.cache.get(gid);
@@ -385,11 +401,13 @@ async function runBirthdaysTick(client?) {
       if (!byDate.has(today)) byDate.set(today, await birthdaysOn(now.day, now.month, now.year));
       const list = byDate.get(today) || [];
       if (!list.length) continue;
-      if (!(await tryClaimBotStateOnce(`birthdays:${gid}:${today}`, { source: "birthdays" }).catch(() => false))) continue;
       const here = await membersHere(guild, list);
       if (!here.length) continue;
-      await sendFor(client, guild, cfg, here, now.year);
-      await giveRoleAndDm(client, guild, cfg, here, today);
+      const freshIds = new Set(await claimFreshBirthdayChat(gid, here.map((b) => b.userId), today));
+      const fresh = here.filter((b) => freshIds.has(b.userId));
+      if (!fresh.length) continue;
+      await sendFor(client, guild, cfg, fresh, now.year);
+      await giveRoleAndDm(client, guild, cfg, fresh, today);
     }
   } catch (err) {
     global.logger?.warn?.("[COMPLEANNI] giro:", (err as any)?.message || err);
@@ -399,8 +417,8 @@ async function runBirthdaysTick(client?) {
 }
 
 /**
- * Compleanno salvato oggi, dopo l'annuncio del giorno: festeggia subito chi è nel server
- * (solo se oggi l'annuncio di quel server è già partito, altrimenti ci pensa il giro).
+ * Compleanno salvato oggi (o ruolo messo subito): annuncia in chat senza aspettare
+ * che il claim giornaliero collettivo sia già passato — altrimenti ruolo sì, messaggio no.
  */
 async function celebrateLate(client?, guild?, userIds: string[] = []) {
   if (!guild || !moduleOn(guild.id)) return;
@@ -408,14 +426,18 @@ async function celebrateLate(client?, guild?, userIds: string[] = []) {
   if (!cfg.channelId) return;
   const now = localParts(timezoneOf(guild.id));
   const today = dateKey(now);
-  const { getBotState } = require("../../shared/botState/botStateStore") as any;
-  const claimed = await Promise.resolve(getBotState?.(`birthdays:${guild.id}:${today}`)).catch(() => null);
-  if (!claimed) return;
-  const list = (await birthdaysOn(now.day, now.month, now.year)).filter((b) => userIds.includes(b.userId));
+  /* Prima dell'ora programmata: ci pensa il giro (un solo messaggio collettivo). */
+  if (now.hour < cfg.hour) return;
+  const wanted = new Set((Array.isArray(userIds) ? userIds : []).map((u) => String(u || "").trim()).filter(Boolean));
+  if (!wanted.size) return;
+  const list = (await birthdaysOn(now.day, now.month, now.year)).filter((b) => wanted.has(b.userId));
   const here = await membersHere(guild, list);
   if (!here.length) return;
-  await sendFor(client, guild, cfg, here, now.year);
-  await giveRoleAndDm(client, guild, cfg, here, today);
+  const freshIds = new Set(await claimFreshBirthdayChat(guild.id, here.map((b) => b.userId), today));
+  const fresh = here.filter((b) => freshIds.has(b.userId));
+  if (!fresh.length) return;
+  await sendFor(client, guild, cfg, fresh, now.year);
+  await giveRoleAndDm(client, guild, cfg, fresh, today);
 }
 
 function startBirthdaysLoop(client?) {

@@ -5,13 +5,18 @@ const { TENANT_EMBED_COLOR } = require("../../../../MultiGuild/utils/tenantEmbed
 const { accountUsername, guildMemberDisplayAvatarUrlDynamic } = require("../../../../shared/discord/guildDiscordIdentity") as typeof import("../../../../shared/discord/guildDiscordIdentity");
 const { getBotState, setBotState } = require("../../../../shared/botState/botStateStore") as typeof import("../../../../shared/botState/botStateStore");
 const { normalizeApplicationType, cooldownByUserAndType, cooldownStorageKey, loadCooldownMap, persistCooldownMap } = require("./candidatureEligibility") as typeof import("./candidatureEligibility");
-const { HELPER_QUESTIONS, PARTNER_MANAGER_QUESTIONS, BLOGGER_QUESTIONS } = require("../../../Community/utils/candidatureApplicationsCatalog") as typeof import("../../../Community/utils/candidatureApplicationsCatalog");
+const { HELPER_QUESTIONS, PARTNER_MANAGER_QUESTIONS, BLOGGER_QUESTIONS, MC_HELPER_QUESTIONS } = require("../../../Community/utils/candidatureApplicationsCatalog") as typeof import("../../../Community/utils/candidatureApplicationsCatalog");
 const APPLY_PEX_PREFIX = "apply_pex";
 const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const APPLICATION_COOLDOWN_MS = 15 * 24 * 60 * 60 * 1000;
 const APPLICATION_PENDING_COLOR = TENANT_EMBED_COLOR;
 const APPLICATION_ACCEPTED_COLOR = "#2ECC71";
-const APPLICATION_TYPE_LABELS = { helper: "Helper", partnermanager: "Partner Manager", blogger: "Blogger" };
+const APPLICATION_TYPE_LABELS = {
+  helper: "Staffer",
+  partnermanager: "Partner Manager",
+  blogger: "Blogger",
+  mchelper: "Helper",
+};
 
 function applicationTypeLabel(type?) {
   return APPLICATION_TYPE_LABELS[normalizeApplicationType(type)];
@@ -20,11 +25,11 @@ function applicationTypeLabel(type?) {
 let countersLoaded = false;
 let draftsLoaded = false;
 const draftByStateKey = new Map();
-const applicationCounters = { helper: 0, partnermanager: 0, blogger: 0, };
+const applicationCounters = { helper: 0, partnermanager: 0, blogger: 0, mchelper: 0, };
 
 const APPLICATIONS = {
   helper: {
-    label: "Helper",
+    label: "Staffer",
     questions: HELPER_QUESTIONS,
   },
   partnermanager: {
@@ -34,6 +39,10 @@ const APPLICATIONS = {
   blogger: {
     label: "Blogger",
     questions: BLOGGER_QUESTIONS,
+  },
+  mchelper: {
+    label: "Helper",
+    questions: MC_HELPER_QUESTIONS,
   },
 };
 
@@ -49,6 +58,8 @@ async function loadApplicationCounters() {
       applicationCounters.partnermanager = Number.isFinite(pm) && pm > 0 ? Math.floor(pm) : 0;
       const blog = Number(parsed.blogger || 0);
       applicationCounters.blogger = Number.isFinite(blog) && blog > 0 ? Math.floor(blog) : 0;
+      const mch = Number(parsed.mchelper || 0);
+      applicationCounters.mchelper = Number.isFinite(mch) && mch > 0 ? Math.floor(mch) : 0;
     }
   } catch (err) {
     global.logger?.warn?.("[candidature] load counters:", err?.message || err);
@@ -245,6 +256,18 @@ async function postCandidatureToVisioneModuli(client?, guild?, user?, type?, ans
   const messageId = newSiteWorkflowMessageId();
   try {
     const { persistCandidatureWorkflowFromPayload } = require("../../workflow/siteStaffWorkflowStore") as typeof import("../../workflow/siteStaffWorkflowStore");
+    const subjectName =
+      String(user?.globalName || user?.username || user?.tag || "").trim() || String(user.id);
+    let avatarUrl = "";
+    try {
+      avatarUrl = String(
+        typeof user?.displayAvatarURL === "function"
+          ? user.displayAvatarURL({ size: 128, extension: "png", forceStatic: false })
+          : user?.avatarUrl || "",
+      ).trim();
+    } catch (_) {
+      avatarUrl = "";
+    }
     await persistCandidatureWorkflowFromPayload(guild, {
       messageId,
       channelId: "site",
@@ -254,6 +277,8 @@ async function postCandidatureToVisioneModuli(client?, guild?, user?, type?, ans
       title: `Candidatura ${cfg.label} (#${applicationNumber})`,
       body: bodyText,
       createdAt: new Date(),
+      displayName: subjectName,
+      avatarUrl,
     });
   } catch (_) {
     return { ok: false, code: "send_failed" };

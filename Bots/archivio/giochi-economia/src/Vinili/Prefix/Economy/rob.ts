@@ -1,6 +1,6 @@
 const { assertServerEconomyAccess, economyConfig, parseCurrencyArg, defaultBetCurrency, peekRobCooldown, clearRobCooldown, resolveEconomyMode, isRobBankTarget } = require("../../Services/Community/activeEconomyService") as typeof import("../../Services/Community/activeEconomyService");
-const { attemptRob, buildRobGuiPayload, extractUserId, isSoftRobTargetBlock, makeSession, pushRobHitAnimation, preflightRobAttempt, resetForNewAttempt, resolveTargetUser, setSession, warmupRobPanel } = require("../../Utils/Economy/robGuiRuntime") as typeof import("../../Utils/Economy/robGuiRuntime");
-const { EMOJI_DENY, postGuiPanel, replyDeny, resolveEconomyUserArg, runEconomyPanelCommand } = require("../../Utils/Economy/economyCommandHelpers") as typeof import("../../Utils/Economy/economyCommandHelpers");
+const { buildRobGuiPayload, extractUserId, isSoftRobTargetBlock, makeSession, resolveTargetUser, setSession, warmupRobPanel } = require("../../Utils/Economy/robGuiRuntime") as typeof import("../../Utils/Economy/robGuiRuntime");
+const { EMOJI_DENY, resolveEconomyUserArg, runEconomyPanelCommand } = require("../../Utils/Economy/economyCommandHelpers") as typeof import("../../Utils/Economy/economyCommandHelpers");
 
 export = {
   name: "rob",
@@ -23,11 +23,11 @@ export = {
       const cfg = economyConfig(c);
       const rawArgs = Array.isArray(args) ? args.map((v?) => String(v || "").trim()).filter(Boolean) : [];
       const galeoniMode = resolveEconomyMode(c) === "galeoni";
-      let currency = defaultBetCurrency();
+      let currency = defaultBetCurrency(c);
       let targetArgs = rawArgs;
       if (!galeoniMode) {
-        const lastCur = rawArgs.length ? parseCurrencyArg(rawArgs[rawArgs.length - 1]) : null;
-        currency = lastCur?.ok && lastCur.currency ? lastCur.currency : defaultBetCurrency();
+        const lastCur = rawArgs.length ? parseCurrencyArg(rawArgs[rawArgs.length - 1], defaultBetCurrency(c), c) : null;
+        currency = lastCur?.ok && lastCur.currency ? lastCur.currency : defaultBetCurrency(c);
         targetArgs = lastCur?.ok && lastCur.currency && rawArgs.length ? rawArgs.slice(0, -1) : rawArgs;
       }
       const rawTarget = String(targetArgs?.[0] || "").trim();
@@ -92,27 +92,8 @@ export = {
       warmupRobPanel({ wait: false });
       await warmupRobPanel({ maxMs: 3500 });
       const payload = await buildRobGuiPayload(session, "", false, {});
-      const sent = await post(msg, { payload, session, setSession, label: "furto" });
-      if (!sent || !targetId) return;
-      const hit = await pushRobHitAnimation(
-        sent,
-        session,
-        () => attemptRob(c, msg, session, cfg),
-        { preflightFn: () => preflightRobAttempt(c, msg, session, cfg) },
-      );
-      if (!hit.ok) {
-        if (isSoftRobTargetBlock(hit)) {
-          await clearRobCooldown(c, msg.guild.id, msg.author.id).catch(() => {});
-          session.softBlocked = true;
-          resetForNewAttempt(session);
-          setSession(sent.id, session);
-          const errPayload = await buildRobGuiPayload(session, `${EMOJI_DENY} ${hit.message}`, false, { bypassCache: true });
-          await sent.edit(errPayload).catch(() => {});
-        } else {
-          const errPayload = await buildRobGuiPayload(session, `${EMOJI_DENY} ${hit.message}`, false, {});
-          await sent.edit(errPayload).catch(() => {});
-        }
-      }
+      /* Solo pannello: il colpo parte dal bottone (mai auto con +rob @utente). */
+      await post(msg, { payload, session, setSession, label: "furto" });
     });
   },
 };

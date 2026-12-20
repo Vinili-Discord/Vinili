@@ -1,4 +1,4 @@
-import { desktopSaveFile } from "@/lib/desktop-app";
+import { copyImageToClipboard, desktopSaveFile, shouldUseOsFileShare } from "@/lib/desktop-app";
 import { sizedDiscordCdn } from "@/lib/discord-cdn";
 import { cdnUrl } from "@/lib/site";
 import { fmt, wrappedPeriodLabel, type WrappedPayload } from "@/lib/wrapped";
@@ -1145,9 +1145,10 @@ export function canShareFiles(files: File[]): boolean {
 export async function shareWrappedCard(
   card: WrappedShareCard,
   text: string,
-): Promise<"shared" | "downloaded" | "aborted"> {
+): Promise<"shared" | "copied" | "downloaded" | "aborted"> {
+  /* Solo mobile: su Windows Condividi→Discord mente («copiato» a vuoto). */
   try {
-    if (canShareFiles([card.file])) {
+    if (shouldUseOsFileShare() && canShareFiles([card.file])) {
       await navigator.share({
         title: "Vinili Rewind",
         text,
@@ -1159,9 +1160,12 @@ export async function shareWrappedCard(
     if ((err as { name?: string })?.name === "AbortError") return "aborted";
   }
 
+  if (await copyImageToClipboard(card.blob)) return "copied";
+
   /* app per computer: lì il download normale non parte */
   const fromApp = await desktopSaveFile(card.blob, card.file.name);
   if (fromApp === "aborted") return "aborted";
+  if (fromApp === "copied") return "copied";
   if (fromApp !== "unsupported") return "downloaded";
 
   const url = URL.createObjectURL(card.blob);

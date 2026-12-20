@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { getCreditsBalance, subscribeCredits } from "@/lib/dashboard-premium";
 import { loadPmProfile, loadTenantProfile, patchPmProfile, patchTenantProfile, type ProfileEmoji, type TenantProfile } from "@/lib/dashboard-profile";
 import { eraseGdprData, exportGdprData, labelFor, summarizeCounts, type EraseResult } from "@/lib/gdpr";
+import { dashTabHref } from "@/lib/dashboard-tabs";
 import { page } from "@/lib/site";
 import { objectiveProgress } from "@/lib/profile";
 import { DashboardShell } from "./DashboardShell";
@@ -52,12 +53,12 @@ function AccountCard() {
         </button>
       </div>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        <SmartLink href={page("/dashboard/premium/?tab=crediti")} className="flex items-center gap-3 rounded-xl bg-espresso/45 p-3 ring-1 ring-sand/10 transition hover:ring-sand/25">
+        <SmartLink href={dashTabHref("premium", "crediti")} className="flex items-center gap-3 rounded-xl bg-espresso/45 p-3 ring-1 ring-sand/10 transition hover:ring-sand/25">
           <Coins className="size-4 text-ember" aria-hidden />
           <span className="min-w-0 flex-1 text-sm text-crema">Crediti</span>
           <span className="font-semibold tabular-nums text-crema">{credits == null ? "—" : credits.toLocaleString("it-IT")}</span>
         </SmartLink>
-        <SmartLink href={page("/dashboard/premium/?tab=abbonamento")} className="flex items-center gap-3 rounded-xl bg-espresso/45 p-3 ring-1 ring-sand/10 transition hover:ring-sand/25">
+        <SmartLink href={dashTabHref("premium", "abbonamento")} className="flex items-center gap-3 rounded-xl bg-espresso/45 p-3 ring-1 ring-sand/10 transition hover:ring-sand/25">
           <Diamond className="size-4 text-ember" aria-hidden />
           <span className="min-w-0 flex-1 text-sm text-crema">Server con Premium</span>
           <span className="text-xs text-crema/60">Apri</span>

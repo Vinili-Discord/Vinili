@@ -9,9 +9,9 @@ export const MAPPA = {
   210: ["l:bot", "300>190"], 86: ["l:bot", "230/0.35/0.7"],
   218: ["l:mic-off", "grigio"],
   // staff: dall'oro del Founder giù per l'arcobaleno
-  211: ["l:crown", "45>20"], 208: ["l:key-round", "25"], 207: ["l:shield-check", "355"],
+  211: ["l:crown", "45>20"], 208: ["l:network", "25"], 207: ["l:wrench", "355"],
   206: ["l:shield-plus", "330"], 203: ["l:user-star", "300"], 202: ["l:gavel", "275"],
-  201: ["l:hammer", "250"], 200: ["l:life-buoy", "210"], 199: ["l:badge-check", "180"],
+  201: ["p:spadapixel", "172>200"], 200: ["p:cuorepixel", "358>18"], 199: ["p:staffunico", "235>262"],
   198: ["l:handshake", "150"], 197: ["l:pen-line", "95"],
   205: ["l:trophy", "48/0.95/0.6"], 204: ["l:medal", "35/0.9/0.66"],
   // Star Wars
@@ -26,7 +26,7 @@ export const MAPPA = {
   107: ["l:rocket", "190/0.88/0.56"], 108: ["l:zap", "192/0.95/0.48"], 104: ["l:flag", "175/0.8/0.5"],
   103: ["l:heart-plus", "350"], 102: ["l:hand-heart", "15/0.85/0.68"],
   // verificati
-  101: ["l:badge-check", "268"], 100: ["l:badge-check", "330"], 99: ["l:badge-check", "205"],
+  99: ["l:id-card", "158"], /* Verified unico, senza pronomi */
   98: ["l:vote", "125"],
   // commemorativi
   97: ["t:1°", "48>28"], 96: ["l:party-popper", "300>45"], 95: ["l:tree-pine", "140"],
@@ -42,7 +42,7 @@ export const MAPPA = {
   // generi musicali
   65: ["l:music-2", "330"], 66: ["l:piano", "42"], 67: ["l:mic-vocal", "270"], 68: ["l:drum", "120"],
   69: ["l:flame", "5"], 70: ["l:guitar", "20"], 71: ["l:radio", "300"], 72: ["l:audio-lines", "215"],
-  73: ["l:headphones", "175>300"],
+  73: ["p:cassetta", "175>300"],
   // età: stessa famiglia
   63: ["t:13-14", "175/0.75/0.62"], 62: ["t:15-16", "200/0.8/0.62"], 61: ["t:17-18", "250/0.8/0.66"], 60: ["t:19+", "290/0.85/0.64"],
   // pronomi
@@ -74,6 +74,99 @@ export const MAPPA = {
 
 // Percorsi disegnati a mano, spazio 24×24, tutti chiusi e pieni
 export const PERCORSI = {
+  /* CEO: corona con sfere, gemma e fascia (colore "45>-35") */
+  ceo: [{"d":"M3.2 8.6 7.4 12.4 12 5.6l4.6 6.8 4.2-3.8-1.7 9.4H4.9z","fill":true},{"d":"M1.7500000000000002 8.2a1.45 1.45 0 1 0 2.9 0a1.45 1.45 0 1 0 -2.9 0z","fill":true},{"d":"M10.4 4.9a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0z","fill":true},{"d":"M19.35 8.2a1.45 1.45 0 1 0 2.9 0a1.45 1.45 0 1 0 -2.9 0z","fill":true},{"d":"M5.4 19.4h13.2a1 1 0 0 1 1 1v.4a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1v-.4a1 1 0 0 1 1-1z","fill":true},{"d":"M12 11.6 14.1 14.1 12 16.6 9.9 14.1z","cut":true,"fillCut":true,"w":0.9},{"d":"M12 12.5 13.4 14.1 12 15.7 10.6 14.1z","fill":true}],
+  /* Moderator (Minecraft): spada a pixel */
+  spadapixel: [{"d":"M18.15 1.75h2.05v2.05h-2.05z","fill":true},{"d":"M20.20 1.75h2.05v2.05h-2.05z","fill":true},{"d":"M18.15 3.80h2.05v2.05h-2.05z","fill":true},{"d":"M20.20 3.80h2.05v2.05h-2.05z","fill":true},{"d":"M16.10 3.80h2.05v2.05h-2.05z","fill":true},{"d":"M16.10 5.85h2.05v2.05h-2.05z","fill":true},{"d":"M18.15 5.85h2.05v2.05h-2.05z","fill":true},{"d":"M14.05 5.85h2.05v2.05h-2.05z","fill":true},{"d":"M14.05 7.90h2.05v2.05h-2.05z","fill":true},{"d":"M16.10 7.90h2.05v2.05h-2.05z","fill":true},{"d":"M12.00 7.90h2.05v2.05h-2.05z","fill":true},{"d":"M12.00 9.95h2.05v2.05h-2.05z","fill":true},{"d":"M14.05 9.95h2.05v2.05h-2.05z","fill":true},{"d":"M9.95 9.95h2.05v2.05h-2.05z","fill":true},{"d":"M9.95 12.00h2.05v2.05h-2.05z","fill":true},{"d":"M12.00 12.00h2.05v2.05h-2.05z","fill":true},{"d":"M5.85 9.95h2.05v2.05h-2.05z","fill":true},{"d":"M7.90 12.00h2.05v2.05h-2.05z","fill":true},{"d":"M9.95 14.05h2.05v2.05h-2.05z","fill":true},{"d":"M12.00 16.10h2.05v2.05h-2.05z","fill":true},{"d":"M3.80 7.90h2.05v2.05h-2.05z","fill":true},{"d":"M14.05 18.15h2.05v2.05h-2.05z","fill":true},{"d":"M5.85 16.10h2.05v2.05h-2.05z","fill":true},{"d":"M3.80 18.15h2.05v2.05h-2.05z","fill":true},{"d":"M1.75 18.15h2.05v2.05h-2.05z","fill":true},{"d":"M1.75 20.20h2.05v2.05h-2.05z","fill":true},{"d":"M3.80 20.20h2.05v2.05h-2.05z","fill":true}],
+  /* Helper (Minecraft): cuore a pixel */
+  cuorepixel: [{"d":"M5.25 4.30h2.7v2.7h-2.7z","fill":true},{"d":"M7.95 4.30h2.7v2.7h-2.7z","fill":true},{"d":"M13.35 4.30h2.7v2.7h-2.7z","fill":true},{"d":"M16.05 4.30h2.7v2.7h-2.7z","fill":true},{"d":"M2.55 7.00h2.7v2.7h-2.7z","fill":true},{"d":"M5.25 7.00h2.7v2.7h-2.7z","fill":true},{"d":"M7.95 7.00h2.7v2.7h-2.7z","fill":true},{"d":"M10.65 7.00h2.7v2.7h-2.7z","fill":true},{"d":"M13.35 7.00h2.7v2.7h-2.7z","fill":true},{"d":"M16.05 7.00h2.7v2.7h-2.7z","fill":true},{"d":"M18.75 7.00h2.7v2.7h-2.7z","fill":true},{"d":"M2.55 9.70h2.7v2.7h-2.7z","fill":true},{"d":"M5.25 9.70h2.7v2.7h-2.7z","fill":true},{"d":"M7.95 9.70h2.7v2.7h-2.7z","fill":true},{"d":"M10.65 9.70h2.7v2.7h-2.7z","fill":true},{"d":"M13.35 9.70h2.7v2.7h-2.7z","fill":true},{"d":"M16.05 9.70h2.7v2.7h-2.7z","fill":true},{"d":"M18.75 9.70h2.7v2.7h-2.7z","fill":true},{"d":"M5.25 12.40h2.7v2.7h-2.7z","fill":true},{"d":"M7.95 12.40h2.7v2.7h-2.7z","fill":true},{"d":"M10.65 12.40h2.7v2.7h-2.7z","fill":true},{"d":"M13.35 12.40h2.7v2.7h-2.7z","fill":true},{"d":"M16.05 12.40h2.7v2.7h-2.7z","fill":true},{"d":"M7.95 15.10h2.7v2.7h-2.7z","fill":true},{"d":"M10.65 15.10h2.7v2.7h-2.7z","fill":true},{"d":"M13.35 15.10h2.7v2.7h-2.7z","fill":true},{"d":"M10.65 17.80h2.7v2.7h-2.7z","fill":true}],
+  /* Staff (ruolo unico): scudo con il # dei canali di Discord */
+  staffunico: [
+    {
+      "d": "M12 1.8 20.2 4.9v6.3c0 5.3-3.5 9.4-8.2 11.1C7.3 20.6 3.8 16.5 3.8 11.2V4.9z",
+      "fill": true
+    },
+    {
+      "d": "M12.00 4.60 L17.80 7.95 L17.80 14.65 L12.00 18.00 L6.20 14.65 L6.20 7.95z",
+      "cut": true,
+      "fillCut": true,
+      "w": 0.4
+    },
+    {
+      "d": "M9.95 7.00h1.25l-1 8.6h-1.25z",
+      "fill": true
+    },
+    {
+      "d": "M13.80 7.00h1.25l-1 8.6h-1.25z",
+      "fill": true
+    },
+    {
+      "d": "M7.60 8.73h8.8v1.25h-8.8z",
+      "fill": true
+    },
+    {
+      "d": "M7.60 12.63h8.8v1.25h-8.8z",
+      "fill": true
+    }
+  ],
+  /* Indie: musicassetta con bobine e nastro */
+  cassetta: [
+    {
+      "d": "M4.7 4.8h14.6a2.2 2.2 0 0 1 2.2 2.2v10.4a2.2 2.2 0 0 1-2.2 2.2H4.7a2.2 2.2 0 0 1-2.2-2.2V7a2.2 2.2 0 0 1 2.2-2.2z",
+      "fill": true
+    },
+    {
+      "d": "M6.6 7.6h10.8a1.2 1.2 0 0 1 1.2 1.2v4a1.2 1.2 0 0 1-1.2 1.2H6.6a1.2 1.2 0 0 1-1.2-1.2v-4a1.2 1.2 0 0 1 1.2-1.2z",
+      "cut": true,
+      "fillCut": true,
+      "w": 0.3
+    },
+    {
+      "d": "M6.6499999999999995 10.8a2.05 2.05 0 1 0 4.1 0a2.05 2.05 0 1 0 -4.1 0z",
+      "fill": true
+    },
+    {
+      "d": "M13.25 10.8a2.05 2.05 0 1 0 4.1 0a2.05 2.05 0 1 0 -4.1 0z",
+      "fill": true
+    },
+    {
+      "d": "M8.7 10.2h6.6v1.2H8.7z",
+      "fill": true
+    },
+    {
+      "d": "M8.049999999999999 10.8a0.65 0.65 0 1 0 1.3 0a0.65 0.65 0 1 0 -1.3 0zM14.65 10.8a0.65 0.65 0 1 0 1.3 0a0.65 0.65 0 1 0 -1.3 0z",
+      "cut": true,
+      "fillCut": true,
+      "w": 0.2
+    },
+    {
+      "d": "M7.2 19.4 8.5 16.6h7L16.8 19.4",
+      "cut": true,
+      "w": 0.8
+    }
+  ],
+  /* Minecraft Staff: lo scudo dello staff con il cubo di Minecraft */
+  minecraftstaff: [
+    {
+      "d": "M12 1.8 20.2 4.9v6.3c0 5.3-3.5 9.4-8.2 11.1C7.3 20.6 3.8 16.5 3.8 11.2V4.9z",
+      "fill": true
+    },
+    {
+      "d": "M12 5.1 17.54 8.3V14.7L12 17.9 6.46 14.7V8.3z",
+      "cut": true,
+      "fillCut": true,
+      "w": 0.4
+    },
+    {
+      "d": "M12 6.6 16.24 9.05V13.95L12 16.4 7.76 13.95V9.05z",
+      "fill": true
+    },
+    {
+      "d": "M12 11.5 7.76 9.05M12 11.5 16.24 9.05M12 11.5V16.4",
+      "cut": true,
+      "w": 0.85
+    }
+  ],
   crewmate: [
     { d: "M8 4.5C8 3.1 9.6 2 12 2s4.5 1.2 4.5 3.4V19a2 2 0 0 1-2 2h-1.4a1 1 0 0 1-1-1v-1.6h-1.3V20a1 1 0 0 1-1 1H8.4a1.4 1.4 0 0 1-1.4-1.4V12H5.6A1.6 1.6 0 0 1 4 10.4V8a1.6 1.6 0 0 1 1.6-1.6H7.4z", fill: true },
     { d: "M11 5.6h5.2a2.2 2.2 0 0 1 0 4.4H11a2.2 2.2 0 0 1 0-4.4z", cut: true },

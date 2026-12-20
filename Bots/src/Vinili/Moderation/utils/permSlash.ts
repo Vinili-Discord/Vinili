@@ -196,11 +196,6 @@ function memberSatisfiesRequiredRolesByStaffRank(member?, roleIds?) {
       break;
     }
   }
-  const highStaffId = String(IDs.roles?.HighStaff || "").trim();
-  if (memberRank === Number.POSITIVE_INFINITY && highStaffId && memberIds.has(highStaffId)) {
-    const directorIdx = ladderIds.indexOf(String(IDs.roles?.Director || "").trim());
-    memberRank = directorIdx >= 0 ? directorIdx : 3;
-  }
   if (memberRank === Number.POSITIVE_INFINITY) return false;
 
   for (const rid of normalized) {
@@ -215,6 +210,13 @@ function hasAnyRole(member?, roleIds?) {
   if (!Array.isArray(normalized)) return false;
   if (normalized.length === 0) return false;
   if (memberSatisfiesRequiredRolesByStaffRank(member, normalized)) return true;
+  const highStaffId = String(IDs.roles?.HighStaff || "").trim();
+  if (highStaffId && normalized.includes(highStaffId)) {
+    try {
+      const { memberIsHighStaffEligible } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
+      if (memberIsHighStaffEligible(member)) return true;
+    } catch (_) {}
+  }
   if (!memberRoleCacheLooksUsable(member)) return false;
   try {
     const { memberHasAnyRemappedRole } = require("../../Config/emergencyRoleIdRemap") as typeof import("../../Config/emergencyRoleIdRemap");

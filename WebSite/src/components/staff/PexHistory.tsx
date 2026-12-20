@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownCircle, ArrowRight, ArrowUpCircle, History, Search } from "lucide-react";
+import { ArrowDownCircle, ArrowRight, ArrowUpCircle, History, RotateCcw, Search } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { SmartLink } from "@/components/SmartLink";
+import { confirmDialog, showToast } from "@/components/ui";
 import { Pagination, pageSlice } from "@/components/ui/Pagination";
 import { cn } from "@/lib/cn";
-import { loadPexHistory, type PexHistoryItem } from "@/lib/staffManage";
+import { loadPexHistory, postManage, type PexHistoryItem } from "@/lib/staffManage";
 
 type KindFilter = "all" | "pex" | "depex";
 
@@ -17,10 +18,14 @@ export function PexHistory({
   token,
   member,
   refreshKey,
+  canWrite = false,
+  onRestored,
 }: {
   token: string;
   member: { userId: string; displayName: string } | null;
   refreshKey: number;
+  canWrite?: boolean;
+  onRestored?: (userId: string) => void;
 }) {
   const [items, setItems] = useState<PexHistoryItem[] | null>(null);
   const [error, setError] = useState("");
@@ -28,6 +33,7 @@ export function PexHistory({
   const [kind, setKind] = useState<KindFilter>("all");
   const [q, setQ] = useState("");
   const [pageNum, setPageNum] = useState(1);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const filterId = onlyMember && member ? member.userId : null;
 
@@ -64,6 +70,33 @@ export function PexHistory({
   }, [items]);
 
   const { page: pageSafe, totalPages, slice } = pageSlice(filtered, pageNum, PAGE_SIZE);
+
+  async function restoreLeave(it: PexHistoryItem) {
+    if (!canWrite || !it.canRestoreLeave || busyId) return;
+    const roleLabel = it.restoreRoleLabel || it.fromRole || "ruolo precedente";
+    if (
+      !(await confirmDialog({
+        title: `Ripristinare ${it.displayName}?`,
+        message: `Torna a ${roleLabel} dopo l’uscita accidentale dal server.`,
+        confirmLabel: "Ripristina",
+      }))
+    ) {
+      return;
+    }
+    setBusyId(it.userId);
+    const r = await postManage(token, {
+      action: "restore_leave",
+      userId: it.userId,
+      reason: "Ripristino dopo uscita dal server",
+    });
+    setBusyId(null);
+    if (!r.ok) {
+      showToast(r.message, true);
+      return;
+    }
+    showToast(r.data.message || `Ripristinato a ${roleLabel}.`);
+    onRestored?.(it.userId);
+  }
 
   return (
     <section className="rounded-2xl bg-gradient-to-b from-caramel/[0.08] via-roast/80 to-roast p-4 ring-1 ring-sand/15 sm:p-5">
@@ -185,6 +218,17 @@ export function PexHistory({
                         {it.actorName && it.imported ? " · " : ""}
                         {it.imported ? "dal canale #pex-depex" : ""}
                       </p>
+                    ) : null}
+                    {canWrite && it.canRestoreLeave ? (
+                      <button
+                        type="button"
+                        disabled={busyId === it.userId}
+                        onClick={() => void restoreLeave(it)}
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-caramel/15 px-3 py-1 text-xs font-semibold text-ember ring-1 ring-caramel/30 transition hover:bg-caramel/25 disabled:opacity-50"
+                      >
+                        <RotateCcw className={cn("size-3.5", busyId === it.userId && "animate-spin")} />
+                        Ripristina{it.restoreRoleLabel ? ` · ${it.restoreRoleLabel}` : ""}
+                      </button>
                     ) : null}
                   </div>
                 </li>

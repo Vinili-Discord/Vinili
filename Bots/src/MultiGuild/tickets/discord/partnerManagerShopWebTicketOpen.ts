@@ -66,6 +66,12 @@ async function openPartnerManagerShopWebTicketForMember(client?, guild?, member?
   if (!client || !guild || !member?.user) {
     return { ok: false, userMessage: "Richiesta non valida." };
   }
+  try {
+    const { isMainPartnerProgramDisabledForGuild } = require("../../../Vinili/Partner/core/partnerManagerProgramKillSwitch") as typeof import("../../../Vinili/Partner/core/partnerManagerProgramKillSwitch");
+    if (isMainPartnerProgramDisabledForGuild(guild.id)) {
+      return { ok: false, code: "partner_manager_archived", userMessage: "Lo shop Partner Manager non è più disponibile." };
+    }
+  } catch (_) {}
   if (tierN !== 150 && tierN !== 200 && tierN !== 250) {
     return { ok: false, userMessage: "Premio non valido." };
   }

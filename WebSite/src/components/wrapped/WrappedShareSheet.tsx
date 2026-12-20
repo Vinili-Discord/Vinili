@@ -98,9 +98,10 @@ export function WrappedShareSheet({ open, data, onClose, slide }: Props) {
     if (!card) return;
     setHint("");
     const result = await shareWrappedCard(card, text);
-    if (result === "shared") setHint("Condivisa");
+    if (result === "copied") setHint("Immagine copiata: Ctrl+V su Discord");
+    else if (result === "shared") setHint("Condivisa");
     else if (result === "downloaded") setHint("Salvata");
-    if (result !== "aborted") window.setTimeout(() => setHint(""), 1600);
+    if (result !== "aborted") window.setTimeout(() => setHint(""), result === "copied" ? 2800 : 1600);
   }
 
   async function onDownload() {

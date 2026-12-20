@@ -44,7 +44,6 @@ function ticketStaffRoleIdsForGuild(guildId?) {
     IDs.roles.Mod,
     IDs.roles.SeniorModerator,
     IDs.roles.Director,
-    IDs.roles.HighStaff,
     IDs.roles.Manager,
     IDs.roles.Admin,
     IDs.roles.Founder,

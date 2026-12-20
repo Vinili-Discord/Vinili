@@ -8,13 +8,13 @@ import { StaffProfileRedirect } from "@/components/staffcard/StaffProfileRedirec
 import { SmartLink } from "@/components/SmartLink";
 import { cn } from "@/lib/cn";
 import { page } from "@/lib/site";
-import { canAccessPmShop, canAccessPuntiTolti } from "@/lib/staff";
+import { canAccessPmShop, canAccessPuntiTolti, staffTabHref, type StaffPageId } from "@/lib/staff";
 
-type Tab = "profilo" | "pm" | "punti-tolti" | "notifiche";
+type Tab = Extract<StaffPageId, "profilo" | "pm" | "punti-tolti" | "notifiche">;
 
 /**
  * Hub «Profilo / strumenti» staff: scheda, shop PM, punti tolti, notifiche.
- * Le vecchie route /staff/pm|punti-tolti|profilo|inbox reindirizzano qui con ?tab=.
+ * Vecchie route /staff/pm|punti-tolti|profilo|inbox → `/staff/?t=…`.
  */
 export function StaffToolsHub({ initial = "profilo" }: { initial?: Tab }) {
   const { access } = useStaff();
@@ -23,8 +23,13 @@ export function StaffToolsHub({ initial = "profilo" }: { initial?: Tab }) {
   const [tab, setTab] = useState<Tab>(initial);
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("tab");
-    if (q === "profilo" || q === "pm" || q === "punti-tolti" || q === "notifiche") setTab(q);
+    setTab(initial);
+  }, [initial]);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const raw = q.get("t") || q.get("tab");
+    if (raw === "profilo" || raw === "pm" || raw === "punti-tolti" || raw === "notifiche") setTab(raw);
   }, []);
 
   const tabs: { id: Tab; label: string; hint: string; icon: typeof UserRound; show: boolean }[] = [
@@ -39,9 +44,7 @@ export function StaffToolsHub({ initial = "profilo" }: { initial?: Tab }) {
   const pick = (id: Tab) => {
     setTab(id);
     try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", id);
-      window.history.replaceState(null, "", url.toString());
+      window.history.replaceState(null, "", staffTabHref(id));
     } catch {
       /* ignore */
     }

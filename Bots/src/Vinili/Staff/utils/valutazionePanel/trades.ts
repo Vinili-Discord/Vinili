@@ -18,9 +18,8 @@ function actorFromMember(member?) {
 }
 
 function memberIsHighStaffOrAbove(member?) {
-  const cache = member?.roles?.cache;
-  if (!cache) return false;
-  return Boolean(IDs.roles?.HighStaff && cache.has(IDs.roles.HighStaff));
+  const { memberIsHighStaffEligible } = require("../staffRoleHierarchy") as typeof import("../staffRoleHierarchy");
+  return memberIsHighStaffEligible(member);
 }
 
 async function removeOldestPositiveValutazioni(s?, count?, actor?, staffUser?, channel?, guild?, removalReason?, finalPosLabel?) {

@@ -6,13 +6,12 @@ const { memberCanAccessPartnershipTicket } = require("./ticketPartnershipStaffRo
 const { userAvatarUrlDynamic } = require("../../../shared/discord/guildDiscordIdentity") as typeof import("../../../shared/discord/guildDiscordIdentity");
 const { getGuildMemberCached } = require("../../../shared/discord/interactionEntityCache") as typeof import("../../../shared/discord/interactionEntityCache");
 const STAFF_ROLE_ID = IDs.roles.Staff;
-const HIGHSTAFF_ROLE_ID = IDs.roles.HighStaff;
+const HIGHSTAFF_ROLE_ID = IDs.roles.Admin;
 const SUPPORT_TICKET_STAFF_ROLE_IDS = [
   IDs.roles.Founder,
   IDs.roles.Manager,
   IDs.roles.Admin,
   IDs.roles.Director,
-  IDs.roles.HighStaff,
   IDs.roles.SeniorModerator,
   IDs.roles.Mod,
   IDs.roles.Helper,
@@ -26,6 +25,23 @@ function hasStaffTicketRole(member?, ticketType?) {
   const type = String(ticketType || "")
     .trim()
     .toLowerCase();
+  if (type === "mc_report" || type === "mc_tags" || type === "mc_account" || type === "mc_password") {
+    try {
+      const { memberHasAnyRoleKey, memberIsHighStaffEligible } = require("../../../Vinili/Staff/utils/staffRoleHierarchy") as typeof import("../../../Vinili/Staff/utils/staffRoleHierarchy");
+      if (memberIsHighStaffEligible(member)) return true;
+      /* Custom tags, cambio account e reset password: solo high staff. */
+      if (type !== "mc_report") return false;
+      return memberHasAnyRoleKey(member, ["McHelper", "Helper", "Mod", "SeniorModerator", "Director"]);
+    } catch {
+      const highIds = [IDs.roles?.Founder, IDs.roles?.Manager, IDs.roles?.Admin].map((id?) => String(id || "").trim()).filter(Boolean);
+      if (highIds.some((id) => member.roles.cache.has(id))) return true;
+      if (type !== "mc_report") return false;
+      return ["McHelper", "Helper", "Mod", "SeniorModerator", "Director"].some((key) => {
+        const id = String(IDs.roles?.[key] || "").trim();
+        return Boolean(id && member.roles.cache.has(id));
+      });
+    }
+  }
     if (type === "perks") {
     return memberCanAccessPerksTicket(member);
   }
@@ -34,11 +50,13 @@ function hasStaffTicketRole(member?, ticketType?) {
   }
   if (type === "high" || type === "highstaff") {
     try {
-      const { memberHasConfiguredRole, memberHasRoleId } = require("../../../Vinili/Staff/utils/staffRoleHierarchy") as typeof import("../../../Vinili/Staff/utils/staffRoleHierarchy");
-      if (memberHasConfiguredRole(member, "HighStaff")) return true;
-      return Boolean(HIGHSTAFF_ROLE_ID && memberHasRoleId(member, HIGHSTAFF_ROLE_ID));
+      const { memberIsHighStaffEligible } = require("../../../Vinili/Staff/utils/staffRoleHierarchy") as typeof import("../../../Vinili/Staff/utils/staffRoleHierarchy");
+      return memberIsHighStaffEligible(member);
     } catch {
-      return Boolean(HIGHSTAFF_ROLE_ID && member.roles.cache.has(HIGHSTAFF_ROLE_ID));
+      return [IDs.roles?.Founder, IDs.roles?.Manager, IDs.roles?.Admin]
+        .map((id?) => String(id || "").trim())
+        .filter(Boolean)
+        .some((id) => member.roles.cache.has(id));
     }
   }
   try {

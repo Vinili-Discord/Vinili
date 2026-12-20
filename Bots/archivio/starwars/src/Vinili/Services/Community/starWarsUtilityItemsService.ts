@@ -185,7 +185,17 @@ async function useStarWarsUtilityItem(
       ...(bank.buffs || {}),
       [iid]: { active: true, activatedAt: nowIso, expiresAt },
     };
-    await saveFactionBank(eventKey, wallet.factionId, bank);
+    const expectedUpdatedAt = bank.updatedAt || null;
+    const saved = await saveFactionBank(eventKey, wallet.factionId, bank, { expectedUpdatedAt });
+    if (!saved) {
+      return {
+        ok: false,
+        status: 409,
+        error: "bank_busy",
+        message: "Banca fazione occupata, riprova tra un attimo.",
+        wallet: await attachFactionArsenalToWallet(wallet, eventKey),
+      };
+    }
     return {
       ok: true,
       status: 200,

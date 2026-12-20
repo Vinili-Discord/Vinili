@@ -59,21 +59,24 @@ const SPECIAL_TYPE_FEATURE = Object.freeze({
   olocron: FEATURES.GAME_OLOCRON,
 });
 
-/** Minigames chat: 06:00 → 02:00 (overnight). */
+/** Minigames chat: 06:00 → 02:00 (overnight). Lo spawn non aspetta più l'attività in chat. */
 const SW_MINIGAME_WINDOW = Object.freeze({
   start: { hour: 6, minute: 0 },
   end: { hour: 2, minute: 0 },
 });
 
-/** Malus: 08:00 → 00:00. */
+/** Malus auto: fascia attiva 14:00 → 23:00 (mattina / notte morte). */
 const SW_MALUS_WINDOW = Object.freeze({
-  start: { hour: 8, minute: 0 },
-  end: { hour: 24, minute: 0 },
+  start: { hour: 14, minute: 0 },
+  end: { hour: 23, minute: 0 },
 });
 
 const SW_MINIGAME_INTERVAL_MS = 15 * 60 * 1000;
 const SW_MINIGAME_DURATION_MS = 3 * 60 * 1000;
 const SW_MALUS_INTERVAL_MS = 45 * 60 * 1000;
+
+/** Finestra messaggi recenti per decidere se c’è abbastanza vita in chat. */
+const SW_SPAWN_ACTIVITY_WINDOW_MS = 12 * 60 * 1000;
 
 /** Art CDN per embed classici SW che altrimenti restano senza immagine. */
 const SW_CLASSIC_ART_CDN = "https://cdn.viniliecaffe.it/images/starwars";
@@ -312,6 +315,196 @@ function isWithinStarWarsMalusHours(nowMs = Date.now()) {
   return isWithinRomeWindow(new Date(nowMs), SW_MALUS_WINDOW.start, SW_MALUS_WINDOW.end);
 }
 
+/**
+ * Soglie chat SW: messaggi di smistati nella finestra + almeno N autori unici
+ * + entrambe le fazioni. Picco un po’ più basso, notte più alta.
+ */
+function getStarWarsSpawnActivityPolicy(nowMs = Date.now()) {
+  const { hour } = getRomeParts(nowMs);
+  if (hour >= 14 && hour < 23) {
+    return {
+      band: "peak",
+      windowMs: SW_SPAWN_ACTIVITY_WINDOW_MS,
+      minMessages: 12,
+      minUniqueUsers: 3,
+      requireBothFactions: true,
+    };
+  }
+  if (hour >= 23 || hour < 6) {
+    return {
+      band: "late",
+      windowMs: SW_SPAWN_ACTIVITY_WINDOW_MS,
+      minMessages: 18,
+      minUniqueUsers: 4,
+      requireBothFactions: true,
+    };
+  }
+  return {
+    band: "quiet",
+    windowMs: SW_SPAWN_ACTIVITY_WINDOW_MS,
+    minMessages: 14,
+    minUniqueUsers: 3,
+    requireBothFactions: true,
+  };
+}
+
+function factionSideFromMember(member?, repRoleId?, sepRoleId?) {
+  if (!member?.roles?.cache) return null;
+  if (repRoleId && member.roles.cache.has(repRoleId)) return "repubblica";
+  if (sepRoleId && member.roles.cache.has(sepRoleId)) return "separatisti";
+  return null;
+}
+
+async function resolveChatFactionSides(guildId?, userIds = [], already?) {
+  const present = {
+    repubblica: Boolean(already?.repubblica),
+    separatisti: Boolean(already?.separatisti),
+  };
+  const missing = (Array.isArray(userIds) ? userIds : []).map((u) => String(u || "").trim()).filter(Boolean);
+  if (!missing.length || (present.repubblica && present.separatisti)) return present;
+  try {
+    const { ActivityUserProfile } = require(__eventCoreVinili("Community/schemas/communitySchemas"));
+    const rows = await ActivityUserProfile.find({
+      guildId: String(guildId || "").trim(),
+      userId: { $in: missing },
+      "profile.events.starwars.factionId": { $in: ["repubblica", "separatisti", "ribellione", "impero", "nuova_repubblica", "nuovo_ordine"] },
+    })
+      .select({ userId: 1, "profile.events.starwars.factionId": 1 })
+      .lean()
+      .catch(() => []);
+    const left = new Set(["repubblica", "ribellione", "nuova_repubblica"]);
+    const right = new Set(["separatisti", "impero", "nuovo_ordine"]);
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const fid = String(row?.profile?.events?.starwars?.factionId || "")
+        .trim()
+        .toLowerCase();
+      if (left.has(fid)) present.repubblica = true;
+      if (right.has(fid)) present.separatisti = true;
+      if (present.repubblica && present.separatisti) break;
+    }
+  } catch (_) {}
+  return present;
+}
+
+/**
+ * Gate spawn SW (normali + speciali) e malus: min messaggi in chat + entrambe le fazioni
+ * solo tra utenti smistati che hanno scritto di recente (niente vocale, niente non smistati).
+ */
+async function assessStarWarsSpawnActivity(client?, cfg?) {
+  const policy = getStarWarsSpawnActivityPolicy();
+  const channelId = String(cfg?.channelId || "").trim();
+  if (!channelId) {
+    return { ok: false, reason: "no_channel", ...policy, count: 0, present: { repubblica: false, separatisti: false } };
+  }
+  const { getRecentActivityUserIds, getRecentActivityStatsForUsers } = require(__eventCoreVinili(
+    "Minigames/services/minigameActivity",
+  )) as typeof import("../../../../../../src/Vinili/Minigames/services/minigameActivity");
+  const { userIds: rawUserIds } = getRecentActivityUserIds(channelId, policy.windowMs);
+
+  const guildId = resolveMinigameGuildIdForStarWars(client, cfg?.guildId);
+  const guild = (guildId && client?.guilds?.cache?.get(guildId)) || null;
+  let repRoleId = "";
+  let sepRoleId = "";
+  try {
+    const { resolveFactionRoleByName } = require("../../Services/Community/starWarsFactionTestRoles") as typeof import("../../Services/Community/starWarsFactionTestRoles");
+    repRoleId = String(resolveFactionRoleByName(guild, "repubblica")?.id || "").trim();
+    sepRoleId = String(resolveFactionRoleByName(guild, "separatisti")?.id || "").trim();
+  } catch (_) {}
+
+  /* Solo smistati: ruolo fazione e/o factionId in DB. I non smistati non gonfiano il count. */
+  const sortedIds = new Set();
+  let present = { repubblica: false, separatisti: false };
+  for (const uid of rawUserIds) {
+    const member = guild?.members?.cache?.get(String(uid));
+    const side = factionSideFromMember(member, repRoleId, sepRoleId);
+    if (side) {
+      sortedIds.add(String(uid));
+      if (side === "repubblica") present.repubblica = true;
+      if (side === "separatisti") present.separatisti = true;
+    }
+  }
+  const unresolved = rawUserIds.filter((uid) => !sortedIds.has(String(uid)));
+  if (unresolved.length) {
+    const fromDb = await resolveChatFactionSides(guildId, unresolved, { repubblica: false, separatisti: false });
+    /* resolveChatFactionSides non restituisce gli id: rileggi chi ha factionId */
+    try {
+      const { ActivityUserProfile } = require(__eventCoreVinili("Community/schemas/communitySchemas"));
+      const rows = await ActivityUserProfile.find({
+        guildId: String(guildId || "").trim(),
+        userId: { $in: unresolved.map((u) => String(u || "").trim()).filter(Boolean) },
+        "profile.events.starwars.factionId": {
+          $in: ["repubblica", "separatisti", "ribellione", "impero", "nuova_repubblica", "nuovo_ordine"],
+        },
+      })
+        .select({ userId: 1, "profile.events.starwars.factionId": 1 })
+        .lean()
+        .catch(() => []);
+      const left = new Set(["repubblica", "ribellione", "nuova_repubblica"]);
+      const right = new Set(["separatisti", "impero", "nuovo_ordine"]);
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const uid = String(row?.userId || "").trim();
+        const fid = String(row?.profile?.events?.starwars?.factionId || "")
+          .trim()
+          .toLowerCase();
+        if (!uid || !fid) continue;
+        sortedIds.add(uid);
+        if (left.has(fid)) present.repubblica = true;
+        if (right.has(fid)) present.separatisti = true;
+      }
+    } catch (_) {
+      if (fromDb.repubblica) present.repubblica = true;
+      if (fromDb.separatisti) present.separatisti = true;
+    }
+  }
+
+  const stats = getRecentActivityStatsForUsers(channelId, policy.windowMs, sortedIds);
+  const userIds = stats.userIds || [...sortedIds];
+  const minUnique = Math.max(2, Math.floor(Number(policy.minUniqueUsers) || 2));
+  if (stats.count < policy.minMessages) {
+    return {
+      ok: false,
+      reason: "min_messages",
+      ...policy,
+      count: stats.count,
+      uniqueUsers: stats.uniqueUsers,
+      present,
+    };
+  }
+  if (stats.uniqueUsers < minUnique) {
+    return {
+      ok: false,
+      reason: "min_unique",
+      ...policy,
+      count: stats.count,
+      uniqueUsers: stats.uniqueUsers,
+      present,
+    };
+  }
+
+  if (policy.requireBothFactions && (!present.repubblica || !present.separatisti)) {
+    present = await resolveChatFactionSides(guildId, userIds, present);
+  }
+
+  if (policy.requireBothFactions && (!present.repubblica || !present.separatisti)) {
+    return {
+      ok: false,
+      reason: "factions",
+      ...policy,
+      count: stats.count,
+      uniqueUsers: stats.uniqueUsers,
+      present,
+    };
+  }
+  return {
+    ok: true,
+    reason: "ok",
+    ...policy,
+    count: stats.count,
+    uniqueUsers: stats.uniqueUsers,
+    present,
+  };
+}
+
 export = {
   STAR_WARS_EXCLUSIVE_GAME_TYPES,
   STAR_WARS_CUSTOM_GAME_TYPES,
@@ -347,4 +540,7 @@ export = {
   isWithinRomeWindow,
   isWithinStarWarsMinigameHours,
   isWithinStarWarsMalusHours,
+  SW_SPAWN_ACTIVITY_WINDOW_MS,
+  getStarWarsSpawnActivityPolicy,
+  assessStarWarsSpawnActivity,
 };

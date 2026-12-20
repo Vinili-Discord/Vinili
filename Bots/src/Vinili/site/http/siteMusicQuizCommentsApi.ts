@@ -3,6 +3,8 @@ const { requireMusicQuizHighStaff, musicQuizViewer, sendAuthError } =
   require("./siteMusicQuizAuth") as typeof import("./siteMusicQuizAuth");
 const { SiteDocument, SITE_DOCUMENT_TYPE } =
   require("../../Community/schemas/communitySchemas") as typeof import("../../Community/schemas/communitySchemas");
+const { broadcastSiteMusicQuizChanged } =
+  require("../suggestions/siteSuggestionsBroadcast") as typeof import("../suggestions/siteSuggestionsBroadcast");
 
 function mapComments(pack: any) {
   const comments = Array.isArray(pack?.comments) ? pack.comments : [];
@@ -62,6 +64,7 @@ async function handleMusicQuizCommentsPost(client?, req?, res?) {
       (pack as any).comments = (pack as any).comments.slice(-200);
     }
     await pack.save();
+    broadcastSiteMusicQuizChanged("comments");
     return res.json({ ok: true, comments: mapComments(pack.toObject ? pack.toObject() : pack) });
   } catch (err: any) {
     return res.status(500).json({ ok: false, error: "comments_error" });

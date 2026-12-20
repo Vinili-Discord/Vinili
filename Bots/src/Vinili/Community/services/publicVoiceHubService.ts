@@ -227,11 +227,6 @@ async function handlePublicVoiceHubJoin(oldState?, newState?, client?) {
       const spawnName = `${resolveHubSpawnBaseName(freshHub)}${toSuperscriptNumber(nextIndex, MIN_SUFFIX_DIGITS)}`;
 
       if (!(await memberStillInVoiceChannelResolved(member, joinedId, guild))) {
-        global.logger?.warn?.(
-          "[publicVoiceHub] skip create: user left lobby before create",
-          uid,
-          freshHub?.name || joinedId,
-        );
         return;
       }
 

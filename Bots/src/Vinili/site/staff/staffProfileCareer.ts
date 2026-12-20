@@ -56,15 +56,28 @@ function roleNameFromId(guild?, roleIdOrName?) {
     return stripDiscordDecorations(raw) || raw;
   }
   const canonical = resolveCanonicalRoleId(raw);
-  const live =
-    guild?.roles?.cache?.get(canonical)?.name || guild?.roles?.cache?.get(raw)?.name;
+  let live = guild?.roles?.cache?.get(canonical)?.name || guild?.roles?.cache?.get(raw)?.name;
+  if (!live) {
+    try {
+      const { remapRoleIdForward } = require("../../Config/emergencyRoleIdRemap") as typeof import("../../Config/emergencyRoleIdRemap");
+      const remapped = String(remapRoleIdForward(raw) || "").trim();
+      if (remapped && remapped !== raw) {
+        live = guild?.roles?.cache?.get(remapped)?.name || null;
+        if (!live) {
+          const keyFromRemap = roleKeyFromId(remapped);
+          if (keyFromRemap) return humanizeRoleKey(keyFromRemap) || "Ruolo precedente";
+        }
+      }
+    } catch (_) {}
+  }
   if (live) return stripDiscordDecorations(live) || live;
   const key = roleKeyFromId(canonical) || roleKeyFromId(raw);
   if (key) {
     const label = humanizeRoleKey(key);
-    return label || raw;
+    return label || "Ruolo precedente";
   }
-  return raw;
+  /* Snowflake orfano (ruolo ricreato / senza remap): mai mostrare l’ID grezzo. */
+  return "Ruolo precedente";
 }
 
 function normalizeCareerRoleToken(value?) {
@@ -75,13 +88,28 @@ function normalizeCareerRoleToken(value?) {
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
   if (!s) return "";
+  /* Label UI per snowflake orfano: non è “fuori ladder” (Member), altrimenti la scala riparte e perde gli step. */
+  if (s === "ruolo precedente" || s === "unknown staff role") return "unknown staff role";
   if (/^\d{16,22}$/.test(s)) {
-    const key = roleKeyFromId(s);
+    let key = roleKeyFromId(s);
+    if (!key) {
+      try {
+        const { remapRoleIdForward } = require("../../Config/emergencyRoleIdRemap") as typeof import("../../Config/emergencyRoleIdRemap");
+        const remapped = String(remapRoleIdForward(s) || "").trim();
+        if (remapped && remapped !== s) key = roleKeyFromId(remapped);
+      } catch (_) {}
+    }
     if (key) {
       s = humanizeRoleKey(key).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    } else {
+      /* Snowflake orfano: resta in ladder così Helper→…→Admin non viene tagliato. */
+      return "unknown staff role";
     }
   }
   const aliases = {
+    staff: "staff",
+    "discord staff": "staff",
+    staffer: "staff",
     mod: "moderator",
     mods: "moderator",
     moderator: "moderator",
@@ -98,6 +126,8 @@ function normalizeCareerRoleToken(value?) {
     manager: "manager",
     founder: "founder",
     member: "member",
+    "ruolo precedente": "unknown staff role",
+    "unknown staff role": "unknown staff role",
   };
   if (aliases[s]) return aliases[s];
   if (s.endsWith("s") && aliases[s.slice(0, -1)]) return aliases[s.slice(0, -1)];
@@ -129,6 +159,7 @@ function isOnStaffCareerLadder(token?) {
   if (!token) return false;
   if (token === "member" || token === "community" || token === "partner manager") return false;
   const ladder = new Set([
+    "staff",
     "helper",
     "moderator",
     "senior moderator",
@@ -136,6 +167,8 @@ function isOnStaffCareerLadder(token?) {
     "admin",
     "manager",
     "founder",
+    /* Ruolo ricreato / ID orfano: non spezzare la stint corrente. */
+    "unknown staff role",
   ]);
   return ladder.has(token);
 }
@@ -153,8 +186,8 @@ function isPexToPartnerManager(from?, to?) {
 }
 
 function isPexToHelper(from?, to?) {
-  /* Ultimo arrivo a Helper: Member→Helper o PM→Helper (non restare su Helper→Helper). */
-  return to === "helper" && from !== "helper";
+  /* Ultimo arrivo a Discord Staff (o legacy Helper). */
+  return (to === "staff" || to === "helper") && from !== "staff" && from !== "helper";
 }
 
 function rowCareerTokens(row?) {
@@ -361,7 +394,7 @@ function mergeStaffCareerHistoryRows(staffObj?, retentionRows?) {
   return fromStaff.concat(fromRetention).concat(fromTrack);
 }
 
-function serializeRolesHistory(guild?, staffObj?, limit = 20, opts: Record<string, any> = {}) {
+function serializeRolesHistory(guild?, staffObj?, limit = 40, opts: Record<string, any> = {}) {
   const stillActive = Boolean(opts.stillActive);
   const currentRole = opts.currentRole || "";
   const hist = mergeStaffCareerHistoryRows(staffObj, opts.retentionRows);

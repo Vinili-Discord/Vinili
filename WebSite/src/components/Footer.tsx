@@ -131,7 +131,7 @@ export function Footer() {
           <div
             className={cn(
               "grid flex-1 gap-x-4 gap-y-7 sm:gap-x-8 lg:gap-6",
-              eventoChrome ? "grid-cols-2 lg:grid-cols-2" : "grid-cols-2 lg:grid-cols-4",
+              eventoChrome ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2 lg:grid-cols-5",
             )}
           >
             {eventoChrome
@@ -206,6 +206,33 @@ export function Footer() {
                     </ul>
                   </div>
                 ))}
+            <div className="flex flex-col items-center text-center">
+              <h3 className="flex items-center justify-center gap-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-sand/80 sm:text-xs sm:tracking-[0.25em]">
+                <NavIcon labelKey="nav.info" className="size-3 shrink-0 opacity-80 sm:size-3.5" />
+                <span className="truncate">{t("nav.info")}</span>
+              </h3>
+              <ul className="mt-3 flex flex-col items-center space-y-2 sm:mt-4 sm:space-y-2.5">
+                {LEGAL.map((l) => {
+                  if (l.href.includes("/status")) {
+                    return (
+                      <li key={l.href}>
+                        <FooterStatusLink active={pathActive(pathname, l.href)} />
+                      </li>
+                    );
+                  }
+                  return (
+                    <li key={l.href}>
+                      <SmartLink
+                        href={l.href}
+                        className={cn(footerUnderlineClass(pathActive(pathname, l.href)), "text-[0.8rem] text-crema/80 sm:text-sm")}
+                      >
+                        {t(l.labelKey)}
+                      </SmartLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </div>
         </div>
       </div>
@@ -214,24 +241,6 @@ export function Footer() {
         <SmartLink href={COPYRIGHT_HREF} className={footerUnderlineClass(pathActive(pathname, COPYRIGHT_HREF))}>
           {t("footer.copy", { year })}
         </SmartLink>
-        <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-x-5">
-          {LEGAL.map((l) => {
-            if (l.href.includes("/status")) {
-              return (
-                <li key={l.href}>
-                  <FooterStatusLink active={pathActive(pathname, l.href)} />
-                </li>
-              );
-            }
-            return (
-              <li key={l.href}>
-                <SmartLink href={l.href} className={footerUnderlineClass(pathActive(pathname, l.href))}>
-                  {t(l.labelKey)}
-                </SmartLink>
-              </li>
-            );
-          })}
-        </ul>
       </div>
     </footer>
   );

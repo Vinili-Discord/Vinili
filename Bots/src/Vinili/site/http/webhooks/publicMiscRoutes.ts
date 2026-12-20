@@ -78,6 +78,12 @@ function mountPublicMiscWebhookRoutes(app?, client?) {
     app.get("/webhooks/site-shop-order/:orderId", (req?, res?) => handleShopOrderGet(client, req, res));
     app.post("/webhooks/site-shop-order/:orderId/opened", (req?, res?) => handleShopOrderOpenedPost(client, req, res));
     app.get("/webhooks/site-shop-member-search", (req?, res?) => handleShopMemberSearchGet(client, req, res));
+    const {
+      handleGiftcardPreviewPost,
+      handleMyGiftcardsGet,
+    } = require("../../shop/siteMcGiftcardsApi") as typeof import("../../shop/siteMcGiftcardsApi");
+    app.post("/webhooks/site-shop-giftcard-preview", (req?, res?) => handleGiftcardPreviewPost(client, req, res));
+    app.get("/webhooks/site-shop-giftcards/mine", (req?, res?) => handleMyGiftcardsGet(client, req, res));
   }
 }
 

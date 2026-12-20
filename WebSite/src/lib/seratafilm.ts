@@ -54,15 +54,15 @@ export const SERATA_EVENT: SerataEvent = {
   recurring: { weekday: 6, hour: 21, minute: 0 },
   /** Vuoto = sabato 21:00 Europe/Rome (recurring). Imposta ISO solo per una data fissa. */
   overrideIso: "",
-  filmTitle: "Star Wars: Una nuova speranza",
+  filmTitle: "Star Wars: Il ritorno dello Jedi",
   nextFilmTitle: "",
   filmSynopsis:
-    "Luke Skywalker lascia Tatooine, si unisce alla Ribellione e, con Han Solo e la Principessa Leia, affronta l’Impero per distruggere la Morte Nera.",
+    "Luke affronta Vader e l’Imperatore mentre i Ribelli attaccano la nuova Morte Nera. Redenzione, sacrificio e la fine della Guerra Civile Galattica.",
 };
 
 /** Locandina default (sabato ricorrente) — CDN (`vc-media`). */
 export const FILM_POSTER =
-  "https://cdn.vinili.xyz/images/starwars/posters/una-nuova-speranza.jpg?v=20261128sw1";
+  "https://cdn.vinili.xyz/images/starwars/posters/il-ritorno-dello-jedi.jpg?v=20261128sw1";
 
 const POSTER_V = "20261128mia1";
 
@@ -235,7 +235,7 @@ export function isSerataSwScheduleLive(now = Date.now()): boolean {
 export const CREDITS_SKIP = {
   enabled: true,
   /** Fallback temporale se il detector frame non può leggere (CORS) o non conferma. */
-  fromEndSeconds: 5 * 60,
+  fromEndSeconds: 4 * 60,
   label: "Salta titoli di coda",
 } as const;
 

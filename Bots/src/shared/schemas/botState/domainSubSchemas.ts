@@ -62,6 +62,10 @@ const minigameStateEmbedSchema = new Schema(
     helperId: { type: String, default: null },
     hogwartsPodium: { type: String, default: null },
     hogwartsUnsortedWinners: { type: String, default: null },
+    /* Evento SW: chi ha risposto e quali messaggi cancellare se il round resta irrisolto. */
+    swAttemptUserIds: { type: [String], default: undefined },
+    swAttemptMessages: { type: [String], default: undefined },
+    swHintMessages: { type: [String], default: undefined },
   },
   { timestamps: true },
 );

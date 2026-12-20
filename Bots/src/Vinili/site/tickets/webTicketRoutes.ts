@@ -9,6 +9,7 @@ function mountWebTicketRoutes(app?, client?, ctx: Record<string, any> = {}) {
     handleSiteWebTicketsListGet,
     handleSiteWebTicketsCreatePost,
     handleSiteWebTicketsShopOrderConfirmPost,
+    handleSiteWebTicketsPerkConfirmPost,
     handleSiteWebTicketsDetailGet,
     handleSiteWebTicketsMessagePost,
     handleSiteWebTicketsMessagePatch,
@@ -126,6 +127,14 @@ function mountWebTicketRoutes(app?, client?, ctx: Record<string, any> = {}) {
       return await handleSiteWebTicketsShopOrderConfirmPost(client, req, res);
     } catch (err) {
       global.logger?.error?.("[WEBHOOK] site-web-tickets shop-order confirm:", err);
+      return res.status(500).json({ ok: false, error: "internal", message: "Errore interno. Riprova tra poco." });
+    }
+  });
+  app.post("/webhooks/site-web-tickets/:ticketId/perk-request/confirm", async (req?, res?) => {
+    try {
+      return await handleSiteWebTicketsPerkConfirmPost(client, req, res);
+    } catch (err) {
+      global.logger?.error?.("[WEBHOOK] site-web-tickets perk confirm:", err);
       return res.status(500).json({ ok: false, error: "internal", message: "Errore interno. Riprova tra poco." });
     }
   });

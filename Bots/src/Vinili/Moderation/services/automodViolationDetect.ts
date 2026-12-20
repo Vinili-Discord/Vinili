@@ -44,6 +44,25 @@ const {
   countZalgo,
   detectAsciiArtOrBinary,
 } = require("./automodDetect") as typeof import("./automodDetect");
+const { isIsraelFlagDeleteOnlyMatch } = require("../utils/automodHateSpeechMatch") as typeof import("../utils/automodHateSpeechMatch");
+
+function hateSpeechViolation(match?, heat?) {
+  if (isIsraelFlagDeleteOnlyMatch(match)) {
+    return {
+      key: "israel_flag",
+      heat: 0,
+      info: "blocked israel flag",
+    };
+  }
+  return {
+    key: "word_blacklist",
+    heat,
+    info:
+      match?.term && match?.source
+        ? `racist list (${match.source}: ${match.term})`
+        : "racist list",
+  };
+}
 
 /* deps: soglie/runtime da automodMessagePipeline.getDetectViolationDeps (niente export type: rompe export= con esbuild CJS) */
 async function detectViolations(message?, state?, profile?, deps?) {
@@ -64,17 +83,15 @@ async function detectViolations(message?, state?, profile?, deps?) {
   if (profile?.hateSpeechOnly === true) {
     const hateMatch = findBlacklistedWordMatch(moderationContent);
     if (hateMatch) {
-      violations.push({
-        key: "word_blacklist",
-        heat: profileHeat(
-          deps.percentToHeat(TEXT_RULES.wordBlacklist.heat),
-          "wordBlacklist",
+      violations.push(
+        hateSpeechViolation(
+          hateMatch,
+          profileHeat(
+            deps.percentToHeat(TEXT_RULES.wordBlacklist.heat),
+            "wordBlacklist",
+          ),
         ),
-        info:
-          hateMatch.term && hateMatch.source
-            ? `racist list (${hateMatch.source}: ${hateMatch.term})`
-            : "racist list",
-      });
+      );
     }
     return violations;
   }
@@ -387,17 +404,15 @@ async function detectViolations(message?, state?, profile?, deps?) {
     ? null
     : findBlacklistedWordMatch(moderationContent);
   if (wordBlacklistMatch) {
-    violations.push({
-      key: "word_blacklist",
-      heat: profileHeat(
-        deps.percentToHeat(TEXT_RULES.wordBlacklist.heat),
-        "wordBlacklist",
+    violations.push(
+      hateSpeechViolation(
+        wordBlacklistMatch,
+        profileHeat(
+          deps.percentToHeat(TEXT_RULES.wordBlacklist.heat),
+          "wordBlacklist",
+        ),
       ),
-      info:
-        wordBlacklistMatch.term && wordBlacklistMatch.source
-          ? `racist list (${wordBlacklistMatch.source}: ${wordBlacklistMatch.term})`
-          : "racist list",
-    });
+    );
   }
 
   if (

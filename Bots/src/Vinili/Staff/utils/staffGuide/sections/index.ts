@@ -6,11 +6,8 @@ const pause = require("./pause") as typeof import("./pause");
 const lineeguida = require("./lineeguida") as typeof import("./lineeguida");
 const comandi = require("./comandi") as typeof import("./comandi");
 const valutazioni = require("./valutazioni") as typeof import("./valutazioni");
-const pex = require("./pex") as typeof import("./pex");
 const warnstaff = require("./warnstaff") as typeof import("./warnstaff");
-const guidapartners = require("./guidapartners") as typeof import("./guidapartners");
 const guidabloggers = require("./guidabloggers") as typeof import("./guidabloggers");
-const guidamiddle = require("./guidamiddle") as typeof import("./guidamiddle");
 
 const SECTION_BUILDERS = {
   ...regolamento,
@@ -21,11 +18,8 @@ const SECTION_BUILDERS = {
   ...lineeguida,
   ...comandi,
   ...valutazioni,
-  ...pex,
   ...warnstaff,
-  ...guidapartners,
   ...guidabloggers,
-  ...guidamiddle,
 };
 
 function buildStaffGuideSectionMarkdown(sectionId?) {

@@ -43,7 +43,7 @@ function botHonorsMusicAlwaysOn(profile = hooks.profile) {
 function resolveMusicBotFolder(profile = hooks.profile) {
   const p = String(profile || "").trim().toLowerCase();
   if (p === "groove") return "Groove";
-  if (p === "coffee") return "Caffè";
+  if (p === "coffee") return "Console";
   return "Vinili";
 }
 

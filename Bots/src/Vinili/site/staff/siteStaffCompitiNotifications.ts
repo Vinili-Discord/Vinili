@@ -82,7 +82,7 @@ async function notifyCompitiApproved(opts: Record<string, any> = {}) {
   await clearCompitiSubmitNotifs(guild, weekKey, workerUserId);
   return notifyUsers(guild, [workerUserId], {
     title: "Compito approvato",
-    body: `${reviewerName} ha confermato «${taskLabel}» (${weekKey}). Valutazione positiva registrata.`,
+    body: `${reviewerName} ha confermato «${taskLabel}» (${weekKey}). Valutazione positiva se hai anche superato i limiti almeno del doppio.`,
     kind: STAFF_KIND,
     channel: "inbox",
     openUrl: OPEN_URL,
@@ -112,7 +112,7 @@ async function notifyCompitiRejected(opts: Record<string, any> = {}) {
   } else if (skipNegative) {
     body = `${reviewerName} ha rifiutato «${taskLabel}» (${weekKey}). Settimana chiusa senza valutazione negativa.`;
   } else {
-    body = `${reviewerName} ha rifiutato «${taskLabel}» (${weekKey}). Settimana chiusa: valutazione negativa.`;
+    body = `${reviewerName} ha rifiutato «${taskLabel}» (${weekKey}). Settimana chiusa: valutazione negativa solo se mancano anche i limiti settimanali.`;
   }
   return notifyUsers(guild, [workerUserId], {
     title: softRetry ? "Compito da rifare" : "Compito rifiutato",
@@ -137,7 +137,7 @@ async function notifyCompitiMissed(opts: Record<string, any> = {}) {
     title: "Compito non completato",
     body: skipNegative
       ? `Non hai completato il compito settimanale (${weekKey}) entro domenica ore 18. Nessuna valutazione negativa (settimana soft launch).`
-      : `Non hai completato il compito settimanale (${weekKey}) entro domenica ore 18. Valutazione negativa applicata.`,
+      : `Non hai completato il compito settimanale (${weekKey}) entro domenica ore 18. Valutazione negativa solo se mancano anche i limiti settimanali.`,
     kind: STAFF_KIND,
     channel: "inbox",
     openUrl: OPEN_URL,
@@ -176,7 +176,9 @@ async function notifyCompitiAutoNotReached(opts: Record<string, any> = {}) {
   return notifyUsers(guild, [workerUserId], {
     title: "Compito non raggiunto",
     body: `«${String(opts.taskLabel || "compito").trim()}» (${weekKey}) non è stato raggiunto${detail ? ` (${detail})` : ""}. ${
-      opts.skipNegative ? "Nessuna valutazione negativa." : "Valutazione negativa applicata."
+      opts.skipNegative
+        ? "Nessuna valutazione negativa."
+        : "Valutazione negativa solo se mancano anche i limiti settimanali."
     }`,
     kind: STAFF_KIND,
     channel: "inbox",

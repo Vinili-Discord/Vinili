@@ -104,6 +104,10 @@ async function execute(interaction?, client?) {
       return true;
     }
     if (parsed.action === "accept") {
+      if (uid !== String(session.opponentId || "")) {
+        await replyPrivate(interaction, "<a:V_Cross:1482532424570376253> Solo l'avversario sfidato può accettare.");
+        return true;
+      }
       if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
       const out = await acceptPvpChallenge(client, interaction, session, cfg);
       if (!out.ok) {
@@ -115,6 +119,10 @@ async function execute(interaction?, client?) {
       return true;
     }
     if (parsed.action === "decline") {
+      if (uid !== String(session.opponentId || "")) {
+        await replyPrivate(interaction, "<a:V_Cross:1482532424570376253> Solo l'avversario può rifiutare la sfida.");
+        return true;
+      }
       if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
       const out = await declinePvpChallenge(interaction, session);
       if (!out.ok) {
@@ -125,6 +133,10 @@ async function execute(interaction?, client?) {
       return true;
     }
     if (parsed.action === "cancel") {
+      if (uid !== String(session.ownerId || "")) {
+        await replyPrivate(interaction, "<a:V_Cross:1482532424570376253> Solo chi ha lanciato la sfida può annullarla.");
+        return true;
+      }
       if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
       const out = await cancelPvpChallenge(interaction, session);
       if (!out.ok) {

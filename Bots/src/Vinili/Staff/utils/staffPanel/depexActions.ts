@@ -93,7 +93,7 @@ async function runProfileStaffDepex(guild?, client?, targetUser?, actorUser?, re
       return {
         ok: false,
         message:
-          `${E.VC_Attention} Nessun ruolo sulla scala staff (Helper→Founder) da depexare. Usa **Depex → Partner Manager** se ha solo PM.`,
+          `${E.VC_Attention} Nessun ruolo sulla scala staff (Staff→Founder) da depexare. Usa **Depex → Partner Manager** se ha solo PM.`,
       };
     }
     if (!member.roles.cache.has(ladderRole)) {
@@ -187,7 +187,6 @@ function actorIsHighStaffOrAbove(member?) {
     IDs.roles.Manager,
     IDs.roles.Admin,
     IDs.roles.Director,
-    IDs.roles.HighStaff,
   ].filter(Boolean);
   return allowRoles.some((roleId?) => cache.has(roleId));
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Disc3, LogIn, RotateCcw, Trophy } from "lucide-react";
 import { StaffCardView } from "@/components/staffcard/StaffCardView";
-import { loadStaffAccess, type StaffAccess } from "@/lib/staff";
+import { loadStaffAccess, PARTNER_MANAGER_PROGRAM_ENABLED, type StaffAccess } from "@/lib/staff";
 import { useAuth } from "@/lib/auth";
 import { guildProfileAsData, isUserId, loadGuildProfile, loadProfile, loadProfileGuilds, type GuildProfile, type ProfileGuild, type ProfileResult } from "@/lib/profile";
 import { ServerSwitcher } from "./ServerSwitcher";
@@ -18,8 +18,16 @@ import { BotPrefsCard } from "./BotPrefsCard";
 import { Tracklist } from "./Tracklist";
 import { ActivityRings } from "./ActivityRings";
 
-// ruoli che aprono la scheda operativa: Founder, Manager, Director, High Staff, Staff, Partner Manager, Blogger
-const STAFF_ROLE_IDS = new Set(["1442568886988963923", "1521562607339704442", "1502322782602530977", "1544831228690046976", "1442568910070349985", "1544831242510270464", "1557507157899878533"]);
+// ruoli che aprono la scheda operativa: Founder, Manager, Admin, Director, Staff, Blogger (+ PM se programma attivo)
+const STAFF_ROLE_IDS = new Set([
+  "1442568886988963923",
+  "1521562607339704442",
+  "1442568893435478097",
+  "1502322782602530977",
+  "1442568910070349985",
+  ...(PARTNER_MANAGER_PROGRAM_ENABLED ? (["1544831242510270464"] as const) : []),
+  "1557507157899878533",
+]);
 const BLOGGER_ROLE_ID = "1557507157899878533";
 function Message({ icon, title, text, children }: { icon: React.ReactNode; title: string; text: string; children?: React.ReactNode }) {
   return (
@@ -170,8 +178,8 @@ export function ProfileView() {
         </>
       );
     const gd = gp.r.data;
-    /* Partner Manager di quel server: tab Staff con le statistiche di +profile */
-    const pmTab = gd.isPartnerManager && Boolean(token);
+    /* Partner Manager: tab Staff con le statistiche di +profile (programma archiviato sul main). */
+    const pmTab = PARTNER_MANAGER_PROGRAM_ENABLED && gd.isPartnerManager && Boolean(token);
     const goGuildTab = (t: "community" | "staff", uid = id) => router.push(`/user/?id=${uid}&g=${guildSel}${t === "staff" ? "&tab=staff" : ""}`, { scroll: false });
     return (
       <>

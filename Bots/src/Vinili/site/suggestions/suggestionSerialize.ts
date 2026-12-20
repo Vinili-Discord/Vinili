@@ -2,7 +2,7 @@
 const mongoose = require("mongoose") as typeof import("mongoose");
 const { signDiscussionImageUrls } = require("../../site/http/siteDiscussionImages") as typeof import("../../site/http/siteDiscussionImages");
 const { suggestionTopicTagOf, suggestionBoardOf, scrubDiscordDefaultAvatarUrl, avatarHashFromDiscordUrl, normalizeSuggestionKind } = require("./suggestionFields") as typeof import("./suggestionFields");
-const { withSuggestionFileAccessToken } = require("./suggestionFiles") as typeof import("./suggestionFiles");
+const { withSuggestionFileAccessToken, signedSuggestionFileUrl } = require("./suggestionFiles") as typeof import("./suggestionFiles");
 
 const LIST_COMMENT_CAP = 24;
 
@@ -42,8 +42,11 @@ function serializeSuggestion(doc?, viewerUserId?, opts: Record<string, any> = {}
   const upList = Array.isArray(doc.upvoterUserIds) ? doc.upvoterUserIds.map((x?) => String(x)) : [];
   const downList = Array.isArray(doc.downvoterUserIds) ? doc.downvoterUserIds.map((x?) => String(x)) : [];
   const vid = String(viewerUserId || "").trim();
+  const bug = normalizeSuggestionKind(doc.feedbackKind) === "bug";
   const images = Array.isArray(doc.imageUrls)
-    ? doc.imageUrls.map((u?) => withSuggestionFileAccessToken(String(doc._id || ""), u)).filter(Boolean)
+    ? doc.imageUrls
+        .map((u?) => (bug ? signedSuggestionFileUrl(String(doc._id || ""), u) : withSuggestionFileAccessToken(String(doc._id || ""), u)))
+        .filter(Boolean)
     : [];
   return {
     id: String(doc._id),

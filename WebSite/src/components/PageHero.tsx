@@ -42,9 +42,10 @@ export function PageHero({
   const isEvento = tone === "evento";
   return (
     <section
+      data-compact={compact ? "" : undefined}
       className={
         compact
-          ? "vc-page-hero relative isolate overflow-x-hidden pb-6 pt-28 sm:pb-8 sm:pt-32"
+          ? "vc-page-hero relative isolate overflow-x-hidden pb-4 pt-24 sm:pb-5 sm:pt-28"
           : "vc-page-hero relative isolate overflow-x-hidden pb-20 pt-36 sm:pb-28 sm:pt-44"
       }
     >

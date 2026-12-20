@@ -455,9 +455,9 @@ function memberCanForceDeleteBoardItem(member?, guildId?, kind?) {
   }
   try {
     const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
-    const highStaffId = String(IDs.roles?.HighStaff || "").trim();
+    const { memberIsHighStaffEligible } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
     const directorId = String(IDs.roles?.Director || "").trim();
-    if (highStaffId && member.roles?.cache?.has(highStaffId)) return true;
+    if (memberIsHighStaffEligible(member)) return true;
     if (directorId && member.roles?.cache?.has(directorId)) return true;
   } catch {
     /* ignore */

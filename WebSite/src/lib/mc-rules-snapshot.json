@@ -1,0 +1,159 @@
+{
+  "ok": true,
+  "disclaimer": "Lo staff può adattare sanzioni e regole al caso concreto. Entrando su mc.vinili.xyz accetti questo regolamento e le decisioni dello staff.",
+  "categories": [
+    { "id": "generale", "label": "Generali", "icon": "shield" },
+    { "id": "chat", "label": "Chat e rispetto", "icon": "comments" },
+    { "id": "gameplay", "label": "Gameplay", "icon": "warning" },
+    { "id": "mondo", "label": "Mondo e costruzioni", "icon": "users" },
+    { "id": "economia", "label": "Economia e scambi", "icon": "bullhorn" },
+    { "id": "staff", "label": "Staff e sanzioni", "icon": "balance-scale" }
+  ],
+  "rules": [
+    {
+      "id": "1.1",
+      "category": "generale",
+      "tag": "Generale",
+      "title": "Rispetto delle regole e delle decisioni",
+      "body": "Giocare su Vinili Survival RPG implica accettare questo regolamento e le decisioni dello staff. In dubbio chiedi in chat o apri un ticket/appello sul sito.",
+      "icon": "shield"
+    },
+    {
+      "id": "1.2",
+      "category": "generale",
+      "tag": "Generale",
+      "title": "Account e responsabilità",
+      "body": "Sei responsabile di tutto ciò che avviene dal tuo account. Condividere l’account, venderlo o farlo usare ad altri non esonera dalle sanzioni.",
+      "icon": "lock"
+    },
+    {
+      "id": "1.3",
+      "category": "generale",
+      "tag": "Generale",
+      "title": "Bug, glitch e reporting",
+      "body": "Se trovi un bug o un exploit segnalalo allo staff. Usarlo a proprio vantaggio (dupe, softlock economy, bypass) è vietato e sanzionato.",
+      "icon": "warning"
+    },
+    {
+      "id": "2.1",
+      "category": "chat",
+      "tag": "Chat",
+      "title": "Rispetto in chat e messaggi privati",
+      "body": "Niente insulti gratuiti, discriminazione, minacce, doxing o contenuti NSFW. Flood, spam e wall of text intasano la chat: evita.",
+      "icon": "comments"
+    },
+    {
+      "id": "2.2",
+      "category": "chat",
+      "tag": "Chat",
+      "title": "Pubblicità e link",
+      "body": "Niente autopromozione di altri server, shop esterni o link sospetti senza permesso staff. I link scam o malware = ban.",
+      "icon": "link"
+    },
+    {
+      "id": "2.3",
+      "category": "chat",
+      "tag": "Chat",
+      "title": "Inglese e italiano",
+      "body": "La chat principale è in italiano. Messaggi in altre lingue ok se non disturbano; lo spam di caratteri inutili no.",
+      "icon": "align-left"
+    },
+    {
+      "id": "3.1",
+      "category": "gameplay",
+      "tag": "Gameplay",
+      "title": "Cheat e client illegali",
+      "body": "Vietati X-Ray, fly, killaura, autoclicker abusivi, hacked client e qualsiasi mod che dia vantaggio sleale. Sono ammessi solo client e mod autorizzati dallo staff.",
+      "icon": "ban"
+    },
+    {
+      "id": "3.2",
+      "category": "gameplay",
+      "tag": "Gameplay",
+      "title": "Macro, AFK farm abusive e bot",
+      "body": "Farm AFK e automazioni devono rispettare i limiti del server. Bot, script e macro che simulano un giocatore reale sono vietati.",
+      "icon": "refresh"
+    },
+    {
+      "id": "3.3",
+      "category": "gameplay",
+      "tag": "Gameplay",
+      "title": "PvP e combat logging",
+      "body": "Nelle zone PvP valgono le regole del mondo/evento. Uscire di proposito durante un combattimento (combat log) è sanzionabile.",
+      "icon": "warning"
+    },
+    {
+      "id": "4.1",
+      "category": "mondo",
+      "tag": "Mondo",
+      "title": "Grief e furto",
+      "body": "Distruggere, modificare o rubare costruzioni/item altrui senza permesso è vietato (salvo meccaniche PvP/raid esplicitamente previste).",
+      "icon": "ban"
+    },
+    {
+      "id": "4.2",
+      "category": "mondo",
+      "tag": "Mondo",
+      "title": "Claim e spazio altrui",
+      "body": "Rispetta claim, plot e aree protette. Costruire a ridosso di basi altrui per bloccarle o disturbarle non è accettato.",
+      "icon": "users"
+    },
+    {
+      "id": "4.3",
+      "category": "mondo",
+      "tag": "Mondo",
+      "title": "Lag machine e costruzioni tossiche",
+      "body": "Niente macchine o build fatte per far lagare il server o disturbare gli altri. Lo staff può rimuoverle senza preavviso.",
+      "icon": "eye-slash"
+    },
+    {
+      "id": "5.1",
+      "category": "economia",
+      "tag": "Economia",
+      "title": "Scambi e truffe",
+      "body": "Truffare giocatori (scambi falsi, bait, item non concordati) è vietato. Documenta gli scambi importanti se serve uno staff.",
+      "icon": "bullhorn"
+    },
+    {
+      "id": "5.2",
+      "category": "economia",
+      "tag": "Economia",
+      "title": "Shop e prezzi",
+      "body": "Gli shop devono essere chiari. Exploit su shop, NPC o marketplace vanno segnalati, non abusati.",
+      "icon": "balance-scale"
+    },
+    {
+      "id": "5.3",
+      "category": "economia",
+      "tag": "Economia",
+      "title": "Donazioni e vantaggi real-money",
+      "body": "I pack del negozio ufficiale sono l’unico canale real-money. Vietato vendere item/account/valuta di gioco per soldi veri fuori dal store Vinili.",
+      "icon": "lock"
+    },
+    {
+      "id": "6.1",
+      "category": "staff",
+      "tag": "Staff",
+      "title": "Istruzioni dello staff",
+      "body": "Le richieste dello staff in game o su Discord vanno rispettate. Insultare o evadere lo staff peggiora la sanzione.",
+      "icon": "shield"
+    },
+    {
+      "id": "6.2",
+      "category": "staff",
+      "tag": "Staff",
+      "title": "Sanzioni e appelli",
+      "body": "Warn, mute, kick e ban dipendono da gravità e recidiva. Per contestare una sanzione usa la pagina Appelli sul sito Minecraft.",
+      "icon": "balance-scale",
+      "links": [{ "label": "Appelli Minecraft", "href": "/appelli/" }]
+    },
+    {
+      "id": "6.3",
+      "category": "staff",
+      "tag": "Staff",
+      "title": "Falsi report e metagaming",
+      "body": "Segnalazioni false o uso di info fuori gioco per vantaggio (metagaming tossico) sono sanzionabili.",
+      "icon": "warning"
+    }
+  ]
+}

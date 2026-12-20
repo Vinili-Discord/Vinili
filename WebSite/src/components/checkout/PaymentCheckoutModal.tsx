@@ -10,6 +10,7 @@ import { useActiveReferral } from "@/lib/useActiveReferral";
 import { buildPayPalMeUrl, formatEuroIt, PAYPAL_ME_BASE } from "@/lib/paypalCheckout";
 import { MAX_IMAGE_BYTES, MAX_IMAGES, createTicket, enablePush, loadMeta, pushIsOn } from "@/lib/tickets";
 import { createShopOrder, loadShopOrder, markShopOrderOpened, searchShopMembers, type ShopGiftBlocked, type ShopGiftUser, type ShopOrder } from "@/lib/shopOrder";
+import { previewGiftcards } from "@/lib/mcGiftcards";
 import { giftRequiredForTier, useSupporterShopInfo } from "@/lib/supporter-discount";
 import { imageToDataUrl } from "@/lib/feedback";
 import { page } from "@/lib/site";
@@ -18,7 +19,7 @@ import { DateTimeField, toLocalDateTime, turnstileGate } from "@/components/ui";
 import { Avatar } from "@/components/Avatar";
 import { cn } from "@/lib/cn";
 
-export type PaymentCheckoutKind = "donazione" | "sponsor";
+export type PaymentCheckoutKind = "donazione" | "sponsor" | "giftcard" | "mc_pack";
 
 export type SponsorChoice = {
   product: "channel" | "blog" | "website" | "events";
@@ -32,10 +33,10 @@ export type SponsorChoice = {
 
 export type PaymentCheckoutPayload = {
   kind: PaymentCheckoutKind;
-  /** es. VIP / Sponsor canale 7 giorni */
+  /** es. VIP / Sponsor canale 7 giorni / Giftcard €25 */
   label: string;
   amountEuro: number;
-  /** donator | vip | vipPlus — solo donazioni */
+  /** donator | vip | vipPlus | gift-25 | keys-i — pack id */
   tier?: string | null;
   /** solo sponsor: cosa ha scelto nel preventivo */
   sponsor?: SponsorChoice | null;
@@ -97,13 +98,15 @@ function ticketBody(
   ad: { title: string; text: string; invite: string },
   gift?: ShopGiftUser | null,
 ) {
+  const kindLabel =
+    p.kind === "sponsor" ? "Sponsor" : p.kind === "giftcard" ? "Giftcard" : p.kind === "mc_pack" ? "Store MC" : "Donazione";
   const lines = [
-    `**${p.kind === "sponsor" ? "Sponsor" : "Donazione"} · ${p.label}**`,
-    `Importo pagato: **${formatEuroIt(amount)}** (PayPal, Amici e famiglia)`,
+    `**${kindLabel} · ${p.label}**`,
+    amount > 0 ? `Importo pagato: **${formatEuroIt(amount)}** (PayPal, Amici e famiglia)` : `Pagato con giftcard (residuo €0).`,
     refCode ? `Codice staff: \`${refCode}\`` : "",
     gift?.id ? `Regalo per: **${gift.name}** (\`${gift.id}\`)` : "",
     "",
-    "In allegato lo screen del pagamento.",
+    amount > 0 ? "In allegato lo screen del pagamento." : "Nessuno screen: ordine coperto da giftcard.",
   ];
   if (p.kind === "sponsor") {
     lines.push("", `**Il mio annuncio**`, `Nome: ${ad.title || "—"}`);
@@ -120,6 +123,7 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
   const { ownedTier } = useSupporterShopInfo();
   const isSponsor = payload?.kind === "sponsor";
   const isDonation = payload?.kind === "donazione";
+  const isStore = payload?.kind === "giftcard" || payload?.kind === "mc_pack";
   const giftRequired = Boolean(isDonation && giftRequiredForTier(ownedTier, payload?.tier));
   const [step, setStep] = useState<Step>("pay");
   const [order, setOrder] = useState<ShopOrder | null>(null);
@@ -144,6 +148,10 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
   const [giftSearching, setGiftSearching] = useState(false);
   const [refMsg, setRefMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [refBusy, setRefBusy] = useState(false);
+  const [cardCodes, setCardCodes] = useState<string[]>([]);
+  const [cardDraft, setCardDraft] = useState("");
+  const [cardCredit, setCardCredit] = useState(0);
+  const [cardBusy, setCardBusy] = useState(false);
   const proofRef = useRef<HTMLInputElement>(null);
   useBodyScrollLock(open);
 
@@ -164,6 +172,9 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
     setGiftHits([]);
     setGiftBlocked([]);
     setGiftOpen(giftRequiredForTier(ownedTier, payload.tier) && payload.kind === "donazione");
+    setCardCodes([]);
+    setCardDraft("");
+    setCardCredit(0);
   }, [open, payload?.label, payload?.amountEuro, payload?.kind, payload?.tier, payload?.sponsor?.extraEveryone, activeRef, ownedTier]);
 
   useEffect(() => {
@@ -223,22 +234,28 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
       const who = staffNameFrom(r);
       setRefMsg({ ok: true, text: who ? `Codice di ${who} collegato all’ordine.` : `Codice «${code}» collegato all’ordine.` });
     }
+    const due =
+      isStore && cardCredit > 0
+        ? Math.round(Math.max(0, payload.amountEuro - cardCredit) * 100) / 100
+        : payload.amountEuro;
     const r = await createShopOrder(token, {
       kind: payload.kind,
       tier: payload.tier || null,
       label: payload.label,
-      amountEur: payload.amountEuro,
+      amountEur: due,
       refCode: code || null,
       sponsor: isSponsor && payload.sponsor ? { ...payload.sponsor, ...sponsorExtra(), title: adTitle.trim(), text: adText.trim(), inviteUrl: invite } : null,
       giftUserId: isDonation && gift?.id ? gift.id : null,
       giftUserName: isDonation && gift?.id ? gift.name : null,
       giftUserAvatarUrl: isDonation && gift?.id ? gift.avatarUrl || null : null,
+      giftCodes: isStore ? cardCodes : undefined,
     });
     setCreating(false);
     if (!r.ok) return setErr(r.message);
     setOrder(r.data.order);
+    if (r.data.order.status === "paid") setStep("done");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payload, token, refInput, isSponsor, isDonation, giftRequired, gift, adTitle, adText, invite, emoji, pingTimes]);
+  }, [payload, token, refInput, isSponsor, isDonation, isStore, giftRequired, gift, adTitle, adText, invite, emoji, pingTimes, cardCodes, cardCredit]);
 
   const applyStaffCode = async () => {
     if (!token) return login();
@@ -266,9 +283,51 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
   };
 
   useEffect(() => {
-    if (open && step === "pay" && token && !order && !creating && giftReady) void makeOrder();
+    if (open && step === "pay" && token && !order && !creating && giftReady && !(isStore && cardBusy)) void makeOrder();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, step, token, giftReady, gift?.id]);
+  }, [open, step, token, giftReady, gift?.id, cardCodes.join("|")]);
+
+  const refreshCardCredit = useCallback(
+    async (codes: string[]) => {
+      if (!token || !payload || !isStore) {
+        setCardCredit(0);
+        return;
+      }
+      if (!codes.length) {
+        setCardCredit(0);
+        setOrder(null);
+        return;
+      }
+      setCardBusy(true);
+      const r = await previewGiftcards(token, { giftCodes: codes, packId: payload.tier || null });
+      setCardBusy(false);
+      if (!r.ok) {
+        setErr(r.message);
+        setCardCredit(0);
+        return;
+      }
+      setErr("");
+      setCardCredit(Number(r.data.creditEur) || 0);
+      setOrder(null);
+    },
+    [token, payload, isStore],
+  );
+
+  const addCardCode = async () => {
+    const c = cardDraft.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (c.length < 8) return setErr("Inserisci un codice giftcard valido (12 caratteri).");
+    if (cardCodes.includes(c)) return setErr("Questo codice è già in lista.");
+    const next = [...cardCodes, c];
+    setCardDraft("");
+    setCardCodes(next);
+    await refreshCardCredit(next);
+  };
+
+  const removeCardCode = async (code: string) => {
+    const next = cardCodes.filter((x) => x !== code);
+    setCardCodes(next);
+    await refreshCardCredit(next);
+  };
 
   useEffect(() => {
     if (!open || !token || !isDonation || !(giftOpen || giftRequired)) {
@@ -325,9 +384,12 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
 
   if (!open || !payload || typeof document === "undefined") return null;
 
-  const pay = order?.amountEur ?? payload.amountEuro;
+  const pay =
+    order?.amountEur ??
+    (isStore && cardCredit > 0 ? Math.round(Math.max(0, payload.amountEuro - cardCredit) * 100) / 100 : payload.amountEuro);
   const paypalHref = buildPayPalMeUrl({ base: PAYPAL_ME_BASE, amount: pay });
   const maxProofs = MAX_IMAGES;
+  const zeroPay = pay <= 0 && isStore;
 
   const goPay = () => {
     setErr("");
@@ -739,6 +801,50 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
                         </div>
                       ) : null}
 
+                      {isStore ? (
+                        <div className="rounded-3xl bg-crema/[0.04] p-4 ring-1 ring-sand/15">
+                          <p className="flex items-center gap-1.5 text-sm font-semibold text-crema">
+                            <Gift className="size-4 text-caramel" /> Riscatta giftcard
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-crema/50">
+                            Puoi aggiungere uno o più codici: il credito riduce (o azzera) quanto paghi su PayPal.
+                          </p>
+                          <div className="mt-3 flex gap-2">
+                            <input
+                              value={cardDraft}
+                              onChange={(e) => setCardDraft(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 24))}
+                              placeholder="Codice 12 caratteri"
+                              autoComplete="off"
+                              spellCheck={false}
+                              className={cn(fieldCls, "font-mono tracking-wider")}
+                            />
+                            <button
+                              type="button"
+                              disabled={cardBusy || !cardDraft.trim()}
+                              onClick={() => void addCardCode()}
+                              className="shrink-0 rounded-2xl bg-crema/[0.07] px-4 text-sm font-semibold text-crema/80 ring-1 ring-sand/15 hover:bg-crema/10 disabled:opacity-50"
+                            >
+                              {cardBusy ? <Loader2 className="size-4 animate-spin" /> : "Aggiungi"}
+                            </button>
+                          </div>
+                          {cardCodes.length ? (
+                            <ul className="mt-3 space-y-1.5">
+                              {cardCodes.map((c) => (
+                                <li key={c} className="flex items-center justify-between gap-2 rounded-xl bg-espresso/70 px-3 py-2 text-sm ring-1 ring-sand/10">
+                                  <code className="font-mono tracking-wider text-crema">{c}</code>
+                                  <button type="button" onClick={() => void removeCardCode(c)} className="text-xs text-crema/45 hover:text-crema">
+                                    Rimuovi
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                          {cardCredit > 0 ? (
+                            <p className="mt-2 text-xs text-caramel">Credito: −{formatEuroIt(cardCredit)}</p>
+                          ) : null}
+                        </div>
+                      ) : null}
+
                       {!giftReady ? (
                         <div className="grid place-items-center rounded-3xl bg-crema/[0.03] py-8 ring-1 ring-sand/10">
                           <p className="text-sm text-crema/55">Scegli il destinatario per continuare.</p>
@@ -753,19 +859,29 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
                         <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-caramel/20 blur-2xl" />
                         <p className="relative text-sm text-crema/70">Da pagare</p>
                         <p className="relative mt-0.5 font-display text-5xl font-bold lining-nums text-crema drop-shadow-[0_0_24px_var(--color-caramel)]">{formatEuroIt(order.amountEur)}</p>
-                        {order.autoCheck ? (
+                        {order.giftCreditEur ? (
+                          <p className="relative mt-1 text-xs text-crema/55">
+                            Listino {formatEuroIt(order.baseEur)} − giftcard {formatEuroIt(order.giftCreditEur || 0)}
+                          </p>
+                        ) : null}
+                        {order.autoCheck && order.amountEur > 0 ? (
                           <p className="relative mt-2 text-xs leading-relaxed text-crema/55">Paga proprio questo importo e torna qui: riconosciamo il tuo pagamento da soli, senza screen.</p>
                         ) : null}
-                        <div className="relative mt-4 grid gap-2 sm:grid-cols-2">
-                          <span className="flex items-center gap-2.5 rounded-2xl bg-caramel/12 px-3.5 py-2.5 text-sm font-semibold text-crema ring-1 ring-caramel/30">
-                            <Heart className="size-4 shrink-0 text-caramel" /> Amici e famiglia
-                          </span>
-                          <span className="flex items-center gap-2.5 rounded-2xl bg-caramel/12 px-3.5 py-2.5 text-sm font-semibold text-crema ring-1 ring-caramel/30">
-                            <Receipt className="size-4 shrink-0 text-caramel" /> Nessuna nota
-                          </span>
-                        </div>
+                        {order.amountEur > 0 ? (
+                          <div className="relative mt-4 grid gap-2 sm:grid-cols-2">
+                            <span className="flex items-center gap-2.5 rounded-2xl bg-caramel/12 px-3.5 py-2.5 text-sm font-semibold text-crema ring-1 ring-caramel/30">
+                              <Heart className="size-4 shrink-0 text-caramel" /> Amici e famiglia
+                            </span>
+                            <span className="flex items-center gap-2.5 rounded-2xl bg-caramel/12 px-3.5 py-2.5 text-sm font-semibold text-crema ring-1 ring-caramel/30">
+                              <Receipt className="size-4 shrink-0 text-caramel" /> Nessuna nota
+                            </span>
+                          </div>
+                        ) : (
+                          <p className="relative mt-2 text-xs leading-relaxed text-crema/55">Ordine coperto dalle giftcard: nessun PayPal.</p>
+                        )}
                       </div>
 
+                      {order.amountEur > 0 ? (
                       <a
                         href={paypalHref}
                         target="_blank"
@@ -784,6 +900,7 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
                         <span aria-hidden className="absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-20deg] bg-white/20 blur-md transition-transform duration-700 group-hover:translate-x-[400%]" />
                         <ExternalLink className="size-5" /> Paga {formatEuroIt(order.amountEur)} su PayPal
                       </a>
+                      ) : null}
 
                       <AnimatePresence>
                         {paypalOpened && order.autoCheck ? (
@@ -910,10 +1027,21 @@ export function PaymentCheckoutModal({ open, onClose, payload }: { open: boolean
                       ? product === "events"
                         ? "Grazie! Ti inseriamo nelle prossime serate: trovi tutto nel ticket."
                         : "Grazie! La tua sponsor è già online. Ti avvisiamo noi prima che finisca."
-                      : gift?.id
-                        ? `Grazie! Il ruolo ${payload.label} è stato regalato a ${gift.name}.`
-                        : `Grazie! Il ruolo ${payload.label} è già tuo.`}
+                      : payload.kind === "giftcard"
+                        ? order?.issuedGiftCode
+                          ? `Grazie! Il tuo codice giftcard è ${order.issuedGiftCode}. Conservalo per il checkout store.`
+                          : "Grazie! Trovi il codice giftcard nel ticket."
+                        : payload.kind === "mc_pack"
+                          ? "Grazie! Lo staff consegna il pack in-game dal ticket."
+                          : gift?.id
+                            ? `Grazie! Il ruolo ${payload.label} è stato regalato a ${gift.name}.`
+                            : `Grazie! Il ruolo ${payload.label} è già tuo.`}
                   </p>
+                  {payload.kind === "giftcard" && order?.issuedGiftCode ? (
+                    <p className="mt-4 rounded-2xl bg-espresso/80 px-4 py-3 font-mono text-lg tracking-[0.2em] text-caramel ring-1 ring-caramel/35">
+                      {order.issuedGiftCode}
+                    </p>
+                  ) : null}
                 </motion.div>
               ) : null}
             </AnimatePresence>

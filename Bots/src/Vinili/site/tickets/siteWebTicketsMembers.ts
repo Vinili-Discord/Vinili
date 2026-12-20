@@ -1,6 +1,6 @@
 /** Ticket dal sito, gestione: membri aggiunti, trasferimento, categoria e nome del ticket. */
 const { WEB_TICKET_STATUS } = require("../../../MultiGuild/tickets/data/siteWebTicketSchemas") as typeof import("../../../MultiGuild/tickets/data/siteWebTicketSchemas");
-const { CATEGORY_LABELS, displayNameForMember, looksLikeDiscordTicketName, extractTicketNameTail, webTicketNameTail, buildWebTicketChannelName, syncWebTicketChannelName, avatarForMember, sanitizeText, normalizeCategory, resolveGuildId, webCategoryFromPanelToken } = require("./ticketNames") as typeof import("./ticketNames");
+const { CATEGORY_LABELS, displayNameForMember, looksLikeDiscordTicketName, extractTicketNameTail, webTicketNameTail, buildWebTicketChannelName, syncWebTicketChannelName, avatarForMember, sanitizeText, normalizeCategory, isMcWebTicketCategory, ticketSiteOpenUrl, isPartnershipWebTicketCategoryEnabled, resolveGuildId, webCategoryFromPanelToken } = require("./ticketNames") as typeof import("./ticketNames");
 const { listAddedUsers, ticketHasAddedUser, buildTicketPermissions } = require("./ticketStaffAccess") as typeof import("./ticketStaffAccess");
 const { serializeMessage, resolveRateableStaffer, serializeTicket, serializeTicketForActor } = require("./ticketSerialize") as typeof import("./ticketSerialize");
 const { emitTicketEvent, refreshStaffTicketQueueNotif, notifyUserTicketEvent, createSystemMessage } = require("./ticketNotify") as typeof import("./ticketNotify");
@@ -250,7 +250,7 @@ async function handleSiteWebTicketsTransferPost(client?, req?, res?) {
     "Ticket assegnato a te",
     `Ti è stato trasferito il ticket #${ticket.ticketNumber}.`,
     userId,
-    { mode: "transfer", openUrl: `/tickets/?view=staff&ticketId=${String(ticket._id)}#${String(ticket._id)}` },
+    { mode: "transfer", openUrl: ticketSiteOpenUrl(ticket, { staff: true }) },
   );
   void sendWebTicketDiscordLog(client, "transferred", ticket, {
     actorId: actor.userId,
@@ -282,10 +282,24 @@ async function handleSiteWebTicketsCategoryPost(client?, req?, res?) {
     return res.status(400).json({
       ok: false,
       error: "invalid_category",
-      message: "Categoria non valida. Usa: supporto, partnership, high, perks.",
+      message: "Categoria non valida. Usa: supporto, high, perks.",
+    });
+  }
+  if (next === "partnership" && !isPartnershipWebTicketCategoryEnabled(resolveGuildId(client) || ticket.guildId)) {
+    return res.status(410).json({
+      ok: false,
+      error: "partnership_archived",
+      message: "I ticket partnership non sono più disponibili.",
     });
   }
   const prev = normalizeCategory(ticket.category) || String(ticket.category || "supporto");
+  if (isMcWebTicketCategory(prev) !== isMcWebTicketCategory(next)) {
+    return res.status(400).json({
+      ok: false,
+      error: "invalid_category",
+      message: "Questa categoria non appartiene a questo sito.",
+    });
+  }
   if (next === prev) {
     return res.status(200).json({
       ok: true,

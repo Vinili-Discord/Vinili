@@ -67,15 +67,13 @@ async function resolvePartnerManagerUserIdFromMessage(guildId?, messageId?) {
 
 function buildPartnerPointHighStaffPingLine() {
   const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
-  const roleId = String(IDs.roles?.HighStaff || "").trim();
-  if (!/^\d{16,20}$/.test(roleId)) return "";
-  return `<@&${roleId}>`;
+  const roleIds = [IDs.roles?.Admin, IDs.roles?.Manager, IDs.roles?.Founder].map((id?) => String(id || "").trim()).filter((id) => /^\d{16,20}$/.test(id));
+  return roleIds.map((roleId) => `<@&${roleId}>`).join(" ");
 }
 
 function getPartnerPointHighStaffPingRoleIds() {
   const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
-  const roleId = String(IDs.roles?.HighStaff || "").trim();
-  return /^\d{16,20}$/.test(roleId) ? [roleId] : [];
+  return [IDs.roles?.Admin, IDs.roles?.Manager, IDs.roles?.Founder].map((id?) => String(id || "").trim()).filter((id) => /^\d{16,20}$/.test(id));
 }
 
 function buildPartnerPointLogContent({
@@ -106,7 +104,7 @@ function buildPartnerPointLogContent({
 function memberIsHighStaffForPointReview(member?) {
   if (!member?.roles?.cache) return false;
   const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
-  const ids = [IDs.roles?.HighStaff, IDs.roles?.Founder, IDs.roles?.Manager, IDs.roles?.Admin].filter(Boolean).map(String);
+  const ids = [IDs.roles?.Founder, IDs.roles?.Manager, IDs.roles?.Admin].filter(Boolean).map(String);
   if (ids.some((rid?) => member.roles.cache.has(rid))) return true;
   try {
     const { memberIsResocontoPmReviewer } = require("../../../MultiGuild/tickets/discord/ticketPartnershipStaffRoles") as typeof import("../../../MultiGuild/tickets/discord/ticketPartnershipStaffRoles");

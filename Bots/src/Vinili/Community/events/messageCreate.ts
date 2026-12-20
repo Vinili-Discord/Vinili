@@ -120,13 +120,13 @@ function resolveOfficialPrefixCommandFromMessage(message?, resolvedClient?, defa
 }
 
 async function messageAuthorHasHighStaffRole(message?) {
-  const roleId = String(IDs.roles?.HighStaff || "");
-  if (!roleId || !message?.guild || !message?.author?.id) return false;
+  if (!message?.guild || !message?.author?.id) return false;
   let member = message.member;
   if (!member) {
     member = await getCachedOrFetchMember(message.guild, message.author.id).catch(() => null);
   }
-  return Boolean(member?.roles?.cache?.has(roleId));
+  const { memberIsHighStaffEligible } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
+  return memberIsHighStaffEligible(member);
 }
 
 function cancelAutomationMessageRecheck(messageId?) {

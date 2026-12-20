@@ -56,7 +56,7 @@ async function sendJoinRaidLog(guild?, title?, lines?, color = "#ED4245") {
       content: HIGH_STAFF_MENTION || undefined,
       embeds: [embed],
       allowedMentions: HIGH_STAFF_MENTION
-        ? { roles: [HIGH_STAFF_ROLE_ID] }
+        ? { roles: [IDs.roles.Admin, IDs.roles.Manager, IDs.roles.Founder].filter(Boolean).map(String) }
         : undefined,
     })
     .catch(() => {});

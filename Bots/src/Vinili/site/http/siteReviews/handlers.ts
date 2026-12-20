@@ -35,6 +35,7 @@ const {
   memberCanWriteStaffReview,
   normalizeContentLang,
   isPublicReviewKind,
+  normalizeStaffScope,
   reviewNotifOpenUrl,
 } = require("./helpers") as typeof import("./helpers");
 const { cleanupOrphanStaffReviews, scheduleExStaffReviewsPurge } = require("./purge") as typeof import("./purge");
@@ -52,7 +53,14 @@ async function getSiteReviews(client?, payload: Record<string, any> = {}) {
   }
 
   const wantKind = String(payload.kind || "server").trim().toLowerCase();
-  const reviewKind = wantKind === "bot" ? "bot" : wantKind === "staff" ? "staff" : "server";
+  const reviewKind =
+    wantKind === "bot"
+      ? "bot"
+      : wantKind === "staff"
+        ? "staff"
+        : wantKind === "minecraft"
+          ? "minecraft"
+          : "server";
   const accessToken = String(payload.accessToken || "").trim();
   const staffMap = new Map();
   let staffersList = [];
@@ -175,6 +183,7 @@ async function getSiteReviews(client?, payload: Record<string, any> = {}) {
       canWriteStaffReview: memberCanWriteStaffReview(resolved.member),
       serverReview: null,
       botReview: null,
+      minecraftReview: null,
       staffReviews: [],
     };
     for (const doc of viewerDocs) {
@@ -185,6 +194,7 @@ async function getSiteReviews(client?, payload: Record<string, any> = {}) {
       );
       if (entry.kind === "server") viewer.serverReview = entry;
       if (entry.kind === "bot") viewer.botReview = entry;
+      if (entry.kind === "minecraft") viewer.minecraftReview = entry;
       if (entry.kind === "staff") viewer.staffReviews.push(entry);
     }
   }
@@ -209,6 +219,7 @@ async function getSiteReviews(client?, payload: Record<string, any> = {}) {
       server: reviewKind === "server" ? serialized : [],
       staff: reviewKind === "staff" ? serialized : [],
       bot: reviewKind === "bot" ? serialized : [],
+      minecraft: reviewKind === "minecraft" ? serialized : [],
     },
     viewer,
   };
@@ -239,7 +250,7 @@ async function submitSiteReview(client?, payload: Record<string, any> = {}) {
   }
 
   const reviewKind = String(payload.kind || "server").trim().toLowerCase();
-  if (reviewKind !== "server" && reviewKind !== "staff" && reviewKind !== "bot") {
+  if (!isPublicReviewKind(reviewKind)) {
     return { ok: false, status: 400, error: "invalid_kind", message: "Tipo recensione non valido." };
   }
 
@@ -253,13 +264,14 @@ async function submitSiteReview(client?, payload: Record<string, any> = {}) {
   let staffUserId = null;
   let staffName = "";
   let staffAvatarUrl = "";
+  let staffScope = null;
   if (reviewKind === "staff") {
     if (!memberCanWriteStaffReview(resolved.member)) {
       return {
         ok: false,
         status: 403,
         error: "forbidden",
-        message: "Staff e High Staff non possono recensire se stessi o altri staffer.",
+        message: "Lo staff non può recensire se stesso o altri staffer.",
       };
     }
     const staff = await cleanupOrphanStaffReviews(client, resolved.guild);
@@ -273,16 +285,47 @@ async function submitSiteReview(client?, payload: Record<string, any> = {}) {
     const target = staff.list.find((entry?) => entry.id === staffUserId) || null;
     staffName = String(target?.name || "");
     staffAvatarUrl = String(target?.avatarUrl || "");
+    staffScope = normalizeStaffScope(payload.staffScope || payload.scope, target?.scopes);
+    if (!staffScope) {
+      return {
+        ok: false,
+        status: 400,
+        error: "invalid_staff_scope",
+        message: "Scegli se la recensione è per lo staff Discord o Minecraft.",
+      };
+    }
+    if (Array.isArray(target?.scopes) && target.scopes.length && !target.scopes.includes(staffScope)) {
+      return {
+        ok: false,
+        status: 400,
+        error: "invalid_staff_scope",
+        message: "Questo staffer non ha quel ruolo di destinazione.",
+      };
+    }
   }
 
-  const query = {
+  const query: Record<string, any> = {
     docType: RV,
     guildId: resolved.guild.id,
     reviewKind,
     userId: resolved.userId,
     staffUserId: reviewKind === "staff" ? staffUserId : null,
   };
-  const existing = await SiteDocument.findOne(query).lean().catch(() => null);
+  if (reviewKind === "staff") query.staffScope = staffScope;
+  let existing = await SiteDocument.findOne(query).lean().catch(() => null);
+  /* Legacy: recensioni staff senza staffScope = lane Discord. */
+  if (!existing && reviewKind === "staff" && staffScope === "discord") {
+    existing = await SiteDocument.findOne({
+      docType: RV,
+      guildId: resolved.guild.id,
+      reviewKind: "staff",
+      userId: resolved.userId,
+      staffUserId,
+      $or: [{ staffScope: null }, { staffScope: "" }, { staffScope: { $exists: false } }],
+    })
+      .lean()
+      .catch(() => null);
+  }
 
   const $set: Record<string, any> = {
     rating,
@@ -295,12 +338,14 @@ async function submitSiteReview(client?, payload: Record<string, any> = {}) {
     staffName,
     staffAvatarUrl,
   };
-  if (reviewKind === "bot" || reviewKind === "server") {
+  if (reviewKind === "staff") $set.staffScope = staffScope;
+  if (reviewKind === "bot" || reviewKind === "server" || reviewKind === "minecraft") {
     $set.contentLang = contentLang;
   }
 
+  const updateFilter = existing?._id ? { _id: existing._id } : query;
   const nextDoc = await SiteDocument.findOneAndUpdate(
-    query,
+    updateFilter,
     {
       $setOnInsert: {
         docType: RV,
@@ -308,10 +353,11 @@ async function submitSiteReview(client?, payload: Record<string, any> = {}) {
         reviewKind,
         userId: resolved.userId,
         staffUserId: reviewKind === "staff" ? staffUserId : null,
+        ...(reviewKind === "staff" ? { staffScope } : {}),
       },
       $set,
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true },
+    { upsert: !existing, new: true, setDefaultsOnInsert: true },
   ).lean().catch(() => null);
 
   if (!nextDoc) {

@@ -43,10 +43,11 @@ function normalizeShopOrderFromBody(body?) {
   const raw = body?.shopOrder && typeof body.shopOrder === "object" ? body.shopOrder : body;
   if (!raw || typeof raw !== "object") return null;
   const kind = String(raw.kind || "").trim().toLowerCase();
-  if (kind !== "donazione" && kind !== "sponsor") return null;
+  if (kind !== "donazione" && kind !== "sponsor" && kind !== "giftcard" && kind !== "mc_pack") return null;
   const label = String(raw.label || "").trim().slice(0, 120);
   const amountEur = Number(raw.amountEur);
-  if (!label || !Number.isFinite(amountEur) || amountEur <= 0) return null;
+  /* amountEur 0 ok se pagato tutto con giftcard */
+  if (!label || !Number.isFinite(amountEur) || amountEur < 0) return null;
   let tier = "";
   if (kind === "donazione") {
     tier = normalizeTier(raw.tier || label);
@@ -57,6 +58,14 @@ function normalizeShopOrderFromBody(body?) {
       else if (/donator/.test(L)) tier = "donator";
     }
     if (!tier) return null;
+  } else if (kind === "giftcard" || kind === "mc_pack") {
+    const { mcPackPrice, isGiftcardPackId } = require("../shop/mcGiftcards") as typeof import("../shop/mcGiftcards");
+    tier = String(raw.tier || "").trim().slice(0, 48);
+    if (!tier || mcPackPrice(tier) == null) return null;
+    if (kind === "giftcard" && !isGiftcardPackId(tier)) return null;
+    if (kind === "mc_pack" && isGiftcardPackId(tier)) {
+      /* giftcard pack → kind giftcard */
+    }
   }
   const refCode = String(raw.refCode || "")
     .trim()
@@ -70,6 +79,8 @@ function normalizeShopOrderFromBody(body?) {
   }
   const giftUserId = String(raw.giftUserId || "").trim();
   const giftOk = /^\d{16,20}$/.test(giftUserId);
+  const { uniqueCodes } = require("../shop/mcGiftcards") as typeof import("../shop/mcGiftcards");
+  const giftCodes = uniqueCodes(raw.giftCodes || raw.giftCardCodes);
   return {
     shopOrderSponsor: sponsor,
     shopOrderKind: kind,
@@ -82,6 +93,7 @@ function normalizeShopOrderFromBody(body?) {
     shopOrderCompletedBy: null,
     shopOrderGiftUserId: giftOk ? giftUserId : null,
     shopOrderGiftUserName: giftOk ? String(raw.giftUserName || "").trim().slice(0, 80) || null : null,
+    shopOrderGiftCodes: giftCodes,
   };
 }
 
@@ -261,6 +273,52 @@ async function fulfillShopOrder(client?, ticket?, actor?) {
     await announcePurchase(fresh || member, tier, client).catch(() => null);
   }
 
+  let giftcardCodeNote = "";
+  if (kind === "giftcard") {
+    const {
+      mintGiftcardCode,
+      giftcardAmountForPackId,
+      redeemGiftCodesForOrder,
+    } = require("../shop/mcGiftcards") as typeof import("../shop/mcGiftcards");
+    const amount = giftcardAmountForPackId(tier) || Number(ticket.shopOrderAmountEur) || 0;
+    const paymentId = String(ticket.shopOrderPaymentId || "").trim();
+    const minted: any = await mintGiftcardCode({
+      amountEur: amount,
+      buyerUserId: String(ticket.userId || ""),
+      orderId: paymentId || String(ticket._id || ""),
+      packId: tier,
+      mintedBy: String(actor?.userId || "") || null,
+      client,
+      guildId: ticket.guildId,
+    });
+    if (!minted?.ok) {
+      return {
+        ok: false,
+        status: 500,
+        error: minted?.error || "mint_failed",
+        message: minted?.message || "Non sono riuscito a generare il codice giftcard.",
+      };
+    }
+    giftcardCodeNote = ` Il tuo codice giftcard: **\`${minted.code}\`** (valore ${amount.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €). Conservalo: serve al checkout store.`;
+    try {
+      if (paymentId) {
+        const { ShopPayment } = require("../../Community/schemas/shopPaymentSchema") as typeof import("../../Community/schemas/shopPaymentSchema");
+        await ShopPayment.updateOne({ _id: paymentId }, { $set: { issuedGiftCode: minted.code } }).catch(() => null);
+      }
+    } catch (_) {}
+    if (paymentId) {
+      await redeemGiftCodesForOrder(paymentId, String(ticket.userId || "")).catch(() => null);
+    }
+  }
+
+  if (kind === "mc_pack") {
+    const paymentId = String(ticket.shopOrderPaymentId || "").trim();
+    if (paymentId) {
+      const { redeemGiftCodesForOrder } = require("../shop/mcGiftcards") as typeof import("../shop/mcGiftcards");
+      await redeemGiftCodesForOrder(paymentId, String(ticket.userId || "")).catch(() => null);
+    }
+  }
+
   let sponsorNote = "";
   if (kind === "sponsor" && ticket.shopOrderSponsor?.product) {
     const { createCampaignFromTicket } = require("../sponsor/sponsorCampaigns") as typeof import("../sponsor/sponsorCampaigns");
@@ -304,10 +362,19 @@ async function fulfillShopOrder(client?, ticket?, actor?) {
         giftBit +
         (amountTxt ? ` (${amountTxt})` : "") +
         `. Grazie per l’acquisto!`
-      : (who ? `${who}: **${label}**` : `Pagamento verificato da **${staffName}**: **${label}**`) +
-        (amountTxt ? ` · ${amountTxt}` : "") +
-        `. Grazie!` +
-        (sponsorNote || " Lo staff procede con l’attivazione della sponsor.");
+      : kind === "giftcard"
+        ? (who ? `${who}: giftcard **${label}**` : `Ordine completato da **${staffName}**: giftcard **${label}**`) +
+          (amountTxt ? ` · ${amountTxt}` : "") +
+          `. Grazie!` +
+          giftcardCodeNote
+        : kind === "mc_pack"
+          ? (who ? `${who}: ordine store **${label}**` : `Pagamento verificato da **${staffName}**: **${label}**`) +
+            (amountTxt ? ` · ${amountTxt}` : "") +
+            `. Grazie! Lo staff consegna il pack in-game.`
+          : (who ? `${who}: **${label}**` : `Pagamento verificato da **${staffName}**: **${label}**`) +
+            (amountTxt ? ` · ${amountTxt}` : "") +
+            `. Grazie!` +
+            (sponsorNote || " Lo staff procede con l’attivazione della sponsor.");
 
   try {
     const { syncOrderFromTicket } = require("../shop/shopPayments") as typeof import("../shop/shopPayments");

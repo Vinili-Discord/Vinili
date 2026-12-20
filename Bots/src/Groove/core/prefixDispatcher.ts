@@ -38,7 +38,7 @@ const official = createOfficialPrefixDispatcher({
   buildInternalCommandErrorEmbed,
   getCentralChannel,
   attentionEmoji: twinE.attention,
-  cooldownBypassRoleId: IDs.roles?.HighStaff || IDs.roles?.Founder || null,
+  cooldownBypassRoleId: IDs.roles?.Admin || IDs.roles?.Founder || null,
   precheckTimeoutMs: 4000,
   mapCooldownMs: Math.max(0, Number(process.env.COFFEE_PREFIX_COOLDOWN_MS || 0)),
 });

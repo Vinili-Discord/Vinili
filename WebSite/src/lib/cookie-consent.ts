@@ -226,16 +226,14 @@ export function loadClarityIfConsented(): void {
   else (document.head || document.documentElement).appendChild(t);
 }
 
-/** Google AdSense — solo dopo consenso (monetizzazione / annunci). */
+/** Google AdSense — dopo consenso: marca caricato (script già in layout head). */
 export function loadAdSenseIfConsented(): void {
   if (typeof window === "undefined") return;
   if (!hasAnalyticsConsent()) return;
-  if (window.__vcAdSenseLoaded || document.getElementById("vc-adsense")) {
-    window.__vcAdSenseLoaded = true;
-    return;
-  }
-  window.__vcAdSenseLoaded = true;
   window.adsbygoogle = window.adsbygoogle || [];
+  window.__vcAdSenseLoaded = true;
+  if (document.getElementById("vc-adsense")) return;
+  if (document.querySelector(`script[src*="adsbygoogle.js"]`)) return;
 
   const s = document.createElement("script");
   s.async = true;

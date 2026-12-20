@@ -1,7 +1,8 @@
 const { OverwriteType, PermissionFlagsBits } = require("discord.js") as typeof import("discord.js");
 const IDs = require("../../../Vinili/Config/ids") as typeof import("../../../Vinili/Config/ids");
+const { highStaffRoleIds } = require("../../../Vinili/Staff/utils/staffRoleHierarchy") as typeof import("../../../Vinili/Staff/utils/staffRoleHierarchy");
 
-const HIGHSTAFF_ROLE_ID = IDs.roles.HighStaff;
+const HIGHSTAFF_ROLE_ID = IDs.roles.Admin;
 const SNOWFLAKE_RE = /^\d{16,22}$/;
 
 function normalizeOverwriteTargetId(id?) {
@@ -46,10 +47,9 @@ const HIGHSTAFF_TICKET_WRITE_OVERWRITES = Object.freeze({
   UseApplicationCommands: true,
 });
 
-function isHighStaffTicketRoleId(roleId?, highStaffRoleId = HIGHSTAFF_ROLE_ID) {
+function isHighStaffTicketRoleId(roleId?, _highStaffRoleId = HIGHSTAFF_ROLE_ID) {
   const id = String(roleId || "").trim();
-  const hs = String(highStaffRoleId || "").trim();
-  return Boolean(id && hs && id === hs);
+  return Boolean(id && highStaffRoleIds().includes(id));
 }
 
 function resolveTicketStaffRoleOverwrite(roleId?, highStaffRoleId = HIGHSTAFF_ROLE_ID) {
@@ -111,16 +111,33 @@ function buildTicketOpenerCreateOverwrite(userId?, allowBits?) {
   return buildTicketMemberCreateOverwrite(userId, { allow: allowBits });
 }
 
-async function applyHighStaffTicketWriteOverwrite(channel?, roleId = HIGHSTAFF_ROLE_ID) {
-  await editTicketRoleOverwrite(channel, roleId, HIGHSTAFF_TICKET_WRITE_OVERWRITES);
+async function applyHighStaffTicketWriteOverwrite(channel?, _roleId?) {
+  for (const id of highStaffRoleIds()) {
+    await editTicketRoleOverwrite(channel, id, HIGHSTAFF_TICKET_WRITE_OVERWRITES);
+  }
+}
+
+function expandTicketStaffRoleIds(roleIds = []) {
+  const legacy = String(IDs.roles?.HighStaff || "").trim();
+  const out = [];
+  const seen = new Set();
+  for (const roleId of roleIds) {
+    const id = normalizeOverwriteTargetId(roleId);
+    if (!id) continue;
+    const expanded = legacy && id === legacy ? highStaffRoleIds() : [id];
+    for (const next of expanded) {
+      if (!next || seen.has(next)) continue;
+      seen.add(next);
+      out.push(next);
+    }
+  }
+  return out;
 }
 
 async function applyTicketStaffRoleOverwrites(channel?, roleIds = [], options: Record<string, any> = {}) {
   const highStaffRoleId = String(options.highStaffRoleId || HIGHSTAFF_ROLE_ID || "").trim();
   if (!channel?.permissionOverwrites?.edit) return;
-  for (const roleId of roleIds) {
-    const id = normalizeOverwriteTargetId(roleId);
-    if (!id) continue;
+  for (const id of expandTicketStaffRoleIds(roleIds)) {
     await editTicketRoleOverwrite(channel, id, resolveTicketStaffRoleOverwrite(id, highStaffRoleId));
   }
 }

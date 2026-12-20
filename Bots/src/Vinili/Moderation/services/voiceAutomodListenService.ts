@@ -41,7 +41,6 @@ const PROTECTED_ROLE_KEYS = [
   "Helper",
   "Mod",
   "SeniorModerator",
-  "HighStaff",
   "Director",
   "Admin",
   "Manager",
@@ -478,12 +477,8 @@ async function inspectUser({ client, guild, userId, maxInFlight }) {
       });
       if (!transcribed?.ok || !String(transcribed.text || "").trim()) {
         if (transcribed?.reason === "rate_limited") {
+          /* atteso sotto carico Groq: niente warn a minuto (già gestito in voiceClipTranscribe) */
           gate.cooldownUntil = now + COOLDOWN_RATE_LIMIT_MS;
-          const lastLog = Number((global as any).__voiceAutomodRateLimitLogAt || 0);
-          if (Date.now() - lastLog > 60_000) {
-            (global as any).__voiceAutomodRateLimitLogAt = Date.now();
-            global.logger?.warn?.("[voiceAutomod] stt rate_limited", String(userId));
-          }
           return;
         }
         gate.emptyRetries = Number(gate.emptyRetries || 0) + 1;

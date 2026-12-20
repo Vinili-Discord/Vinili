@@ -88,14 +88,33 @@ function installMessageNonceGuard() {
     proto.post = function vcPostWithNonce(fullRoute: string, options: any = {}) {
       try {
         const body = options?.body;
+        const route = String(fullRoute || "");
         if (
-          /^\/channels\/\d+\/messages\/?$/.test(String(fullRoute || "")) &&
+          /^\/channels\/\d+\/messages\/?$/.test(route) &&
           body &&
           typeof body === "object" &&
           !Array.isArray(body) &&
           body.nonce == null
         ) {
           options = { ...options, body: { ...body, nonce: makeMessageNonce(), enforce_nonce: true } };
+        } else if (
+          /^\/channels\/\d+\/threads\/?$/.test(route) &&
+          body &&
+          typeof body === "object" &&
+          !Array.isArray(body) &&
+          body.message &&
+          typeof body.message === "object" &&
+          !Array.isArray(body.message) &&
+          body.message.nonce == null
+        ) {
+          /* stesso rischio del messaggio: il retry dopo timeout ricreava il post del forum */
+          options = {
+            ...options,
+            body: {
+              ...body,
+              message: { ...body.message, nonce: makeMessageNonce(), enforce_nonce: true },
+            },
+          };
         }
       } catch (_) {}
       return original.call(this, fullRoute, options);

@@ -345,6 +345,10 @@ function buildPartnershipCompletedReplyEmbed({ client, guildId, managerId, pingR
 }
 
 function isPartnershipOperational(guildId?) {
+  try {
+    const { isMainPartnerProgramDisabledForGuild } = require("./partnerManagerProgramKillSwitch") as typeof import("./partnerManagerProgramKillSwitch");
+    if (isMainPartnerProgramDisabledForGuild(guildId)) return false;
+  } catch (_) {}
   const cfg = resolvePartnershipConfigSync(guildId);
   return Boolean(cfg?.partnershipsChannelId && cfg.partnerManagerRoleId);
 }
@@ -608,6 +612,10 @@ function isProfilePmModeArg(args = []) {
 }
 
 function listPartnershipAuditGuildIds(client?) {
+  try {
+    const { isMainPartnerProgramEnabled } = require("./partnerManagerProgramKillSwitch") as typeof import("./partnerManagerProgramKillSwitch");
+    if (!isMainPartnerProgramEnabled()) return [];
+  } catch (_) {}
   const mainId = String(IDs.guilds?.main || "").trim();
   if (!mainId) return [];
   if (client?.guilds?.cache?.has(mainId)) return [mainId];
@@ -617,7 +625,12 @@ function listPartnershipAuditGuildIds(client?) {
 function listOperationalPartnershipGuildIds(client?) {
   const ids = new Set();
   const mainId = String(IDs.guilds?.main || "").trim();
-  if (mainId) ids.add(mainId);
+  let mainProgramOn = true;
+  try {
+    const { isMainPartnerProgramEnabled } = require("./partnerManagerProgramKillSwitch") as typeof import("./partnerManagerProgramKillSwitch");
+    mainProgramOn = isMainPartnerProgramEnabled();
+  } catch (_) {}
+  if (mainId && mainProgramOn) ids.add(mainId);
   try {
     const {
       listConfiguredPartnershipGuildIds,

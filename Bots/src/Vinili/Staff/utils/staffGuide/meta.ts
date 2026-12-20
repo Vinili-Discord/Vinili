@@ -8,11 +8,8 @@ const TOP_LEVEL_SECTION_META = [
   { id: "lineeguida", label: "Linee guida", description: "Comportamento e buone pratiche", emoji: E.VC_PinkQuestionMark },
   { id: "comandi", label: "Comandi", description: "Comandi utili per lo staff", emoji: E.VC_Bot },
   { id: "valutazioni", label: "Valutazioni", description: "Positive, negative e automatiche", emoji: E.loading },
-  { id: "pex", label: "Pex", description: "Promozioni e requisiti", emoji: E.VC_LevelUp },
   { id: "warnstaff", label: "Warn", description: "Come funzionano i warn", emoji: E.banhammer },
-  { id: "guidapartners", label: "Guida partner manager", description: "Guida Partner Manager", emoji: E.VC_PartnerManager },
   { id: "guidabloggers", label: "Guida bloggers", description: "Guida Blogger: articoli e approvazioni", emoji: E.VC_Blogger },
-  { id: "guidamiddle", label: "Guida senior mod & director", description: "Guida Senior Mod & Director", emoji: E.VC_Staff },
 ];
 
 const NESTED_SECTION_META = [
@@ -37,27 +34,11 @@ const NESTED_SECTION_META = [
     parent: "regolamento",
     emoji: E.microphone,
   },
-  {
-    id: "middle_ticket",
-    label: "Gestione Ticket",
-    description: "Ticket sul sito ",
-    parent: "guidamiddle",
-    emoji: E.VC_Ticket,
-  },
-  {
-    id: "middle_selfie",
-    label: "Verifica Selfie",
-    description: "Verifica selfie e ruoli",
-    parent: "guidamiddle",
-    emoji: E.VC_Verified,
-  },
 ];
 
 const SECTION_CHILDREN = {
   regolamento: ["generalimoderazione", "testualimoderazione", "vocalimoderazione"],
   moderazione_staff: ["generalimoderazione", "testualimoderazione", "vocalimoderazione"],
-  /* middle_follower / middle_partnership disattivate (guideMdMiddleTrim1) */
-  guidamiddle: ["middle_ticket", "middle_selfie"],
 };
 
 function listStaffGuideSectionMeta() {

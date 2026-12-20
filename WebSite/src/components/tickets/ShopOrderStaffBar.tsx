@@ -65,7 +65,7 @@ export function ShopOrderStaffBar({ token, ticket, onDone, onError }: { token: s
           </p>
         </div>
         {staff && !pending ? (
-          <a href={`${page("/staff/vendite/")}?tab=ordini`} className="text-xs text-crema/45 hover:text-crema">
+          <a href={page("/staff/?t=vendite&s=ordini")} className="text-xs text-crema/45 hover:text-crema">
             Pagina ordini
           </a>
         ) : null}

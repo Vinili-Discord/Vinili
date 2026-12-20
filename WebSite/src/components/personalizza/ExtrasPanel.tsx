@@ -320,158 +320,160 @@ export function ExtrasPanel({
     const bdayErr = birthdayInputError(day, month, year, BIRTHDAY_MIN_AGE);
     const canSave = !busy && !bdayErr;
     return (
-      <div className="rounded-3xl bg-gradient-to-b from-caramel/[0.1] via-roast/85 to-roast p-5 ring-1 ring-sand/12 sm:p-6">
-        <div className="flex items-start gap-3">
+      <div className="rounded-3xl bg-gradient-to-b from-caramel/[0.1] via-roast/85 to-roast p-4 ring-1 ring-sand/12 sm:p-6">
+        <div className="flex items-center gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-caramel/15 text-ember ring-1 ring-caramel/25">
             <Cake className="size-4" />
           </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-caramel">Compleanno</p>
-            <h3 className="mt-1 font-display text-2xl font-semibold">Quando festeggiamo?</h3>
-            <p className="mt-2 text-sm leading-relaxed text-crema/60">
-              Vale in tutti i server dove c&apos;è il bot: il giorno del tuo compleanno ti fanno gli auguri nei server che hanno
-              i compleanni attivi
-              {extras.inGuild === false ? "." : ", e sul server principale hai anche il ruolo compleanno e un multi EXP ×2 per tutta la giornata."} Dopo
-              l&apos;annuncio non potrai più cambiare giorno/mese fino all&apos;anno prossimo.
-            </p>
-            <p className="mt-2 flex items-start gap-2 rounded-xl bg-espresso/55 px-3 py-2 text-xs leading-relaxed text-crema/70 ring-1 ring-sand/15">
-              <Lock className="mt-0.5 size-3.5 shrink-0 text-caramel" aria-hidden />
-              <span>
-                Età minima <strong className="text-crema">{BIRTHDAY_MIN_AGE} anni</strong>. Date future o età inferiori
-                non sono accettate.
-              </span>
-            </p>
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <label htmlFor="day" className="block">
-                <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-crema/45">Giorno</span>
-                <NumberField
-                  id="day"
-                  name="day"
-                  min={1}
-                  max={31}
-                  nullable
-                  value={day === "" ? null : Number(day)}
-                  onChange={(n) => setDay(n == null ? "" : String(n))}
-                  onCommit={(n) => setDay(n == null ? "" : String(n))}
-                  className="mt-1 h-11 rounded-xl"
-                />
-              </label>
-              <label htmlFor="month" className="block">
-                <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-crema/45">Mese</span>
-                <NumberField
-                  id="month"
-                  name="month"
-                  min={1}
-                  max={12}
-                  nullable
-                  value={month === "" ? null : Number(month)}
-                  onChange={(n) => setMonth(n == null ? "" : String(n))}
-                  onCommit={(n) => setMonth(n == null ? "" : String(n))}
-                  className="mt-1 h-11 rounded-xl"
-                />
-              </label>
-              <label htmlFor="year" className="block">
-                <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-crema/45">Anno</span>
-                <NumberField
-                  id="year"
-                  name="year"
-                  min={1900}
-                  max={yearCap}
-                  nullable
-                  value={year === "" ? null : Number(year)}
-                  onChange={(n) => {
-                    if (n == null) {
-                      setYear("");
-                      return;
-                    }
-                    setYear(String(Math.min(yearCap, Math.max(1900, n))));
-                  }}
-                  onCommit={(n) => setYear(n == null ? "" : String(n))}
-                  className="mt-1 h-11 rounded-xl"
-                />
-              </label>
-            </div>
-            {day && month && year && bdayErr ? (
-              <p className="mt-2 text-xs font-medium text-ember" role="alert">
-                {bdayErr}
-              </p>
-            ) : null}
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={!canSave}
-                onClick={() => {
-                  const err = birthdayInputError(day, month, year, BIRTHDAY_MIN_AGE);
-                  if (err) {
-                    onToast(err, true);
-                    return;
-                  }
-                  void run("birthday", {
-                    action: "set",
-                    day: Number(day),
-                    month: Number(month),
-                    birthYear: Number(year),
-                    showAge: b.showAge !== false,
-                  });
-                }}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-5 py-2.5 text-sm font-semibold text-ink disabled:opacity-50"
-              >
-                {busy ? <Loader2 className="size-4 animate-spin" /> : null}
-                Salva
-              </button>
-              <button
-                type="button"
-                disabled={busy || !b.day}
-                onClick={() => run("birthday", { action: "privacy", showAge: b.showAge === false })}
-                className="rounded-full bg-crema/8 px-4 py-2.5 text-sm font-semibold ring-1 ring-sand/25 disabled:opacity-50"
-              >
-                {b.showAge === false ? "Mostra età" : "Nascondi età"}
-              </button>
-              <button
-                type="button"
-                disabled={busy || !b.day}
-                onClick={() => run("birthday", { action: "clear" })}
-                className="rounded-full bg-crema/8 px-4 py-2.5 text-sm font-semibold text-crema/70 ring-1 ring-sand/20 disabled:opacity-50"
-              >
-                Rimuovi
-              </button>
-            </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-caramel">Compleanno</p>
+            <h3 className="font-display text-xl font-semibold sm:text-2xl">Quando festeggiamo?</h3>
+          </div>
+        </div>
 
-            {/* dove annunciarlo: lo decide chi compie gli anni */}
-            <div className="mt-5 border-t border-sand/10 pt-4">
-              <p className="text-sm font-semibold text-crema">Dove annunciarlo</p>
-              <p className="mt-0.5 text-xs text-crema/50">
-                {b.day ? "Puoi cambiarlo quando vuoi." : "Lo scegli dopo aver salvato il compleanno."} L&apos;età si vede solo se la mostri.
-              </p>
-              <div className="mt-2.5 grid gap-1.5 sm:grid-cols-3" role="radiogroup" aria-label="Dove annunciare il compleanno">
-                {(
-                  [
-                    ["all", "In tutti i miei server", "Dove c'è il bot e i compleanni sono attivi"],
-                    ["main", "Solo nel principale", "Vinili"],
-                    ["none", "Da nessuna parte", "Niente annunci"],
-                  ] as const
-                ).map(([k, label, hint]) => {
-                  const on = (b.announceScope || "all") === k;
-                  return (
-                    <button
-                      key={k}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      disabled={busy || !b.day || on}
-                      onClick={() => run("birthday", { action: "scope", announceScope: k })}
-                      className={cn(
-                        "rounded-xl px-3 py-2.5 text-left ring-1 transition disabled:cursor-default",
-                        on ? "bg-caramel/15 ring-caramel/45" : "bg-espresso/55 ring-sand/15 hover:ring-sand/30 disabled:opacity-50",
-                      )}
-                    >
-                      <span className={cn("block text-sm font-semibold", on ? "text-crema" : "text-crema/80")}>{label}</span>
-                      <span className="block text-xs text-crema/50">{hint}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+        <p className="mt-3 text-sm leading-relaxed text-crema/60">
+          {extras.inGuild === false
+            ? "Auguri nei server dove il bot ha i compleanni attivi."
+            : "Auguri nei server con compleanni attivi; sul principale anche ruolo e multi EXP ×2 per la giornata."}{" "}
+          Dopo l&apos;annuncio non puoi più cambiare giorno/mese fino all&apos;anno prossimo.
+        </p>
+        <p className="mt-2 flex items-start gap-2 rounded-xl bg-espresso/55 px-3 py-2 text-xs leading-relaxed text-crema/70 ring-1 ring-sand/15">
+          <Lock className="mt-0.5 size-3.5 shrink-0 text-caramel" aria-hidden />
+          <span>
+            Età minima <strong className="text-crema">{BIRTHDAY_MIN_AGE} anni</strong>. Niente date future.
+          </span>
+        </p>
+
+        {/* su telefono una colonna: i NumberField con −/+ in 3 colonne diventavano illeggibili */}
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-2">
+          <label htmlFor="day" className="block min-w-0">
+            <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-crema/45">Giorno</span>
+            <NumberField
+              id="day"
+              name="day"
+              min={1}
+              max={31}
+              nullable
+              value={day === "" ? null : Number(day)}
+              onChange={(n) => setDay(n == null ? "" : String(n))}
+              onCommit={(n) => setDay(n == null ? "" : String(n))}
+              className="mt-1 h-12 rounded-xl sm:h-11"
+            />
+          </label>
+          <label htmlFor="month" className="block min-w-0">
+            <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-crema/45">Mese</span>
+            <NumberField
+              id="month"
+              name="month"
+              min={1}
+              max={12}
+              nullable
+              value={month === "" ? null : Number(month)}
+              onChange={(n) => setMonth(n == null ? "" : String(n))}
+              onCommit={(n) => setMonth(n == null ? "" : String(n))}
+              className="mt-1 h-12 rounded-xl sm:h-11"
+            />
+          </label>
+          <label htmlFor="year" className="block min-w-0">
+            <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-crema/45">Anno</span>
+            <NumberField
+              id="year"
+              name="year"
+              min={1900}
+              max={yearCap}
+              nullable
+              value={year === "" ? null : Number(year)}
+              onChange={(n) => {
+                if (n == null) {
+                  setYear("");
+                  return;
+                }
+                setYear(String(Math.min(yearCap, Math.max(1900, n))));
+              }}
+              onCommit={(n) => setYear(n == null ? "" : String(n))}
+              className="mt-1 h-12 rounded-xl sm:h-11"
+            />
+          </label>
+        </div>
+        {day && month && year && bdayErr ? (
+          <p className="mt-2 text-xs font-medium text-ember" role="alert">
+            {bdayErr}
+          </p>
+        ) : null}
+
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <button
+            type="button"
+            disabled={!canSave}
+            onClick={() => {
+              const err = birthdayInputError(day, month, year, BIRTHDAY_MIN_AGE);
+              if (err) {
+                onToast(err, true);
+                return;
+              }
+              void run("birthday", {
+                action: "set",
+                day: Number(day),
+                month: Number(month),
+                birthYear: Number(year),
+                showAge: b.showAge !== false,
+              });
+            }}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-caramel to-ember px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50 sm:min-h-0 sm:w-auto sm:py-2.5"
+          >
+            {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+            Salva
+          </button>
+          <button
+            type="button"
+            disabled={busy || !b.day}
+            onClick={() => run("birthday", { action: "privacy", showAge: b.showAge === false })}
+            className="min-h-11 rounded-full bg-crema/8 px-4 py-2.5 text-sm font-semibold ring-1 ring-sand/25 disabled:opacity-50 sm:min-h-0"
+          >
+            {b.showAge === false ? "Mostra età" : "Nascondi età"}
+          </button>
+          <button
+            type="button"
+            disabled={busy || !b.day}
+            onClick={() => run("birthday", { action: "clear" })}
+            className="min-h-11 rounded-full bg-crema/8 px-4 py-2.5 text-sm font-semibold text-crema/70 ring-1 ring-sand/20 disabled:opacity-50 sm:min-h-0"
+          >
+            Rimuovi
+          </button>
+        </div>
+
+        <div className="mt-5 border-t border-sand/10 pt-4">
+          <p className="text-sm font-semibold text-crema">Dove annunciarlo</p>
+          <p className="mt-0.5 text-xs text-crema/50">
+            {b.day ? "Puoi cambiarlo quando vuoi." : "Lo scegli dopo aver salvato il compleanno."}
+          </p>
+          <div className="mt-2.5 grid gap-2" role="radiogroup" aria-label="Dove annunciare il compleanno">
+            {(
+              [
+                ["all", "In tutti i miei server", "Dove c'è il bot e i compleanni sono attivi"],
+                ["main", "Solo nel principale", "Vinili"],
+                ["none", "Da nessuna parte", "Niente annunci"],
+              ] as const
+            ).map(([k, label, hint]) => {
+              const on = (b.announceScope || "all") === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={busy || !b.day || on}
+                  onClick={() => run("birthday", { action: "scope", announceScope: k })}
+                  className={cn(
+                    "min-h-12 rounded-xl px-3.5 py-3 text-left ring-1 transition disabled:cursor-default sm:min-h-0 sm:py-2.5",
+                    on ? "bg-caramel/15 ring-caramel/45" : "bg-espresso/55 ring-sand/15 hover:ring-sand/30 disabled:opacity-50",
+                  )}
+                >
+                  <span className={cn("block text-sm font-semibold", on ? "text-crema" : "text-crema/80")}>{label}</span>
+                  <span className="block text-xs text-crema/50">{hint}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

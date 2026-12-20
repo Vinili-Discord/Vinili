@@ -34,12 +34,16 @@ function normalizeOauthRedirectUri(raw?) {
   }
 }
 
-/** Host ammessi per OAuth (www, apex, beta — nuovo + legacy). */
+/** Host ammessi per OAuth (www, apex, beta, store, shop — nuovo + legacy). */
 function defaultOauthRedirectHosts() {
   return [
     "www.vinili.xyz",
     "vinili.xyz",
     "beta.vinili.xyz",
+    "store.vinili.xyz",
+    "www.store.vinili.xyz",
+    "shop.vinili.xyz",
+    "www.shop.vinili.xyz",
     "www.viniliecaffe.it",
     "viniliecaffe.it",
     "beta.viniliecaffe.it",

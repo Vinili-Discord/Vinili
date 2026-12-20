@@ -295,9 +295,9 @@ function mergeCoreUsersIntoAutoQuarantineWhitelist() {
 function enforceCriticalAntiNukeGuards() {
   ANTINUKE_CONFIG.autoQuarantine.monitorPublicRoles = true;
   mergeCoreUsersIntoAutoQuarantineWhitelist();
-  const highStaffId = String(IDs.roles.HighStaff || "");
-  if (highStaffId) {
-    ANTINUKE_CONFIG.panicMode.warnedRoleIds = new Set([highStaffId]);
+  const highIds = [IDs.roles.Admin, IDs.roles.Manager, IDs.roles.Founder].map((id?) => String(id || "").trim()).filter(Boolean);
+  if (highIds.length) {
+    ANTINUKE_CONFIG.panicMode.warnedRoleIds = new Set(highIds);
   }
 }
 

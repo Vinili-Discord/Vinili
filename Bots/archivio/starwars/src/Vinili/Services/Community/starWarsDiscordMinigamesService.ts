@@ -282,6 +282,169 @@ async function deleteSwChannelMessage(client?, channelId?, messageId?) {
   else if (msg?.edit) await msg.edit({ components: [], content: null }).catch(() => null);
 }
 
+function uniqueSwIds(values?) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(values) ? values : []) {
+    const id = String(raw || "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+function specialAttemptUserIds(payload?, extraIds = []) {
+  const ids = uniqueSwIds([
+    ...(Array.isArray(payload?.attemptUserIds) ? payload.attemptUserIds : []),
+    ...Object.keys(payload?.hitsByUser && typeof payload.hitsByUser === "object" ? payload.hitsByUser : {}),
+    ...extraIds,
+  ]);
+  const systems = payload?.systems && typeof payload.systems === "object" ? payload.systems : null;
+  if (systems) {
+    for (const system of Object.values(systems)) {
+      const claimed = normalizeId(system?.claimedBy);
+      if (claimed && !ids.includes(claimed)) ids.push(claimed);
+    }
+  }
+  return ids;
+}
+
+function shouldQuietCloseSpecial(payload?, extraIds = []) {
+  return specialAttemptUserIds(payload, extraIds).length <= 1;
+}
+
+async function noteSpecialAttempt(kind?, userId?, message?) {
+  const uid = normalizeId(userId);
+  if (!kind || !uid) return;
+  return withRoundLock(`attempt:${kind}`, async () => {
+    const round = await getActiveRound(kind);
+    if (!round?.payload || round.payload.status !== "active") return;
+    const users = uniqueSwIds([...(round.payload.attemptUserIds || []), uid]);
+    const messages = uniqueSwIds(round.payload.attemptMessages || []);
+    const channelId = normalizeId(message?.channelId);
+    const messageId = normalizeId(message?.id);
+    const key = channelId && messageId ? `${channelId}:${messageId}` : "";
+    if (key && !messages.includes(key) && messages.length < 120) messages.push(key);
+    await setRound(kind, { ...round.payload, attemptUserIds: users, attemptMessages: messages });
+  });
+}
+
+async function humanReactorIds(client?, channelId?, messageId?, emoji?) {
+  const chId = normalizeId(channelId);
+  const msgId = normalizeId(messageId);
+  if (!client || !chId || !msgId) return [];
+  const channel = client.channels.cache.get(chId) || (await client.channels.fetch(chId).catch(() => null));
+  if (!channel?.messages?.fetch) return [];
+  const msg = await channel.messages.fetch(msgId).catch(() => null);
+  if (!msg?.reactions?.cache) return [];
+  const ids = [];
+  for (const reaction of msg.reactions.cache.values()) {
+    if (emoji && !emojiNameMatches(reaction, emoji)) continue;
+    const users = await reaction.users.fetch().catch(() => null);
+    for (const user of users?.values?.() || []) {
+      if (!user || user.bot) continue;
+      const id = normalizeId(user.id);
+      if (id && !ids.includes(id)) ids.push(id);
+    }
+  }
+  return ids;
+}
+
+async function deleteNearbySwRolePing(client?, channelId?, spawnMessageId?) {
+  const chId = normalizeId(channelId);
+  const spawnId = normalizeId(spawnMessageId);
+  if (!client || !chId || !spawnId) return;
+  const channel = client.channels.cache.get(chId) || (await client.channels.fetch(chId).catch(() => null));
+  if (!channel?.messages?.fetch) return;
+  const batch = await channel.messages.fetch({ limit: 15, before: spawnId }).catch(() => null);
+  if (!batch?.size) return;
+  const botId = normalizeId(client.user?.id);
+  for (const msg of batch.values()) {
+    if (botId && normalizeId(msg.author?.id) !== botId) continue;
+    if (!/^<@&\d{5,}>$/.test(String(msg.content || "").trim())) continue;
+    if (msg.deletable) await msg.delete().catch(() => null);
+  }
+}
+
+async function quietCloseSpecialRound(client?, payload?) {
+  if (!client || !payload) return;
+  const spawnChannelId = normalizeId(payload.hubChannelId || payload.channelId);
+  const spawnId = normalizeId(payload.hubMessageId || payload.mainMessageId || payload.boardMessageId || payload.messageId);
+  await deleteNearbySwRolePing(client, spawnChannelId, spawnId);
+  await deleteSwChannelMessage(client, payload.channelId, payload.rolePingMessageId);
+  await deleteSwChannelMessage(client, payload.hubChannelId || payload.channelId, payload.rolePingMessageId);
+  for (const mid of uniqueSwIds([payload.hubMessageId, payload.mainMessageId, payload.boardMessageId, payload.messageId])) {
+    await deleteSwChannelMessage(client, spawnChannelId, mid);
+    if (normalizeId(payload.channelId) && normalizeId(payload.channelId) !== spawnChannelId) {
+      await deleteSwChannelMessage(client, payload.channelId, mid);
+    }
+  }
+  if (payload.targetChannelId && payload.messageId) {
+    await deleteSwChannelMessage(client, payload.targetChannelId, payload.messageId);
+  }
+  const systems = payload.systems && typeof payload.systems === "object" ? payload.systems : null;
+  if (systems) {
+    for (const system of Object.values(systems)) {
+      await deleteSwChannelMessage(client, system?.channelId, system?.messageId);
+    }
+  }
+  const attemptKeys = uniqueSwIds(payload.attemptMessages || []);
+  const attemptIdsByChannel = new Map();
+  for (const key of attemptKeys) {
+    const [channelId, messageId] = String(key).split(":");
+    await deleteSwChannelMessage(client, channelId, messageId);
+    if (!channelId || !messageId) continue;
+    if (!attemptIdsByChannel.has(channelId)) attemptIdsByChannel.set(channelId, new Set());
+    attemptIdsByChannel.get(channelId).add(messageId);
+  }
+  const botId = normalizeId(client.user?.id);
+  for (const [channelId, messageIds] of attemptIdsByChannel.entries()) {
+    const channel = client.channels.cache.get(channelId) || (await client.channels.fetch(channelId).catch(() => null));
+    if (!channel?.messages?.fetch) continue;
+    const batch = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    if (!batch?.size) continue;
+    for (const msg of batch.values()) {
+      if (botId && normalizeId(msg.author?.id) !== botId) continue;
+      const refId = normalizeId(msg.reference?.messageId);
+      if (!refId || !messageIds.has(refId)) continue;
+      if (msg.deletable) await msg.delete().catch(() => null);
+    }
+  }
+  const startedMs = Date.parse(String(payload.createdAt || "")) || 0;
+  const hintChannels = uniqueSwIds([payload.hubChannelId, payload.channelId, payload.targetChannelId]);
+  for (const channelId of hintChannels) {
+    const channel = client.channels.cache.get(channelId) || (await client.channels.fetch(channelId).catch(() => null));
+    if (!channel?.messages?.fetch) continue;
+    const batch = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    if (!batch?.size) continue;
+    for (const msg of batch.values()) {
+      if (botId && normalizeId(msg.author?.id) !== botId) continue;
+      if (startedMs && Number(msg.createdTimestamp || 0) + 2000 < startedMs) continue;
+      const text = swMessageText(msg);
+      if (!/Indizio/.test(text) && !/Più alto!|Più basso!/.test(text)) continue;
+      if (msg.deletable) await msg.delete().catch(() => null);
+    }
+  }
+}
+
+function swMessageText(node?, out = []) {
+  if (!node) return out.join("\n");
+  if (Array.isArray(node)) {
+    for (const item of node) swMessageText(item, out);
+    return out.join("\n");
+  }
+  if (typeof node !== "object") return out.join("\n");
+  for (const key of ["content", "title", "description", "text"]) {
+    const value = node[key];
+    if (typeof value === "string" && value.trim()) out.push(value);
+  }
+  if (node.data && typeof node.data === "object") swMessageText(node.data, out);
+  if (node.embeds) swMessageText(node.embeds, out);
+  if (node.components) swMessageText(node.components, out);
+  return out.join("\n");
+}
+
 function msUntilExpiresAt(expiresAt?, fallbackMs = SW_EXTRA_DURATION_MS) {
   const end = expiresAt ? new Date(expiresAt).getTime() : NaN;
   if (!Number.isFinite(end)) return Math.max(1000, Number(fallbackMs) || SW_EXTRA_DURATION_MS);
@@ -519,6 +682,13 @@ async function setRound(kind?, payload?) {
   const prev = await getRoundDoc(kind);
   const prevStatus = String(prev?.payload?.status || "");
   const nextStatus = String(payload?.status || "");
+  if (prevStatus === "active" && nextStatus === "active" && payload && typeof payload === "object") {
+    payload = {
+      ...payload,
+      attemptUserIds: uniqueSwIds([...(prev?.payload?.attemptUserIds || []), ...(payload.attemptUserIds || [])]),
+      attemptMessages: uniqueSwIds([...(prev?.payload?.attemptMessages || []), ...(payload.attemptMessages || [])]).slice(0, 120),
+    };
+  }
   await SiteDocument.findOneAndUpdate(
     { docType: DOC_TYPE, ownerId: OWNER, dedupeKey: dedupe(kind) },
     {
@@ -756,6 +926,11 @@ async function finalizeReactTimeout(client?, kind?) {
   const meta = REACT_GAMES[kind];
   const channelId = normalizeId(payload.channelId);
   if (!client || !channelId || !meta) return;
+  const reactors = await humanReactorIds(client, channelId, payload.messageId, meta.emoji);
+  if (shouldQuietCloseSpecial(payload, reactors)) {
+    await quietCloseSpecialRound(client, payload);
+    return;
+  }
   const channel = client.channels.cache.get(channelId) || (await client.channels.fetch(channelId).catch(() => null));
   if (!channel?.messages?.fetch || !payload.messageId) return;
   const msg = await channel.messages.fetch(normalizeId(payload.messageId)).catch(() => null);
@@ -807,6 +982,10 @@ async function finalizeScovaTimeout(client?) {
   const payload = round.payload;
   await setRound("scova", { ...payload, status: "expired", expiredAt: new Date().toISOString() });
   await consumeSpecialMalus(payload);
+  if (shouldQuietCloseSpecial(payload)) {
+    await quietCloseSpecialRound(client, payload);
+    return;
+  }
   await deleteSwChannelMessage(client, payload.channelId, payload.rolePingMessageId);
   const channelId = normalizeId(payload.channelId);
   if (!client || !channelId) return;
@@ -849,6 +1028,10 @@ async function finalizeDeckTimeout(client?, kind?) {
   const payload = round.payload;
   await setRound(kind, { ...payload, status: "expired", expiredAt: new Date().toISOString() });
   await consumeSpecialMalus(payload);
+  if (shouldQuietCloseSpecial(payload)) {
+    await quietCloseSpecialRound(client, payload);
+    return;
+  }
   const channelId = normalizeId(payload.channelId);
   if (!client || !channelId) return;
   const channel = client.channels.cache.get(channelId) || (await client.channels.fetch(channelId).catch(() => null));
@@ -937,6 +1120,10 @@ async function finalizeConquistaTimeout(client?) {
     winGrant,
   });
   await consumeSpecialMalus(payload);
+  if (!winner && shouldQuietCloseSpecial(payload)) {
+    await quietCloseSpecialRound(client, payload);
+    return;
+  }
   const hubId = normalizeId(payload.hubChannelId);
   if (!client || !hubId) return;
   const hub = client.channels.cache.get(hubId) || (await client.channels.fetch(hubId).catch(() => null));
@@ -1016,6 +1203,16 @@ async function finalizeHuntTimeout(client?, kind?) {
   const payload = round.payload;
   await setRound(kind, { ...payload, status: "expired", expiredAt: new Date().toISOString() });
   await consumeSpecialMalus(payload);
+  const huntReactors = await humanReactorIds(
+    client,
+    payload.targetChannelId || payload.channelId,
+    payload.messageId,
+    HUNT_GAMES[kind]?.emoji,
+  );
+  if (shouldQuietCloseSpecial(payload, huntReactors)) {
+    await quietCloseSpecialRound(client, payload);
+    return;
+  }
   await deleteHuntHiddenMessage(client, payload);
   await deleteSwChannelMessage(client, payload.hubChannelId || payload.channelId, payload.rolePingMessageId);
   await deleteSwChannelMessage(client, payload.hubChannelId || payload.channelId, payload.mainMessageId || payload.hubMessageId);
@@ -1137,6 +1334,7 @@ async function handleStarWarsReaction(client?, reaction?, user?) {
     if (normalizeId(round.payload.messageId) !== messageId) continue;
     const meta = REACT_GAMES[kind];
     if (!emojiNameMatches(reaction, meta.emoji)) continue;
+    await noteSpecialAttempt(kind, user.id, null);
     const guildId = normalizeId(round.payload.guildId) || normalizeId(reaction.message?.guildId) || mainGuildId(client);
     if (!(await isStarWarsSortedParticipant(client, guildId, user.id))) {
       await reaction.users?.remove?.(user.id).catch(() => null);
@@ -1282,6 +1480,7 @@ async function handleStarWarsButton(interaction?) {
   }
   const meta = HUNT_GAMES[kind] || null;
   if (!meta) return false;
+  await noteSpecialAttempt(kind, interaction.user?.id, null);
   if (!interaction.deferred && !interaction.replied) {
     await interaction.deferReply({ flags: 1 << 6 }).catch(() => null);
   }
@@ -1432,6 +1631,13 @@ async function finalizeOrdine66Timeout(client?) {
   const payload = round.payload;
   await setRound("ordine66", { ...payload, status: "expired", expiredAt: new Date().toISOString() });
   await consumeSpecialMalus(payload);
+  if (shouldQuietCloseSpecial(payload)) {
+    const guildIdQuiet = normalizeId(payload.guildId);
+    const guildQuiet = client?.guilds?.cache?.get(guildIdQuiet) || (await client?.guilds?.fetch?.(guildIdQuiet).catch(() => null));
+    await clearJediRoleFromMember(guildQuiet, resolveJediRole(guildQuiet), payload.targetId, "Ordine 66 scaduto");
+    await quietCloseSpecialRound(client, payload);
+    return;
+  }
   const guildId = normalizeId(payload.guildId);
   const guild = client?.guilds?.cache?.get(guildId) || (await client?.guilds?.fetch?.(guildId).catch(() => null));
   const role = resolveJediRole(guild);
@@ -1566,6 +1772,7 @@ async function tryOrdine66Mention(message?, client?) {
     if (selfTagged) await reactSwWrong(message);
     return selfTagged;
   }
+  await noteSpecialAttempt("ordine66", message.author?.id, message);
 
   if (!(await isStarWarsSortedParticipant(client || message.client, message.guildId, message.author.id))) {
     if (mentioned.some((u?) => normalizeId(u.id) === targetId)) await reactSwWrong(message);
@@ -1693,6 +1900,13 @@ async function finalizeCacciatoreTimeout(client?) {
   const payload = round.payload;
   await setRound("cacciatore", { ...payload, status: "expired", expiredAt: new Date().toISOString() });
   await consumeSpecialMalus(payload);
+  if (shouldQuietCloseSpecial(payload)) {
+    const guildIdQuiet = normalizeId(payload.guildId);
+    const guildQuiet = client?.guilds?.cache?.get(guildIdQuiet) || (await client?.guilds?.fetch?.(guildIdQuiet).catch(() => null));
+    await clearJediRoleFromMember(guildQuiet, resolveJediRole(guildQuiet), payload.targetId, "Cacciatore di taglie scaduto");
+    await quietCloseSpecialRound(client, payload);
+    return;
+  }
   const guildId = normalizeId(payload.guildId);
   const guild = client?.guilds?.cache?.get(guildId) || (await client?.guilds?.fetch?.(guildId).catch(() => null));
   const role = resolveJediRole(guild);
@@ -1809,6 +2023,7 @@ async function tryCacciatoreMention(message?, client?) {
     if (selfTagged) await reactSwWrong(message);
     return selfTagged;
   }
+  await noteSpecialAttempt("cacciatore", message.author?.id, message);
 
   if (!(await isStarWarsSortedParticipant(client || message.client, message.guildId, message.author.id))) {
     if (mentioned.some((u?) => normalizeId(u.id) === targetId)) await reactSwWrong(message);
@@ -2022,6 +2237,7 @@ async function tryScovaMessage(message?, client?) {
 
   const guessPlanet = findScovaPlanetByGuess(message.content);
   if (!guessPlanet) return false;
+  await noteSpecialAttempt("scova", message.author?.id, message);
   const answerId = normalizeId(round.payload.planetId || round.payload.answer).toLowerCase();
   if (guessPlanet.id !== answerId) {
     await reactSwWrong(message);
@@ -2316,6 +2532,10 @@ async function finalizeAttaccaTimeout(client?) {
   const payload = { ...round.payload, status: "expired", expiredAt: new Date().toISOString() };
   await setRound("attacca_base", payload);
   await consumeSpecialMalus(payload);
+  if (shouldQuietCloseSpecial(payload)) {
+    await quietCloseSpecialRound(client, payload);
+    return;
+  }
   await deleteSwChannelMessage(client, payload.channelId, payload.rolePingMessageId);
   const skin = attaccaSkinFromPayload(payload);
   await editAttaccaBaseBoard(client, payload, { finished: true, lastHit: { winnerLabel: "Tempo scaduto" } });
@@ -2356,6 +2576,7 @@ async function tryAttaccaBaseMessage(message?, client?) {
 
   const text = String(message.content || "").trim();
   if (text.length < ATTACCA_MIN_CHARS) return false;
+  await noteSpecialAttempt("attacca_base", message.author?.id, message);
   if (!(await isStarWarsSortedParticipant(client || message.client, message.guildId, message.author.id))) {
     const onceKey = `${normalizeId(round.payload.createdAt)}:${normalizeId(message.author.id)}`;
     if (!attaccaUnsortedNotified.has(onceKey)) {
@@ -2705,6 +2926,10 @@ async function finalizeConvoglioTimeout(client?) {
   const payload = round.payload;
   await setRound("convoglio", { ...payload, status: "expired", expiredAt: new Date().toISOString() });
   await consumeSpecialMalus(payload);
+  if (shouldQuietCloseSpecial(payload)) {
+    await quietCloseSpecialRound(client, payload);
+    return;
+  }
   /* timeout: togli solo la tappa attiva nei canali; l'hub resta in chat */
   await deleteSwChannelMessage(client, payload.channelId, payload.messageId);
   await deleteSwChannelMessage(client, payload.hubChannelId || payload.channelId, payload.rolePingMessageId);
@@ -2741,6 +2966,7 @@ async function handleConvoglioButton(interaction?, parts?) {
 
 async function handleConvoglioButtonLocked(interaction?, parts?) {
   const action = parts[2]; // continua | intercetta
+  await noteSpecialAttempt("convoglio", interaction.user?.id, null);
   const round = await getActiveRound("convoglio");
   if (!round?.payload || round.payload.status !== "active") {
     await interaction.reply({ content: "Convoglio già risolto.", flags: 1 << 6 }).catch(() => null);
@@ -3124,9 +3350,16 @@ async function grantConquistaWinTroops(client?, { winnerFaction }: { winnerFacti
     const baseUnit = (unitsForEpoch(epoch) || []).find((u?) => Number(u?.tier) === 1) || null;
     const unitId = String(baseUnit?.id || CONQUISTA_WIN_UNIT_ID);
     const bank = await getFactionBank(eventKey, winner);
+    const expectedUpdatedAt = bank.updatedAt || null;
     bank.units = bank.units && typeof bank.units === "object" ? { ...bank.units } : {};
     bank.units[unitId] = Math.max(0, Number(bank.units[unitId]) || 0) + CONQUISTA_WIN_UNIT_QTY;
-    await saveFactionBank(eventKey, winner, bank);
+    const saved = await saveFactionBank(eventKey, winner, bank, { expectedUpdatedAt });
+    if (!saved) {
+      const again = await getFactionBank(eventKey, winner);
+      again.units = again.units && typeof again.units === "object" ? { ...again.units } : {};
+      again.units[unitId] = Math.max(0, Number(again.units[unitId]) || 0) + CONQUISTA_WIN_UNIT_QTY;
+      await saveFactionBank(eventKey, winner, again, { expectedUpdatedAt: again.updatedAt || null });
+    }
     return {
       granted: 1,
       troopLabel: (baseUnit && unitLabelForFaction(baseUnit, winner)) || conquistaTroopLabel(winner),
@@ -3332,6 +3565,7 @@ async function handleConquistaButton(interaction?, parts?) {
   const action = parts[2];
   const systemKey = String(parts[3] || "");
   if (action !== "claim" || !systemKey) return false;
+  await noteSpecialAttempt("conquista", interaction.user?.id, null);
 
   const round = await getActiveRound("conquista");
   if (!round?.payload || round.payload.status !== "active") {
@@ -3533,6 +3767,7 @@ async function tryDeckMessage(message?, client?) {
       ? findPgByGuess(message.content)
       : findReliquieByGuess(message.content);
     if (!matched) continue;
+    await noteSpecialAttempt(kind, message.author?.id, message);
     if (matched.id !== round.payload.itemId) {
       await reactSwWrong(message);
       return true;

@@ -4,6 +4,8 @@ const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
 const RESOCONTO_SEGMENT_REVIEWER_USER_IDS = {
   pm: [],
   blogger: [],
+  staff: [],
+  /* Legacy alias → stesso pool HS. */
   helper: [],
   mod: [],
   senior_moderator: [],
@@ -11,10 +13,11 @@ const RESOCONTO_SEGMENT_REVIEWER_USER_IDS = {
 };
 
 const STAFF_ROLE_ID_TO_REVIEWER_USER_IDS = {
-  [String(IDs.roles?.Helper || "")]: RESOCONTO_SEGMENT_REVIEWER_USER_IDS.helper,
-  [String(IDs.roles?.Mod || "")]: RESOCONTO_SEGMENT_REVIEWER_USER_IDS.mod,
-  [String(IDs.roles?.SeniorModerator || "")]: RESOCONTO_SEGMENT_REVIEWER_USER_IDS.senior_moderator,
-  [String(IDs.roles?.Director || "")]: RESOCONTO_SEGMENT_REVIEWER_USER_IDS.director,
+  [String(IDs.roles?.Staff || "")]: RESOCONTO_SEGMENT_REVIEWER_USER_IDS.staff,
+  [String(IDs.roles?.Helper || "")]: RESOCONTO_SEGMENT_REVIEWER_USER_IDS.staff,
+  [String(IDs.roles?.Mod || "")]: RESOCONTO_SEGMENT_REVIEWER_USER_IDS.staff,
+  [String(IDs.roles?.SeniorModerator || "")]: RESOCONTO_SEGMENT_REVIEWER_USER_IDS.staff,
+  [String(IDs.roles?.Director || "")]: RESOCONTO_SEGMENT_REVIEWER_USER_IDS.staff,
 };
 
 function normalizeUserIds(ids?) {
@@ -42,8 +45,35 @@ function getResocontoSegmentsForReviewerUserId(userId?) {
 }
 
 function getResocontoReviewerRoleIds() {
-  const highStaffId = String(IDs.roles?.HighStaff || "").trim();
-  return [highStaffId].filter((id?) => /^\d{16,22}$/.test(id));
+  const { highStaffRoleIds } = require("./staffRoleHierarchy") as typeof import("./staffRoleHierarchy");
+  return highStaffRoleIds().filter((id?) => /^\d{16,22}$/.test(id));
+}
+
+/**
+ * Segmenti che l'High Staff non gestisce più:
+ * - pm → archiviato col kill-switch Partner Manager
+ * - blogger → tolto dall'inbox HS (stesso trattamento dei PM)
+ */
+function isResocontoSegmentActiveForHighStaff(segment?) {
+  const seg = String(segment || "").trim().toLowerCase();
+  if (seg === "blogger" || seg === "b") return false;
+  if (seg === "pm" || seg === "p" || seg === "partnermanager") {
+    try {
+      const { isMainPartnerProgramEnabled } = require("../../Partner/core/partnerManagerProgramKillSwitch") as typeof import("../../Partner/core/partnerManagerProgramKillSwitch");
+      return isMainPartnerProgramEnabled();
+    } catch (_) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** workflowKind da escludere da inbox/conteggi/notifiche HS. */
+function excludedHighStaffResocontoWorkflowKinds() {
+  const out = [];
+  if (!isResocontoSegmentActiveForHighStaff("blogger")) out.push("b");
+  if (!isResocontoSegmentActiveForHighStaff("pm")) out.push("p");
+  return out;
 }
 
 function memberHasResocontoReviewerRole(member?) {
@@ -99,6 +129,8 @@ export = {
   getResocontoReviewerUserIdsForSegment,
   getResocontoSegmentsForReviewerUserId,
   getResocontoReviewerRoleIds,
+  isResocontoSegmentActiveForHighStaff,
+  excludedHighStaffResocontoWorkflowKinds,
   memberHasResocontoReviewerRole,
   memberIsResocontoReviewerForSegment,
   memberIsExcludedFromResocontoReviewerReward,

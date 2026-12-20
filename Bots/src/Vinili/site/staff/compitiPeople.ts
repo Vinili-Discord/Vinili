@@ -46,11 +46,12 @@ function memberHasRoleKey(member?, key?) {
   return Boolean(id && member?.roles?.cache?.has?.(id));
 }
 
-/** Operativo: Helper/Mod/Senior/Director. Non High Staff. Solo-PM esclusi (PM+staff ok). Marker: compitiPmStaffOk1 */
+/** Operativo: Discord Staff (o legacy gradi medi). Non High Staff. Solo-PM esclusi (PM+staff ok). */
 function isCompitiWorkerMember(member?) {
   if (!member) return false;
   if (memberIsHighStaffEligible(member)) return false;
   return (
+    memberHasRoleKey(member, "Staff") ||
     memberHasRoleKey(member, "Helper") ||
     memberHasRoleKey(member, "Mod") ||
     memberHasRoleKey(member, "SeniorModerator") ||
@@ -168,10 +169,11 @@ const workerMembersCache = new Map();
  // guildId -> { at, members }
 
 const COMPITI_WORKER_RANK_KEYS = Object.freeze([
-  "Director",
-  "SeniorModerator",
-  "Mod",
+  "Staff",
   "Helper",
+  "Mod",
+  "SeniorModerator",
+  "Director",
 ]);
 
 function compitiWorkerRank(member?) {

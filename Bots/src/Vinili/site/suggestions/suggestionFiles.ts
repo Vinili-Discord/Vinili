@@ -13,7 +13,8 @@ const { memberCanAccessStaffFeedbackBoard } = require("../../Staff/utils/staffGu
 
 const SG = SITE_DOCUMENT_TYPE.SUGGESTION;
 
-const HIGH_STAFF_ROLE_ID = String(IDs?.roles?.HighStaff || "").trim();
+const { memberIsHighStaffEligible, highStaffRoleIds } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
+const HIGH_STAFF_ROLE_ID = String(IDs?.roles?.Admin || "").trim();
 const MAX_IMAGES = 4;
  // suggestionsKindPhoto1
 const MAX_IMAGE_BYTES = 2.5 * 1024 * 1024;
@@ -23,7 +24,7 @@ const SUGGESTION_FILE_TOKEN_TTL_MS = 4 * 60 * 60 * 1000;
 
 function memberCanModerateSuggestions(member?) {
   if (!member || member.user?.bot) return false;
-  return Boolean(HIGH_STAFF_ROLE_ID && member.roles?.cache?.has?.(HIGH_STAFF_ROLE_ID));
+  return memberIsHighStaffEligible(member);
 }
 
 function denyStaffBoardIfNeeded(member?, doc?) {
@@ -68,6 +69,29 @@ function verifySuggestionFileAccessToken(st?, suggestionId?, fileName?) {
   } catch (_) {
     return false;
   }
+}
+
+function suggestionFileNameFromUrl(rawUrl?) {
+  const url = String(rawUrl || "").trim().split("?")[0];
+  const webhook = /\/files\/[^/]+\/([^/?#]+)/.exec(url);
+  const cdn = /\/uploads\/site-suggestions\/[^/]+\/([^/?#]+)/.exec(url);
+  const raw = webhook?.[1] || cdn?.[1] || "";
+  if (!raw) return "";
+  try {
+    return decodeURIComponent(raw);
+  } catch (_) {
+    return raw;
+  }
+}
+
+/** Le foto delle segnalazioni bug passano dal file firmato, non dal CDN pubblico. */
+function signedSuggestionFileUrl(suggestionId?, rawUrl?) {
+  const sid = String(suggestionId || "").trim();
+  const fileName = suggestionFileNameFromUrl(rawUrl);
+  if (!sid || !fileName) return String(rawUrl || "").trim();
+  const st = createSuggestionFileAccessToken(sid, fileName);
+  const base = `/webhooks/site-suggestions/files/${encodeURIComponent(sid)}/${encodeURIComponent(fileName)}`;
+  return st ? `${base}?st=${encodeURIComponent(st)}` : base;
 }
 
 function withSuggestionFileAccessToken(suggestionId?, rawUrl?) {
@@ -176,6 +200,16 @@ async function serveSiteSuggestionFile(client?, req?, res?) {
   const suggestionId = String(req.params?.suggestionId || "").trim();
   const fileName = String(req.params?.fileName || "").trim();
   const st = String(req.query?.st || "").trim();
+  const { suggestionIsBug, denySuggestionBugIfNeeded } = require("./suggestionFields") as typeof import("./suggestionFields");
+  const doc: any = await SiteDocument.findOne({ docType: SG, _id: suggestionId })
+    .select({ userId: 1, suggestionBoard: 1, feedbackKind: 1, guildId: 1 })
+    .lean()
+    .catch(() => null);
+  if (!doc) {
+    res.status(404).json({ ok: false, error: "not_found" });
+    return;
+  }
+  const privateFile = suggestionIsBug(doc);
   let allowed = verifySuggestionFileAccessToken(st, suggestionId, fileName);
   if (!allowed) {
     const accessToken = normalizeHeaderSecret(req.headers.authorization);
@@ -188,24 +222,18 @@ async function serveSiteSuggestionFile(client?, req?, res?) {
       });
       return;
     }
-    const doc: any = await SiteDocument.findOne({
-      docType: SG,
-      _id: suggestionId,
-      guildId: resolved.guild.id,
-    })
-      .select({ userId: 1, suggestionBoard: 1 })
-      .lean();
-    if (!doc) {
-      res.status(404).json({ ok: false, error: "not_found" });
-      return;
-    }
     const denied = denyStaffBoardIfNeeded(resolved.member, doc);
     if (denied) {
       res.status(denied.status).json(denied);
       return;
     }
+    const bugDenied = denySuggestionBugIfNeeded(resolved.member, doc, resolved.userId);
+    if (bugDenied) {
+      res.status(bugDenied.status).json(bugDenied);
+      return;
+    }
     const isOwner = String(doc.userId || "") === String(resolved.userId || "");
-    const isStaff = memberCanModerateSuggestions(resolved.member);
+    const isStaff = memberCanModerateSuggestions(resolved.member) || memberCanAccessStaffFeedbackBoard(resolved.member);
     const canStaffBoard = suggestionBoardOf(doc) === "staff" && memberCanAccessStaffFeedbackBoard(resolved.member);
     if (!isOwner && !isStaff && !canStaffBoard) {
       res.status(403).json({ ok: false, error: "forbidden", message: "Accesso negato." });
@@ -224,9 +252,23 @@ async function serveSiteSuggestionFile(client?, req?, res?) {
     fs.createReadStream(full).pipe(res);
     return;
   }
-  const { redirectToCdnIfConfigured } = require("../../site/http/siteCdnMedia") as typeof import("../../site/http/siteCdnMedia");
+  const { redirectToCdnIfConfigured, cdnUrlForKey } = require("../../site/http/siteCdnMedia") as typeof import("../../site/http/siteCdnMedia");
+  if (privateFile) {
+    try {
+      const cdn = await fetch(cdnUrlForKey(`uploads/site-suggestions/${suggestionId}/${fileName}`));
+      if (cdn.ok) {
+        const buf = Buffer.from(await cdn.arrayBuffer());
+        res.setHeader("Cache-Control", "private, no-store");
+        res.setHeader("Content-Type", mimeFromFileName(fileName));
+        res.end(buf);
+        return;
+      }
+    } catch (_) {}
+    res.status(404).json({ ok: false, error: "not_found" });
+    return;
+  }
   if (redirectToCdnIfConfigured(res, `uploads/site-suggestions/${suggestionId}/${fileName}`)) return;
   res.status(404).json({ ok: false, error: "not_found" });
 }
 
-export = { SG, HIGH_STAFF_ROLE_ID, MAX_IMAGES, memberCanModerateSuggestions, denyStaffBoardIfNeeded, withSuggestionFileAccessToken, saveSuggestionImages, deleteSuggestionFiles, serveSiteSuggestionFile };
+export = { SG, HIGH_STAFF_ROLE_ID, MAX_IMAGES, memberCanModerateSuggestions, denyStaffBoardIfNeeded, withSuggestionFileAccessToken, signedSuggestionFileUrl, saveSuggestionImages, deleteSuggestionFiles, serveSiteSuggestionFile };

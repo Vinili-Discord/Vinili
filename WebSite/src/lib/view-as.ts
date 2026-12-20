@@ -1,7 +1,7 @@
 // "Vedi come" — solo fondatore. Header reale: X-VC-View-As.
-// Preset accettati dal bot (siteViewAsPreview.js): logout | member | helper | mod | senior | director | highstaff | pm.
+// Preset accettati dal bot: logout | member | staff | highstaff | pm (+ alias legacy helper/mod/senior/director → staff).
 // Gate: GET /webhooks/site-staff-access → viewAsAllowed || isFounder (canUseViewAs = ruolo Founder).
-// Ospite = logout, Utente = member, Staff = i ruoli staff del preset.
+// Ospite = logout, Utente = member, Staff = Discord Staff.
 
 const MODE_KEY = "vc_view_as";
 const ALLOWED_KEY = "vc_view_as_allowed";
@@ -26,12 +26,8 @@ export const VIEW_AS_PRESETS: ViewAsPreset[] = [
   { id: "", label: "Reale", group: "real" },
   { id: "logout", label: "Ospite", group: "guest" },
   { id: "member", label: "Utente", group: "user" },
-  { id: "helper", label: "Helper", group: "staff" },
-  { id: "mod", label: "Mod", group: "staff" },
-  { id: "senior", label: "Senior Moderator", group: "staff" },
-  { id: "director", label: "Director", group: "staff" },
+  { id: "staff", label: "Discord Staff", group: "staff" },
   { id: "highstaff", label: "High Staff", group: "staff" },
-  { id: "pm", label: "Partner Manager", group: "staff" },
 ];
 
 const ALLOWED = new Set(VIEW_AS_PRESETS.map((p) => p.id).filter(Boolean));
@@ -54,9 +50,16 @@ export function chromeAllowedNow() {
 }
 
 export function setChromeAllowed(on: boolean) {
-  if (chromeAllowed === on) return;
+  const changed = chromeAllowed !== on;
   chromeAllowed = on;
-  chromeListeners.forEach((fn) => fn());
+  if (changed) chromeListeners.forEach((fn) => fn());
+  /* barra schede Tauri: mostra «Anteprima come…» solo se Founder */
+  try {
+    const d = (window as unknown as { vcDesktop?: { setViewAsAllowed?: (v: boolean) => void } }).vcDesktop;
+    d?.setViewAsAllowed?.(on);
+  } catch {
+    /* ignore */
+  }
 }
 
 export function subscribeViewAs(cb: () => void) {
@@ -118,12 +121,21 @@ export function normalizeViewAs(raw: unknown) {
     .replace(/\s+/g, "");
   if (ROLES_RE.test(v)) return v;
   if (!v || v === "real" || v === "none" || v === "off") return "";
-  if (v === "seniormoderator" || v === "seniormod") return "senior";
   if (v === "hs" || v === "high") return "highstaff";
   if (v === "partnermanager" || v === "partner") return "pm";
   if (v === "guest" || v === "ospite") return "logout";
   if (v === "user" || v === "utente" || v === "membro") return "member";
-  if (v === "staff") return "helper";
+  /* Legacy gradi medi → Discord Staff. */
+  if (
+    v === "helper" ||
+    v === "mod" ||
+    v === "senior" ||
+    v === "seniormoderator" ||
+    v === "seniormod" ||
+    v === "director"
+  ) {
+    return "staff";
+  }
   return ALLOWED.has(v) ? v : "";
 }
 

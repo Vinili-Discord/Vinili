@@ -36,8 +36,8 @@ const CONTEXT_HELP_DESCRIPTIONS = Object.freeze({
   Segnala: (CONTEXT_HELP_DESCRIPTIONS_RAW as any).Segnala,
   Sanziona: (CONTEXT_HELP_DESCRIPTIONS_RAW as any).Sanziona,
 });
-const PAGE_ROLE_IDS = [IDs.roles.Member, IDs.roles.Staff, IDs.roles.HighStaff, IDs.roles.Founder,].filter(Boolean);
-const PAGE_TITLES = { [IDs.roles.Member]: "Comandi Utente", [IDs.roles.Staff]: "Comandi Staff", [IDs.roles.HighStaff]: "Comandi High Staff", [IDs.roles.Founder]: "Comandi Dev", all: "Comandi Disponibili", };
+const PAGE_ROLE_IDS = [IDs.roles.Member, IDs.roles.Staff, IDs.roles.Admin, IDs.roles.Founder,].filter(Boolean);
+const PAGE_TITLES = { [IDs.roles.Member]: "Comandi Utente", [IDs.roles.Staff]: "Comandi Staff", [IDs.roles.Admin]: "Comandi High Staff", [IDs.roles.Founder]: "Comandi Dev", all: "Comandi Disponibili", };
 const CATEGORY_LABELS = { utility: "Utility", bacheca: "Bacheca", music: "Musica", tts: "TTS", level: "Level", minigames: "Minigames", stats: "Stats", economy: "Economy", moderation: "Moderation", admin: "Admin", staff: "Staff", vip: "VIP", dev: "Dev", };
 const CATEGORY_ORDER = ["utility", "bacheca", "tts", "level", "minigames", "stats", "music", "economy", "staff", "moderation", "admin", "dev",];
 const PREFIX_MUSIC_SESSION_OWNER_COMMANDS = new Set(["skip", "stop", "pause", "resume", "volume", "shuffle", "clear", "repeat", "previous", "rewind", "restart"]);
@@ -51,7 +51,7 @@ const MAX_HELP_TEXT_LENGTH = 3900;
 const HELP_CHANNEL_PUBLIC_COMMANDS_ID = String(IDs.channels?.commands || "1442569138114662490");
 const HELP_CHANNEL_PM_ONLY_ID = "1495544523848286340";
 const HELP_CHANNEL_STAFF_COMMANDS_ID = String(IDs.channels?.staffCmds || "1442569262689554444");
-const HELP_PRIVILEGED_ROLE_IDS = [ IDs.roles.Founder, IDs.roles.Manager, IDs.roles.HighStaff, IDs.roles.Admin, IDs.roles.Director, IDs.roles.SeniorModerator, IDs.roles.Mod, IDs.roles.Helper, IDs.roles.Staff, IDs.roles.PartnerManager].filter(Boolean);
+const HELP_PRIVILEGED_ROLE_IDS = [ IDs.roles.Founder, IDs.roles.Manager, IDs.roles.Admin, IDs.roles.Director, IDs.roles.SeniorModerator, IDs.roles.Mod, IDs.roles.Helper, IDs.roles.Staff, IDs.roles.PartnerManager].filter(Boolean);
 const CONTEXT_CATEGORY_OVERRIDES = {
   partnership: "staff",
 };
@@ -589,12 +589,16 @@ function hasAnyRole(memberRoles?, roleIds?) {
   return roleIds.some((roleId?) => memberRoles.has(roleId));
 }
 
-const STAFF_TIER_ROLES = [IDs.roles.Founder, IDs.roles.HighStaff, IDs.roles.Staff, IDs.roles.PartnerManager,].filter(Boolean);
+const STAFF_TIER_ROLES = [IDs.roles.Founder, IDs.roles.Manager, IDs.roles.Admin, IDs.roles.Staff, IDs.roles.PartnerManager,].filter(Boolean);
 
 function canMemberSeeEntry(entry?, memberRoles?) {
   const roles = entry?.roles;
   if (!Array.isArray(roles) || roles.length === 0) return true;
   if (hasAnyRole(memberRoles, roles)) return true;
+  const adminId = String(IDs.roles.Admin || "");
+  if (adminId && roles.some((roleId?) => String(roleId) === adminId)) {
+    if (memberRoles?.has?.(IDs.roles.Manager) || memberRoles?.has?.(IDs.roles.Founder)) return true;
+  }
   const memberHasMemberRole = IDs.roles.Member && memberRoles?.has(IDs.roles.Member);
   const entryOnlyVip = roles.length > 0 && roles.every((r?) => String(r) === String(IDs.roles.VIP || ""));
   if (memberHasMemberRole && entryOnlyVip) return true;

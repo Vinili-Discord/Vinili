@@ -20,12 +20,12 @@ const shopPaymentSchema = new Schema(
     userId: { type: String, required: true, index: true },
     userName: { type: String, default: "", trim: true, maxlength: 80 },
     userAvatarUrl: { type: String, default: "", trim: true, maxlength: 400 },
-    kind: { type: String, required: true, enum: ["donazione", "sponsor"] },
-    tier: { type: String, default: null, trim: true, maxlength: 24 },
+    kind: { type: String, required: true, enum: ["donazione", "sponsor", "giftcard", "mc_pack"] },
+    tier: { type: String, default: null, trim: true, maxlength: 48 },
     label: { type: String, default: "", trim: true, maxlength: 120 },
     /** prezzo del listino (con sconti) */
     baseEur: { type: Number, required: true },
-    /** quello da pagare (prezzo pieno, uguale a quello del sito) */
+    /** quello da pagare (prezzo pieno − credito giftcard) */
     amountEur: { type: Number, required: true, index: true },
     /** quando ha cliccato «Paga su PayPal»: serve a capire di chi è il pagamento */
     paypalOpenedAt: { type: Date, default: null },
@@ -44,6 +44,11 @@ const shopPaymentSchema = new Schema(
     giftUserId: { type: String, default: "", trim: true, maxlength: 32 },
     giftUserName: { type: String, default: "", trim: true, maxlength: 80 },
     giftUserAvatarUrl: { type: String, default: "", trim: true, maxlength: 400 },
+    /** Codici giftcard applicati a questo ordine (riserva → redeem al paid). */
+    giftCodes: { type: [String], default: [] },
+    giftCreditEur: { type: Number, default: 0 },
+    /** Codice giftcard emesso (solo kind giftcard). */
+    issuedGiftCode: { type: String, default: "", trim: true, maxlength: 24 },
   },
   { timestamps: true },
 );

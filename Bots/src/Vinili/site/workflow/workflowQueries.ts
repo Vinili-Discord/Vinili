@@ -85,6 +85,29 @@ async function listResocontiWeeks(guildId?, opts: Record<string, any> = {}) {
   }
   const uid = String(opts.userId || "").trim();
   if (/^\d{16,22}$/.test(uid)) match.userId = uid;
+  if (!/^\d{16,22}$/.test(uid)) {
+    try {
+      const {
+        excludedHighStaffResocontoWorkflowKinds,
+        isResocontoSegmentActiveForHighStaff,
+      } = require("../../Staff/utils/resocontoAccess") as typeof import("../../Staff/utils/resocontoAccess");
+      const excluded = excludedHighStaffResocontoWorkflowKinds();
+      if (excluded.length) {
+        const want = String(match.workflowKind || "").trim().toLowerCase();
+        if (want && excluded.includes(want)) match.workflowKind = "__archived__";
+        else if (!want) match.workflowKind = { $nin: excluded };
+      }
+      if (
+        (roleFilter === "pm" || roleFilter === "p" || roleFilter === "partnermanager") &&
+        !isResocontoSegmentActiveForHighStaff("pm")
+      ) {
+        match.workflowKind = "__archived__";
+      }
+      if ((roleFilter === "blogger" || roleFilter === "b") && !isResocontoSegmentActiveForHighStaff("blogger")) {
+        match.workflowKind = "__archived__";
+      }
+    } catch (_) {}
+  }
   const rows = await SiteDocument.aggregate([
     { $match: match },
     { $group: { _id: "$workflowWeekKey", count: { $sum: 1 } } },

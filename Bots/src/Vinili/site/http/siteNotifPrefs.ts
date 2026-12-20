@@ -80,6 +80,18 @@ const SITE_NOTIF_GROUPS = Object.freeze([
     kinds: Object.freeze(["gara_reminder"]),
   },
   {
+    key: "accademia",
+    label: "Accademia militare",
+    hint: "Quando apre la prossima fascia di addestramento (ogni 4 ore)",
+    kinds: Object.freeze(["accademia_reminder"]),
+  },
+  {
+    key: "war",
+    label: "Guerre di fazione",
+    hint: "Quando mancano 10 minuti e la tua fazione non ha ancora scelto attacco o difesa",
+    kinds: Object.freeze(["war_reminder"]),
+  },
+  {
     key: "general",
     label: "Altri avvisi sito",
     hint: "",

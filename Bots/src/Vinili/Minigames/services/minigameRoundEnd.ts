@@ -367,9 +367,44 @@ async function closeExpiredMinigameState(client?, cfg?, channel?, state?) {
       if (won) return;
       /* Skip timeout only if a win-close already claimed the channel. */
       if (channelWinClosing.has(channelId)) return;
+      let swLive = Boolean(cfg?.starWarsEventLive);
+      if (!swLive) {
+        try {
+          const { getConfig } = require("./minigameConfig") as typeof import("./minigameConfig");
+          swLive = Boolean(getConfig(client)?.starWarsEventLive);
+        } catch (_) {}
+      }
+      if (swLive) {
+        try {
+          const hiddenChannelId = String(snap.channelId || state.targetChannelId || "").trim();
+          const hiddenMessageId = String(snap.messageId || state.gameMessageId || "").trim();
+          const guild = channel?.guild;
+          const hiddenChannel = guild?.channels?.cache?.get(hiddenChannelId) || (await guild?.channels?.fetch?.(hiddenChannelId).catch(() => null));
+          const hiddenMsg = hiddenChannel?.messages?.fetch ? await hiddenChannel.messages.fetch(hiddenMessageId).catch(() => null) : null;
+          const { findBotClaimEmojiMatches } = require("./minigameFindBot") as typeof import("./minigameFindBot");
+          const { noteSwClassicAttempt } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
+          for (const reaction of hiddenMsg?.reactions?.cache?.values?.() || []) {
+            if (!findBotClaimEmojiMatches(reaction)) continue;
+            const users = await reaction.users.fetch().catch(() => null);
+            for (const user of users?.values?.() || []) {
+              if (!user || user.bot) continue;
+              await noteSwClassicAttempt(client, { ...cfg, channelId }, snap, user.id, null, null);
+            }
+          }
+          state.swAttemptUserIds = snap.swAttemptUserIds;
+        } catch (err) {
+          warnMinigame(err);
+        }
+      }
     }
   }
   const game = buildGameSnapshotFromPersistedState(state);
+  try {
+    const { attachPersistedSwAttempts } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
+    attachPersistedSwAttempts(game, state);
+  } catch (err) {
+    warnMinigame(err);
+  }
   await sendMinigameTimeoutAndClose(
     client,
     cfg,
@@ -418,6 +453,39 @@ async function sendMinigameTimeoutAndClose(client?, cfg?, channelId?, channel?, 
   try {
     recordNoParticipationIfNeeded(chId, game);
     clearMinigameRoundTimers(game);
+    let quietSwClose = false;
+    try {
+      const { getConfig } = require("./minigameConfig") as typeof import("./minigameConfig");
+      const liveCfg = cfg?.starWarsEventLive ? cfg : { ...(cfg || {}), ...(getConfig(client) || {}) };
+      const { shouldQuietCloseStarWarsMinigame, quietCloseStarWarsClassicRound, attachPersistedSwAttempts } = require("./minigameSwQuietClose") as typeof import("./minigameSwQuietClose");
+      try {
+        const guildId = String(liveCfg?.guildId || channel?.guild?.id || cfg?.guildId || "").trim();
+        if (guildId && chId) {
+          const { minigameStateFindOneLean } = require("../../../shared/botState/domainStatesStore") as typeof import("../../../shared/botState/domainStatesStore");
+          const state = await minigameStateFindOneLean({ guildId, channelId: chId }).catch(() => null);
+          if (state) attachPersistedSwAttempts(game, state);
+        }
+      } catch (err) {
+        warnMinigame(err);
+      }
+      quietSwClose = shouldQuietCloseStarWarsMinigame(liveCfg, game);
+      if (quietSwClose) {
+        const boardChannel = channel?.messages?.fetch ? channel : await getChannelCached(client, chId);
+        await quietCloseStarWarsClassicRound(client, { ...liveCfg, channelId: chId }, boardChannel, game);
+        activeGames.delete(chId);
+        let guildId = String(cfg?.guildId || "").trim();
+        if (!guildId) guildId = String(channel?.guild?.id || "").trim();
+        await clearActiveGame(client, { ...cfg, channelId: chId, guildId }, game);
+        try {
+          const { consumeMalusAfterGame } = require("../../../../archivio/starwars/src/Vinili/Services/Community/starWarsQuizMalusService");
+          await consumeMalusAfterGame(game);
+        } catch (_) {}
+        return;
+      }
+    } catch (err) {
+      warnMinigame(err);
+      quietSwClose = false;
+    }
     if (game?.type === "hangman") {
       const boardChannel = channel?.send ? channel : await getChannelCached(client, chId);
       if (boardChannel) await revealHangmanSolutionBoard(boardChannel, game).catch(() => { });

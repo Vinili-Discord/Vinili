@@ -42,12 +42,26 @@ export function ActivityCallParty() {
   useEffect(() => {
     void refresh();
     if (!instance) return;
-    const id = window.setInterval(() => void refresh(), 5000);
+    let alive = true;
+    let timer = 0;
+    const tick = () => {
+      if (!alive) return;
+      void refresh();
+      timer = window.setTimeout(tick, 2500);
+    };
+    timer = window.setTimeout(tick, 2500);
     const off = subscribeSiteRealtime((p) => {
       if (p.type === "music_quiz_party") void refresh();
     });
+    const onWs = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(tick, 300);
+    };
+    window.addEventListener("vc:site-realtime", onWs);
     return () => {
-      window.clearInterval(id);
+      alive = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("vc:site-realtime", onWs);
       off();
     };
   }, [refresh, instance]);
@@ -96,7 +110,7 @@ export function ActivityCallParty() {
             type="button"
             onClick={() => {
               rememberPartyJoined(live.roomId);
-              router.push(page(`/music-quiz/party/?room=${encodeURIComponent(live.roomId)}`));
+              router.push(page(`/quiz/?t=music&view=party&room=${encodeURIComponent(live.roomId)}`));
             }}
             className="inline-flex h-10 items-center gap-1.5 rounded-full bg-gradient-to-r from-caramel to-ember px-5 text-xs font-bold uppercase tracking-wide text-ink"
           >

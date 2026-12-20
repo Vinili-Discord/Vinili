@@ -4,7 +4,7 @@ const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
 const SECURITY_PROFILES_PATH = path.resolve(__dirname, "../config/securityProfiles.json",);
 const DEFAULT_STATE = { version: 1, guilds: {}, };
 const DEFAULT_MAIN_ROLE_IDS = [IDs?.roles?.Member, IDs?.roles?.separatore6, IDs?.roles?.separatore8, IDs?.roles?.separatore5, IDs?.roles?.separatore7,].map((id?) => normalizeEntityId(id)).filter(Boolean);
-const ADMINS_PROFILE = Object.freeze({ key: "admins", roleId: String(IDs?.roles?.HighStaff || ""), owner: false, fullImmunity: true, automodImmunity: true, reportImmunity: true, lockServerChannels: true, lockStaffRoles: false, lockServerJoins: true, makeLockdownUpdates: true, kickBanWhitelist: false, channelCreationsWhitelist: false, channelDeletionsWhitelist: false, roleCreationsWhitelist: false, roleDeletionsWhitelist: false, webhookCreationsWhitelist: false, profanityWhitelist: true, linkWhitelist: false, });
+const ADMINS_PROFILE = Object.freeze({ key: "admins", roleId: String(IDs?.roles?.Admin || ""), owner: false, fullImmunity: true, automodImmunity: true, reportImmunity: true, lockServerChannels: true, lockStaffRoles: false, lockServerJoins: true, makeLockdownUpdates: true, kickBanWhitelist: false, channelCreationsWhitelist: false, channelDeletionsWhitelist: false, roleCreationsWhitelist: false, roleDeletionsWhitelist: false, webhookCreationsWhitelist: false, profanityWhitelist: true, linkWhitelist: false, });
 const MODERATORS_PROFILE = Object.freeze({ key: "moderators", roleId: String(IDs?.roles?.Staff || ""), owner: false, fullImmunity: false, automodImmunity: true, reportImmunity: true, lockServerChannels: false, lockStaffRoles: false, lockServerJoins: false, makeLockdownUpdates: false, kickBanWhitelist: false, channelCreationsWhitelist: false, channelDeletionsWhitelist: false, roleCreationsWhitelist: false, roleDeletionsWhitelist: false, webhookCreationsWhitelist: false, profanityWhitelist: true, linkWhitelist: false, });
 
 function readJsonSafe(filePath?, fallback?) {
@@ -172,9 +172,14 @@ function isSecurityProfileImmune(guildId?, userId?) {
 }
 
 function isAdminsProfileMember(member?) {
-  const roleId = String(ADMINS_PROFILE.roleId || "");
-  if (!member || !roleId) return false;
-  return Boolean(member?.roles?.cache?.has?.(roleId));
+  if (!member) return false;
+  try {
+    const { memberIsHighStaffEligible } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
+    return memberIsHighStaffEligible(member);
+  } catch (_) {
+    const roleId = String(ADMINS_PROFILE.roleId || "");
+    return Boolean(roleId && member?.roles?.cache?.has?.(roleId));
+  }
 }
 
 function isModeratorsProfileMember(member?) {

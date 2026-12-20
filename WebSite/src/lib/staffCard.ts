@@ -84,7 +84,7 @@ export type ManageMember = {
   canDepexPm?: boolean;
   canDepexFull?: boolean;
   canPexProspect?: boolean;
-  prospectPexChoices?: { id: string; label: string }[];
+  prospectPexChoices?: { id: string; label: string; fromLabel?: string; roleId?: string; roleLabel?: string }[];
   careerRankBlocked?: boolean;
   careerRankBlockMessage?: string | null;
   isPm?: boolean;
@@ -297,8 +297,8 @@ export const RESO_ALTS = {
   ],
   s: [
     { key: "vp", label: "Valutazione positiva · limiti raggiunti", reason: "Limiti settimanali completati." },
-    { key: "vp", label: "Valutazione positiva · limiti doppi", reason: "Limiti settimanali superati almeno del doppio." },
-    { key: "vn", label: "Valutazione negativa · limiti non raggiunti", reason: "Limiti settimanali non raggiunti." },
+    { key: "vp", label: "Valutazione positiva · doppio + compito", reason: "Limiti settimanali superati almeno del doppio e compito settimanale completato." },
+    { key: "vn", label: "Valutazione negativa · limiti + compito", reason: "Limiti settimanali non raggiunti e compito settimanale non completato." },
     { key: "vp", label: "Valutazione positiva · compito sanzioni", reason: "Compito sanzioni completato." },
     { key: "vp", label: "Valutazione positiva · griglia", reason: "Valutazione positiva da griglia attività/condotta." },
     { key: "vn", label: "Valutazione negativa · griglia", reason: "Valutazione negativa da griglia attività/condotta." },
@@ -308,6 +308,15 @@ export const RESO_ALTS = {
 
 export const PT_STATUS: Record<string, string> = { pending: "In attesa", confirmed: "Confermata", denied: "Negata", logged: "Registrata" };
 
-export const cleanRole = (s?: string) => String(s || "").replace(/༄\s*/g, "").trim();
+export const cleanRole = (s?: string) => {
+  const t = String(s || "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/^[\s༄✧✦★☆•·‧]+/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  /* Snowflake Discord residuo nello storico carriera (ruolo ricreato / senza remap). */
+  if (/^\d{16,22}$/.test(t)) return "Ruolo precedente";
+  return t;
+};
 export const hoursOf = (sec?: number | null) => Math.round(((sec || 0) / 3600) * 10) / 10;
 export const fmtNum = (n?: number | null) => new Intl.NumberFormat("it-IT").format(Math.round(n || 0));

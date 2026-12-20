@@ -15,7 +15,6 @@ const STAFF_ROLE_IDS = [
   IDs.roles.Manager,
   IDs.roles.Admin,
   IDs.roles.Director,
-  IDs.roles.HighStaff,
   IDs.roles.SeniorModerator,
   IDs.roles.Mod,
   IDs.roles.Helper,

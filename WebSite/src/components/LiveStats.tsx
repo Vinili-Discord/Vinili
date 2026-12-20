@@ -99,21 +99,23 @@ function TinyPerson({
   return <span title={tip || name}>{inner}</span>;
 }
 
-/** Ordine roster staff homepage (niente High Staff / Staff generico). */
+/** Ordine roster staff homepage (niente High Staff, Partner Manager, Blogger). */
 const STAFF_ROSTER_SLOTS: { id: string; label: string }[] = [
   { id: "1442568886988963923", label: "Founder" },
   { id: "1521562607339704442", label: "Manager" },
   { id: "1442568893435478097", label: "Admin" },
-  { id: "1544831236868931636", label: "Senior Moderator" },
-  { id: "1442568901887000618", label: "Moderator" },
-  { id: "1442568904311570555", label: "Helper" },
-  { id: "1544831242510270464", label: "Partner Manager" },
-  { id: "1557507157899878533", label: "Blogger" },
+  { id: "1442568910070349985", label: "Discord Staff" },
 ];
 
+const FOUNDER_ROLE_ID = "1442568886988963923";
+const MANAGER_ROLE_ID = "1521562607339704442";
+const ADMIN_ROLE_ID = "1442568893435478097";
 const PARTNER_MANAGER_ROLE_ID = "1544831242510270464";
 const BLOGGER_ROLE_ID = "1557507157899878533";
-/** Ruoli nel roster dettaglio ma fuori dal conteggio grande `staffNoPm` (e dalle facce anteprima). */
+const DISCORD_STAFF_ROLE_ID = "1442568910070349985";
+/** Già in colonna a parte: non ripetere in Discord Staff. */
+const STAFF_ROSTER_SEPARATE = new Set([FOUNDER_ROLE_ID, MANAGER_ROLE_ID, ADMIN_ROLE_ID]);
+/** Fuori dal roster, dal conteggio e dalle facce anteprima. */
 const STAFF_COUNT_EXCLUDED = new Set([PARTNER_MANAGER_ROLE_ID, BLOGGER_ROLE_ID]);
 
 function normRoleLabel(label: string) {
@@ -126,23 +128,41 @@ function normRoleLabel(label: string) {
     .trim();
 }
 
-function isGenericStaffRole(label: string) {
+function isHighStaffOnlyRole(label: string) {
   const n = normRoleLabel(label);
-  return n === "staff" || n === "high staff" || n === "highstaff";
+  return n === "high staff" || n === "highstaff";
 }
 
-/** Sempre tutte le slot: Founder…Blogger, anche se vuote. */
+function rosterMemberKey(m: { profileUrl?: string; name?: string }) {
+  return String(m.profileUrl || m.name || "").trim();
+}
+
+/** Sempre le slot Founder…Discord Staff, anche se vuote. Niente Blogger né Partner Manager. */
 function buildStaffRoster(raw: StaffGroup[]): StaffGroup[] {
   const byId = new Map<string, StaffGroup>();
   const byLabel = new Map<string, StaffGroup>();
+  const bloggerKeys = new Set<string>();
   for (const g of raw) {
-    if (isGenericStaffRole(g.role)) continue;
+    if (isHighStaffOnlyRole(g.role)) continue;
     const id = String(g.roleId || "").trim();
+    if (id === PARTNER_MANAGER_ROLE_ID || /partner\s*manager/i.test(g.role)) continue;
+    if (id === BLOGGER_ROLE_ID || /^blogger$/i.test(normRoleLabel(g.role))) {
+      for (const m of g.members || []) {
+        const key = rosterMemberKey(m);
+        if (key) bloggerKeys.add(key);
+      }
+      continue;
+    }
     if (id) byId.set(id, g);
     const lab = normRoleLabel(g.role);
     if (lab) byLabel.set(lab, g);
+    /* API può mandare solo «Staff» → stessa slot Discord Staff. */
+    if (lab === "staff" || id === DISCORD_STAFF_ROLE_ID) {
+      byLabel.set(normRoleLabel("Discord Staff"), g);
+      byId.set(DISCORD_STAFF_ROLE_ID, g);
+    }
   }
-  return STAFF_ROSTER_SLOTS.map((slot) => {
+  const slots = STAFF_ROSTER_SLOTS.map((slot) => {
     const hit = byId.get(slot.id) || byLabel.get(normRoleLabel(slot.label));
     return {
       roleId: slot.id,
@@ -150,6 +170,24 @@ function buildStaffRoster(raw: StaffGroup[]): StaffGroup[] {
       members: Array.isArray(hit?.members) ? hit.members : [],
     };
   });
+  /* Founder, Manager e Admin restano solo nella loro colonna. */
+  const separated = new Set(
+    slots
+      .filter((g) => STAFF_ROSTER_SEPARATE.has(g.roleId))
+      .flatMap((g) => g.members.map(rosterMemberKey))
+      .filter(Boolean),
+  );
+  return slots.map((g) =>
+    g.roleId === DISCORD_STAFF_ROLE_ID
+      ? {
+          ...g,
+          members: g.members.filter((m) => {
+            const key = rosterMemberKey(m);
+            return !separated.has(key) && !bloggerKeys.has(key);
+          }),
+        }
+      : g,
+  );
 }
 
 /** Riga booster come sul vecchio sito: avatar + nome + badge “N boost”. */
@@ -188,7 +226,7 @@ function RosterBody({
 }) {
   if (kind === "staff") {
     const groups = buildStaffRoster((extra?.staffHoverGroups || []) as StaffGroup[]);
-    // Stesso perimetro del numero grande: escludi PM + Blogger dal conteggio (restano nelle colonne sotto).
+    // Stesso perimetro del numero grande: niente Partner Manager né Blogger.
     const people = new Set(
       groups
         .filter((g) => !STAFF_COUNT_EXCLUDED.has(String(g.roleId || "")))
@@ -485,8 +523,8 @@ export function LiveStats({ initial }: { initial: Stats }) {
   const boosters = (extra?.boostHoverMembers || []).map((m) => ({ name: m.name, avatarUrl: m.avatarUrl }));
   // stessa persona in più ruoli (e nei ruoli generici Staff/High Staff) = una faccia sola
   const staffSeen = new Set<string>();
-  // Allinea alle facce il numero grande (`staffNoPm`): niente Partner Manager né Blogger in anteprima
-  // (chi ha anche un ruolo staff resta dagli altri gruppi).
+  // Allinea alle facce il numero grande (`staffNoPm`): niente Partner Manager né Blogger in anteprima.
+  // Chi ha anche un ruolo staff resta dagli altri gruppi.
   const staffPeople = buildStaffRoster((extra?.staffHoverGroups || []) as StaffGroup[])
     .filter((g) => !STAFF_COUNT_EXCLUDED.has(String(g.roleId || "")))
     .flatMap((g) => g.members)

@@ -168,9 +168,9 @@ export function NavNotifBell() {
 
   useCloseOnScroll(open && !narrow, closeMenu, box);
 
-  /* App computer: la campanella è nella chrome bar → apre questo pannello */
+  /* App computer: campanella nella chrome bar → toggle apre/chiude */
   useEffect(() => {
-    const onChrome = () => setOpen(true);
+    const onChrome = () => setOpen((v) => !v);
     window.addEventListener("vc-open-notifs", onChrome);
     return () => window.removeEventListener("vc-open-notifs", onChrome);
   }, []);
@@ -374,6 +374,7 @@ export function NavNotifBell() {
                   role="dialog"
                   aria-modal="true"
                   aria-label={t("notif.title")}
+                  data-vc-notif-panel="1"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
@@ -428,6 +429,7 @@ export function NavNotifBell() {
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
             transition={{ duration: 0.18 }}
             data-lenis-prevent
+            data-vc-notif-panel="1"
             className={cn(
               "z-[70] w-[min(22rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-2xl bg-roast/95 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.95)] ring-1 ring-sand/15 backdrop-blur-xl pointer-events-auto",
               desktopChrome

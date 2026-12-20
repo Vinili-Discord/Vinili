@@ -595,6 +595,11 @@ function serializeTicket(doc?, { includeStaffFields = false, permissions = null,
     const shop = serializeShopOrderFields(doc);
     if (shop) Object.assign(out, shop);
   } catch (_) {}
+  try {
+    const { serializePerkRequestFields } = require("./webTicketPerkRequest") as typeof import("./webTicketPerkRequest");
+    const perk = serializePerkRequestFields(doc);
+    if (perk) Object.assign(out, perk);
+  } catch (_) {}
   if (permissions && typeof permissions === "object") {
     const nextPerms = { ...permissions };
     nextPerms.canRate = Boolean(

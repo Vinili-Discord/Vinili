@@ -48,6 +48,7 @@ import {
 import {
   DEFAULT_CREDITS_DETECT,
   createCreditsProbe,
+  creditsDetectEarliestSeconds,
   probeCreditsOnVideo,
   resetCreditsProbe,
   type CreditsProbe,
@@ -140,6 +141,9 @@ function applyCinemaChrome(on: boolean) {
   try {
     document.documentElement.dataset.vcCinema = on ? "1" : "";
     if (!on) delete document.documentElement.dataset.vcCinema;
+    /* Vinny / chrome flottante: fuori dal film a tutto schermo */
+    if (on) document.documentElement.setAttribute("data-vc-hide-vinny", "1");
+    else document.documentElement.removeAttribute("data-vc-hide-vinny");
   } catch {
     /* ignore */
   }
@@ -642,7 +646,7 @@ export function SerataBoard() {
     setCinemaDismissed(false);
     applyCinemaChrome(false);
     exitFs();
-    router.push(page("/seratafilm/grazie/"));
+    router.push(page("/seratafilm/?t=grazie"));
   }, [router]);
 
   const enterCinema = useCallback((opts?: { browserFs?: boolean; force?: boolean }) => {
@@ -937,7 +941,8 @@ export function SerataBoard() {
     };
   }, [cinemaFs, inFinal10, isLive, filmPlaying, cinemaDismissed]);
 
-  /* Esc = unica uscita. F11 = schermo intero app + HTML FS sul stage. */
+  /* Esc = unica uscita. F11: in app lo gestisce SOLO il bridge Tauri (un toggle).
+     Qui un secondo `desktopSetFullscreen(null)` + requestFs annullava F11 (doppio toggle). */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -949,10 +954,15 @@ export function SerataBoard() {
         return;
       }
       if (e.key === "F11") {
+        if (isDesktopApp()) {
+          /* Bridge: preventDefault + schermo_intero. Niente invoke / HTML FS qui. */
+          e.preventDefault();
+          if (cinemaFs || filmPlaying || inFinal10) applyCinemaChrome(true);
+          return;
+        }
         e.preventDefault();
         const el = stageRef.current;
         if (!document.fullscreenElement && el) requestFs(el);
-        desktopSetFullscreen(null);
         if (cinemaFs || filmPlaying || inFinal10) applyCinemaChrome(true);
       }
     };
@@ -1359,20 +1369,24 @@ export function SerataBoard() {
     };
     let timer = window.setTimeout(tick, 400);
     const onSeeked = () => {
-      /* Seek indietro: reset immediato, niente bottone fantasma fino a ri-conferma. */
+      /* Seek fuori coda → spegni; in coda → ri-campiona (anche dopo scrub). */
       const v = videoRef.current;
       if (!v) return;
       const dur = Number(v.duration);
       const t = Number(v.currentTime);
+      const earliest = creditsDetectEarliestSeconds(dur, DEFAULT_CREDITS_DETECT);
+      const inWindow = Number.isFinite(dur) && Number.isFinite(t) && t >= earliest - 0.5;
       const stillFallback =
         Number.isFinite(dur) &&
         Number.isFinite(t) &&
         dur > 30 &&
         t + 0.2 >= Math.max(0, dur - CREDITS_SKIP.fromEndSeconds);
-      if (!stillFallback) {
+      if (!inWindow && !stillFallback) {
         resetCreditsProbe(probe);
         setShowCredits(false);
+        return;
       }
+      if (!stillFallback) resetCreditsProbe(probe);
       sample();
     };
     const vEl = videoRef.current;

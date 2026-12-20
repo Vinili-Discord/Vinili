@@ -5,6 +5,7 @@ const mongoose = require("mongoose") as typeof import("mongoose");
 const IDs = require("../../Config/ids") as typeof import("../../Config/ids");
 const { SiteDocument, SITE_DOCUMENT_TYPE } = require("../../Community/schemas/communitySchemas") as typeof import("../../Community/schemas/communitySchemas");
 const { resolveWebsiteGuildMember } = require("./siteRoleRequestApi") as typeof import("./siteRoleRequestApi");
+const { memberCanAccessStaffFeedbackBoard } = require("../../Staff/utils/staffGuideAccess") as typeof import("../../Staff/utils/staffGuideAccess");
 const { normalizeHeaderSecret } = require("../staff/siteStaffAccessApi") as typeof import("../staff/siteStaffAccessApi");
 const { guildMemberDisplayAvatarUrlDynamic, guildMemberDisplayAvatarUrlStatic } = require("../../../shared/discord/guildDiscordIdentity") as typeof import("../../../shared/discord/guildDiscordIdentity");
 const { enqueueSiteInAppNotification } = require("../notifications/siteInAppNotificationsService") as typeof import("../notifications/siteInAppNotificationsService");
@@ -18,7 +19,8 @@ const {
 } = require("./siteLiveAvatars") as typeof import("./siteLiveAvatars");
 
 const BF = SITE_DOCUMENT_TYPE.BOT_FEEDBACK;
-const HIGH_STAFF_ROLE_ID = String(IDs?.roles?.HighStaff || "").trim();
+const { memberIsHighStaffEligible, highStaffRoleIds } = require("../../Staff/utils/staffRoleHierarchy") as typeof import("../../Staff/utils/staffRoleHierarchy");
+const HIGH_STAFF_ROLE_ID = String(IDs?.roles?.Admin || "").trim();
 const MAX_CONTENT_LEN = 2000;
 const MAX_COMMENT_LEN = 1200;
 const MAX_COMMENTS = 150;
@@ -63,6 +65,28 @@ function verifyFeedbackFileAccessToken(st?, feedbackId?, fileName?) {
   }
 }
 
+function botFeedbackFileNameFromUrl(rawUrl?) {
+  const url = String(rawUrl || "").trim().split("?")[0];
+  const webhook = /\/files\/[^/]+\/([^/?#]+)/.exec(url);
+  const cdn = /\/uploads\/bot-feedback\/[^/]+\/([^/?#]+)/.exec(url);
+  const raw = webhook?.[1] || cdn?.[1] || "";
+  if (!raw) return "";
+  try {
+    return decodeURIComponent(raw);
+  } catch (_) {
+    return raw;
+  }
+}
+
+function signedBotFeedbackFileUrl(feedbackId?, rawUrl?) {
+  const fid = String(feedbackId || "").trim();
+  const fileName = botFeedbackFileNameFromUrl(rawUrl);
+  if (!fid || !fileName) return String(rawUrl || "").trim();
+  const st = createFeedbackFileAccessToken(fid, fileName);
+  const base = `/webhooks/site-bot-feedback/files/${encodeURIComponent(fid)}/${encodeURIComponent(fileName)}`;
+  return st ? `${base}?st=${encodeURIComponent(st)}` : base;
+}
+
 function withFeedbackFileAccessToken(feedbackId?, rawUrl?) {
   const url = String(rawUrl || "").trim();
   if (!url || !url.includes("/webhooks/site-bot-feedback/files/")) return url;
@@ -86,7 +110,7 @@ function displayNameForMember(member?) {
 
 function memberCanModerate(member?) {
   if (!member || member.user?.bot) return false;
-  return Boolean(HIGH_STAFF_ROLE_ID && member.roles?.cache?.has?.(HIGH_STAFF_ROLE_ID));
+  return memberIsHighStaffEligible(member);
 }
 
 function sanitizeBody(value?, maxLen?) {
@@ -238,8 +262,11 @@ function serializeFeedback(doc?, viewerUserId?) {
   const upList = Array.isArray(doc.upvoterUserIds) ? doc.upvoterUserIds.map((x?) => String(x)) : [];
   const downList = Array.isArray(doc.downvoterUserIds) ? doc.downvoterUserIds.map((x?) => String(x)) : [];
   const vid = String(viewerUserId || "").trim();
+  const bug = normalizeFeedbackKind(doc.feedbackKind) === "bug";
   const images = Array.isArray(doc.imageUrls)
-    ? doc.imageUrls.map((u?) => withFeedbackFileAccessToken(String(doc._id || ""), u)).filter(Boolean)
+    ? doc.imageUrls
+        .map((u?) => (bug ? signedBotFeedbackFileUrl(String(doc._id || ""), u) : withFeedbackFileAccessToken(String(doc._id || ""), u)))
+        .filter(Boolean)
     : [];
   return {
     id: String(doc._id),
@@ -271,10 +298,12 @@ async function getBotFeedbackList(client?, payload: Record<string, any> = {}) {
   }
 
   let viewer = null;
+  let resolvedMember = null;
   const accessToken = String(payload.accessToken || "").trim();
   if (accessToken) {
     const resolved = await resolveWebsiteGuildMember(client, accessToken);
     if (resolved.ok) {
+      resolvedMember = resolved.member;
       viewer = {
         id: resolved.userId,
         name: displayNameForMember(resolved.member),
@@ -285,6 +314,7 @@ async function getBotFeedbackList(client?, payload: Record<string, any> = {}) {
 
   const viewerId = viewer && viewer.id ? String(viewer.id) : "";
   const canModerate = Boolean(viewer && viewer.canModerate);
+  const canSeeAllBugs = Boolean(resolvedMember && memberCanAccessStaffFeedbackBoard(resolvedMember));
   const query: Record<string, any> = { docType: BF, guildId: guild.id };
   if (!canModerate) {
     if (viewerId) {
@@ -292,6 +322,12 @@ async function getBotFeedbackList(client?, payload: Record<string, any> = {}) {
     } else {
       query.status = { $ne: "rejected" };
     }
+  }
+  if (!canSeeAllBugs) {
+    const bugHidden = viewerId
+      ? { $or: [{ feedbackKind: { $nin: ["bug", "bugs"] } }, { feedbackKind: { $in: ["bug", "bugs"] }, userId: viewerId }] }
+      : { feedbackKind: { $nin: ["bug", "bugs"] } };
+    query.$and = [bugHidden];
   }
 
   const docs = await SiteDocument.find(query)
@@ -363,17 +399,24 @@ async function createBotFeedback(client?, payload: Record<string, any> = {}) {
     await doc.save().catch(() => null);
   }
 
-  if (HIGH_STAFF_ROLE_ID) {
+  if (highStaffRoleIds().length) {
     try {
       await resolved.guild.members.fetch().catch(() => null);
-      const role =
-        resolved.guild.roles.cache.get(HIGH_STAFF_ROLE_ID) ||
-        (await resolved.guild.roles.fetch(HIGH_STAFF_ROLE_ID).catch(() => null));
-      const recipients = role
-        ? Array.from(role.members.values())
-            .filter((m?: any) => m && !m.user?.bot && String(m.id) !== String(resolved.userId))
-            .map((m?: any) => String(m.id))
-        : [];
+      const recipients = [];
+      const seen = new Set();
+      for (const roleId of highStaffRoleIds()) {
+        const role =
+          resolved.guild.roles.cache.get(roleId) ||
+          (await resolved.guild.roles.fetch(roleId).catch(() => null));
+        if (!role) continue;
+        for (const m of role.members.values()) {
+          if (!m || m.user?.bot || String(m.id) === String(resolved.userId)) continue;
+          const id = String(m.id);
+          if (seen.has(id)) continue;
+          seen.add(id);
+          recipients.push(id);
+        }
+      }
       const label = kind === "bug" ? "bug" : "suggerimento";
       const preview = content.length > 220 ? `${content.slice(0, 219)}…` : content;
       await Promise.all(
@@ -509,6 +552,9 @@ async function addBotFeedbackComment(client?, payload: Record<string, any> = {})
   if (!doc) {
     return { ok: false, status: 404, error: "not_found", message: "Feedback non trovato." };
   }
+  if (normalizeFeedbackKind(doc.feedbackKind) === "bug" && String(doc.userId || "") !== String(resolved.userId) && !memberCanAccessStaffFeedbackBoard(resolved.member)) {
+    return { ok: false, status: 404, error: "not_found", message: "Feedback non trovato." };
+  }
   if (String(doc.status || "") !== "pending" && !memberCanModerate(resolved.member)) {
     return { ok: false, status: 403, error: "locked", message: "Non puoi più commentare questo feedback." };
   }
@@ -577,6 +623,9 @@ async function setBotFeedbackVote(client?, payload: Record<string, any> = {}) {
   }).catch(() => null);
 
   if (!doc) {
+    return { ok: false, status: 404, error: "not_found", message: "Feedback non trovato." };
+  }
+  if (normalizeFeedbackKind(doc.feedbackKind) === "bug" && String(doc.userId || "") !== String(resolved.userId) && !memberCanAccessStaffFeedbackBoard(resolved.member)) {
     return { ok: false, status: 404, error: "not_found", message: "Feedback non trovato." };
   }
   if (String(doc.status || "") !== "pending") {
@@ -776,14 +825,18 @@ async function serveBotFeedbackFile(client?, req?, res?) {
       _id: feedbackId,
       guildId: resolved.guild.id,
     })
-      .select({ userId: 1 })
+      .select({ userId: 1, feedbackKind: 1 })
       .lean();
+    if (doc && normalizeFeedbackKind(doc.feedbackKind) === "bug" && String(doc.userId || "") !== String(resolved.userId || "") && !memberCanAccessStaffFeedbackBoard(resolved.member)) {
+      res.status(404).json({ ok: false, error: "not_found" });
+      return;
+    }
     if (!doc) {
       res.status(404).json({ ok: false, error: "not_found" });
       return;
     }
     const isOwner = String(doc.userId || "") === String(resolved.userId || "");
-    const isStaff = memberCanModerate(resolved.member);
+    const isStaff = memberCanModerate(resolved.member) || memberCanAccessStaffFeedbackBoard(resolved.member);
     if (!isOwner && !isStaff) {
       res.status(403).json({ ok: false, error: "forbidden", message: "Accesso negato." });
       return;
@@ -801,7 +854,22 @@ async function serveBotFeedbackFile(client?, req?, res?) {
     fs.createReadStream(full).pipe(res);
     return;
   }
-  const { redirectToCdnIfConfigured } = require("./siteCdnMedia") as typeof import("./siteCdnMedia");
+  const bugDoc: any = await SiteDocument.findOne({ docType: BF, _id: feedbackId }).select({ feedbackKind: 1 }).lean().catch(() => null);
+  const { redirectToCdnIfConfigured, cdnUrlForKey } = require("./siteCdnMedia") as typeof import("./siteCdnMedia");
+  if (normalizeFeedbackKind(bugDoc?.feedbackKind) === "bug") {
+    try {
+      const cdn = await fetch(cdnUrlForKey(`uploads/bot-feedback/${feedbackId}/${fileName}`));
+      if (cdn.ok) {
+        const buf = Buffer.from(await cdn.arrayBuffer());
+        res.setHeader("Cache-Control", "private, no-store");
+        res.setHeader("Content-Type", mimeFromFileName(fileName));
+        res.end(buf);
+        return;
+      }
+    } catch (_) {}
+    res.status(404).json({ ok: false, error: "not_found" });
+    return;
+  }
   if (redirectToCdnIfConfigured(res, `uploads/bot-feedback/${feedbackId}/${fileName}`)) return;
   res.status(404).json({ ok: false, error: "not_found" });
 }

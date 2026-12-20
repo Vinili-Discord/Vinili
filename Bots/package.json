@@ -1,5 +1,5 @@
 {
-  "name": "Vinili & Caffè Bots",
+  "name": "Vinili Bots",
   "private": true,
   "version": "2.0.1",
   "description": "Bots ufficiali di Vinili.",
@@ -26,6 +26,7 @@
     "esbuild": "^0.28.0",
     "imapflow": "^2.12.2",
     "mailparser": "^3.15.4",
+    "mysql2": "^3.27.0",
     "tsx": "^4.23.15"
   }
 }

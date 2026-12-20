@@ -4,11 +4,6 @@ function alwaysAccessStaffThreadRoleIds() {
   return [IDs.roles?.Founder, IDs.roles?.Manager, IDs.roles?.Admin].filter(Boolean).map(String);
 }
 
-function isHighStaffExclusiveThreadSpec(spec?) {
-  const key = String(spec?.key || "");
-    return key === "high" || key === "highStaff";
-}
-
 function resolveStaffThreadQualifyingRoleIds(spec?) {
   return [...new Set([...(spec?.roleIds?.() || []), ...alwaysAccessStaffThreadRoleIds()])];
 }
@@ -23,11 +18,6 @@ function memberHasStaffThreadAccess(member?, spec?) {
 
   const always = alwaysAccessStaffThreadRoleIds();
   if (always.some((rid?) => cache.has(String(rid)))) return true;
-
-    if (isHighStaffExclusiveThreadSpec(spec)) {
-    const directorId = String(IDs.roles?.Director || "").trim();
-    if (directorId && cache.has(directorId)) return false;
-  }
 
   const roleIds = resolveStaffThreadQualifyingRoleIds(spec);
   return roleIds.some((rid?) => cache.has(String(rid)));

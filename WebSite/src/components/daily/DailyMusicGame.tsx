@@ -29,7 +29,7 @@ import { SplitFlapCountdown } from "./SplitFlapCountdown";
 import { QuizRewardNote, type QuizReward } from "@/components/number-quiz/QuizRewardNote";
 
 const NAME: Record<DailyKind, string> = { song: "Canzone del giorno", cover: "Copertina del giorno" };
-const HREF: Record<DailyKind, string> = { song: "/quiz/canzone/", cover: "/quiz/copertina/" };
+const HREF: Record<DailyKind, string> = { song: "/quiz/?t=canzone", cover: "/quiz/?t=copertina" };
 
 /* nell'Attività di Discord le immagini esterne sono bloccate: passano dal nostro server */
 function proxied(url: string) {

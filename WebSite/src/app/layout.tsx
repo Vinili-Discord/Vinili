@@ -98,8 +98,13 @@ export default function RootLayout({
         {/* WS realtime + eventuali media API: preconnect anche con fetch same-origin */}
         <link rel="preconnect" href="https://api.vinili.xyz" crossOrigin="" />
         {/* YouTube: preconnect solo quando parte il giradischi (VinylMusicRoot) */}
-        {/* AdSense: claim account (lo script adsbygoogle parte dopo consenso cookie) */}
+        {/* AdSense: meta + script (claim / crawler); push annunci solo dopo consenso cookie */}
         <meta name="google-adsense-account" content={ADSENSE_CLIENT_ID} />
+        <script
+          async
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT_ID}`}
+          crossOrigin="anonymous"
+        />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         {/* dashboard: spazio della sidebar fissata deciso prima del primo disegno (niente salti) */}
         <script dangerouslySetInnerHTML={{ __html: DASH_SIDE_BOOT }} />

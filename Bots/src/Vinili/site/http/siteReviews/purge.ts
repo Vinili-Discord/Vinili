@@ -1,6 +1,6 @@
 const { SiteDocument } = require("../../../Community/schemas/communitySchemas") as typeof import("../../../Community/schemas/communitySchemas");
 const { broadcastSiteReviewsChanged } = require("../../suggestions/siteSuggestionsBroadcast") as typeof import("../../suggestions/siteSuggestionsBroadcast");
-const { RV, STAFF_ROLE_ID, HIGH_STAFF_ROLE_ID } = require("./constants") as typeof import("./constants");
+const { RV, STAFF_ROLE_ID, HIGH_STAFF_ROLE_ID, MC_HELPER_ROLE_ID } = require("./constants") as typeof import("./constants");
 const { resolveGuild } = require("./helpers") as typeof import("./helpers");
 const { invalidatePublicReviewsListCache } = require("./cache") as typeof import("./cache");
 const { getStaffTargets } = require("./staffTargets") as typeof import("./staffTargets");
@@ -14,11 +14,13 @@ async function stafferStillStaff(guild?, userId?) {
   const m = await guild.members.fetch({ user: userId, force: true }).catch((err?) => (err?.code === 10007 ? false : null));
   if (m === null) return true; // Discord non ha risposto: nel dubbio si tiene
   if (m === false) return false; // non è più nel server
-  return [STAFF_ROLE_ID, HIGH_STAFF_ROLE_ID].filter(Boolean).some((r?) => m.roles.cache.has(r));
+  const { memberIsHighStaffEligible } = require("../../../Staff/utils/staffRoleHierarchy") as typeof import("../../../Staff/utils/staffRoleHierarchy");
+  if (memberIsHighStaffEligible(m)) return true;
+  return [STAFF_ROLE_ID, MC_HELPER_ROLE_ID].filter(Boolean).some((r?) => m.roles.cache.has(r));
 }
 
 async function purgeExStaffReviews(client?) {
-  if (exStaffSweepRunning || (!STAFF_ROLE_ID && !HIGH_STAFF_ROLE_ID)) return { removed: 0 };
+  if (exStaffSweepRunning || (!STAFF_ROLE_ID && !HIGH_STAFF_ROLE_ID && !MC_HELPER_ROLE_ID)) return { removed: 0 };
   exStaffSweepRunning = true;
   try {
     const guild = await resolveGuild(client);

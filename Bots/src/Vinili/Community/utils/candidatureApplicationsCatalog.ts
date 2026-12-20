@@ -178,10 +178,127 @@ const BLOGGER_QUESTIONS = [
   },
 ];
 
+/** Candidatura Helper (sito MC): stesse regole degli altri moduli, domande Survival RPG. */
+const MC_HELPER_QUESTIONS = [
+  { id: "id_discord", text: "1. ID Discord", modalLabel: "1. ID Discord", placeholder: "Dal profilo OAuth", kind: "short" },
+  { id: "eta", text: "2. Età", modalLabel: "2. Età", placeholder: "Scrivi la tua età", kind: "short" },
+  {
+    id: "nick_minecraft",
+    text: "3. Qual è il tuo nickname Minecraft (Java)?",
+    modalLabel: "3. Nickname Minecraft",
+    placeholder: "Es. Steve_123",
+    kind: "short",
+  },
+  {
+    id: "esperienza_mc",
+    text: "4. Da quanto giochi a Minecraft e su che tipo di server (Survival, RPG, Skyblock…)?",
+    modalLabel: "4. Esperienza Minecraft",
+    placeholder: "",
+    kind: "paragraph",
+  },
+  {
+    id: "staff_altri_server",
+    text: "5. Hai già fatto parte dello staff di altri server Minecraft? Se sì, quali e con quale ruolo?",
+    modalLabel: "5. Staff in altri server MC",
+    placeholder: "",
+    kind: "paragraph",
+  },
+  {
+    id: "cheat_client",
+    text: "6. Cosa faresti se sospettassi che un giocatore stia usando un cheat client?",
+    modalLabel: "6. Sospetto cheat",
+    placeholder: "",
+    kind: "paragraph",
+  },
+  {
+    id: "grief_furto",
+    text: "7. Come gestisci un caso di grief o furto segnalato da un giocatore?",
+    modalLabel: "7. Grief / furto",
+    placeholder: "",
+    kind: "paragraph",
+  },
+  {
+    id: "comandi_moderazione",
+    text: "8. Quali sono, secondo te, i comandi di moderazione più importanti su un server Minecraft?",
+    modalLabel: "8. Comandi moderazione MC",
+    placeholder: "",
+    kind: "paragraph",
+  },
+  {
+    id: "compito_staffer",
+    text: "9. Secondo te, che cosa fa chi è nello staff Minecraft di Vinili?",
+    modalLabel: "9. Compito staff MC",
+    placeholder: "",
+    kind: "paragraph",
+  },
+  {
+    id: "caratteristiche_server",
+    text: "10. Come descriveresti il Survival RPG di Vinili a chi non lo conosce?",
+    modalLabel: "10. Descrizione Survival RPG",
+    placeholder: "",
+    kind: "paragraph",
+  },
+  {
+    id: "valutazione_abilita_staffer",
+    text: "11. Quanto valuti le tue abilità da Staffer Minecraft?",
+    modalLabel: "11. Valutazione abilità",
+    placeholder: "Pessime / Scarse / Buone / Eccellenti",
+    kind: "choice",
+    options: [
+      { value: "Pessime", label: "Pessime" },
+      { value: "Scarse", label: "Scarse" },
+      { value: "Buone", label: "Buone" },
+      { value: "Eccellenti", label: "Eccellenti" },
+    ],
+  },
+  {
+    id: "motivi_candidatura",
+    text: "12. Perché dovremmo scegliere te? Indica due motivi.",
+    modalLabel: "12. Punti di forza",
+    placeholder: "",
+    kind: "paragraph",
+  },
+  {
+    id: "fascia_oraria_disponibilita",
+    text: "13. In quale fascia oraria sei solitamente online su Minecraft?",
+    modalLabel: "13. Fascia oraria",
+    placeholder: "Indica le fasce",
+    kind: "multi_choice",
+    hint: "Puoi selezionare più di un'opzione.",
+    options: [
+      { value: "Mattino (07:00 - 12:30)", label: "Mattino (07:00 - 12:30)" },
+      { value: "Pomeriggio (12:30 - 18:30)", label: "Pomeriggio (12:30 - 18:30)" },
+      { value: "Sera (18:30 - 00:00)", label: "Sera (18:30 - 00:00)" },
+      { value: "Notte (00:00 - 07:00)", label: "Notte (00:00 - 07:00)" },
+    ],
+  },
+  {
+    id: "tempo_dedicato_server",
+    text: "14. Quanto tempo riesci a dedicare giornalmente al server Minecraft?",
+    modalLabel: "14. Tempo dedicato",
+    placeholder: "Da 1 a 3 ore / …",
+    kind: "choice",
+    options: [
+      { value: "Da 1 a 3 ore", label: "Da 1 a 3 ore" },
+      { value: "Da 3 a 5 ore", label: "Da 3 a 5 ore" },
+      { value: "Da 5 a 8 ore", label: "Da 5 a 8 ore" },
+      { value: "8+ ore", label: "8+ ore" },
+    ],
+  },
+];
+
+function questionsForType(type?) {
+  const t = String(type || "").trim().toLowerCase();
+  if (t === "partnermanager") return PARTNER_MANAGER_QUESTIONS;
+  if (t === "blogger") return BLOGGER_QUESTIONS;
+  if (t === "mchelper") return MC_HELPER_QUESTIONS;
+  return HELPER_QUESTIONS;
+}
+
 function findQuestionLabel(type?, fieldId?) {
-  const list = type === "partnermanager" ? PARTNER_MANAGER_QUESTIONS : type === "blogger" ? BLOGGER_QUESTIONS : HELPER_QUESTIONS;
+  const list = questionsForType(type);
   const row = list.find((q?) => q.id === fieldId);
   return row ? String(row.text || row.modalLabel || fieldId) : fieldId;
 }
 
-export = { HELPER_QUESTIONS, PARTNER_MANAGER_QUESTIONS, BLOGGER_QUESTIONS, findQuestionLabel };
+export = { HELPER_QUESTIONS, PARTNER_MANAGER_QUESTIONS, BLOGGER_QUESTIONS, MC_HELPER_QUESTIONS, findQuestionLabel };

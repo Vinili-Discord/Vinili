@@ -148,7 +148,6 @@ function staffBadgeRoleOrder(ids?) {
     R.Manager,
     R.Admin,
     R.Director,
-    R.HighStaff,
     R.SeniorModerator,
     R.Mod,
     R.Helper,

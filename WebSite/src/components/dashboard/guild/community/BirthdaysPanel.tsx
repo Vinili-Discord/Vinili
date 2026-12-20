@@ -287,7 +287,7 @@ export function BirthdaysPanel({ guildId, token, onToast }: { guildId: string; t
                 aria-label="Moltiplicatore EXP compleanno"
               />
             </Field>
-            <a href="?s=livelli&t=exp" className="inline-flex items-center gap-1.5 text-xs font-semibold text-crema/55 hover:text-crema">
+            <a href="?t=guild&s=livelli&g=exp" className="inline-flex items-center gap-1.5 text-xs font-semibold text-crema/55 hover:text-crema">
               <ExternalLink className="size-3.5" aria-hidden /> Apri Livelli & EXP
             </a>
           </div>

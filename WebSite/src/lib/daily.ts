@@ -46,11 +46,12 @@ export type DailyWeek = {
 };
 
 export const DAILY_GAMES: Array<{ id: DailyGameId; label: string; href: string }> = [
-  { id: "wordle", label: "Wordle", href: "/wordle/" },
-  { id: "quad", label: "Quordle", href: "/wordle/quattro/" },
-  { id: "angle", label: "Angle", href: "/quiz/angle/" },
-  { id: "song", label: "Canzone del giorno", href: "/quiz/canzone/" },
-  { id: "cover", label: "Copertina del giorno", href: "/quiz/copertina/" },
+  { id: "wordle", label: "Wordle", href: "/quiz/?t=wordle" },
+  { id: "quad", label: "Quordle", href: "/quiz/?t=quad" },
+
+  { id: "angle", label: "Angle", href: "/quiz/?t=angle" },
+  { id: "song", label: "Canzone del giorno", href: "/quiz/?t=canzone" },
+  { id: "cover", label: "Copertina del giorno", href: "/quiz/?t=copertina" },
 ];
 
 async function get<T>(path: string, token?: string | null): Promise<T | null> {
