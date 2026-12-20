@@ -370,7 +370,9 @@ function missing(lang) {
   const c = cacheOf(lang);
   const all = [...new Set([...src.sito, ...src.bot])];
   return all.filter((s) => {
-    if (!(s in c)) return !isBrandOrProper(s);
+    /* frasi che contengono un marchio (Vinili, Discord…) ma sono testo italiano vanno tradotte:
+       i marchi restano protetti dal traduttore; si saltano solo nomi propri e frammenti tecnici */
+    if (!(s in c)) return !isBrandOrProper(s) || stillItalian(s);
     if (c[s] !== s) return false;
     if (isBrandOrProper(s)) return false;
     return stillItalian(s);
@@ -695,7 +697,8 @@ async function acceptTranslation(c, src, tr, stats, shown) {
     return true;
   }
   /* nomi propri / brand: salva com'è così non ripete all'infinito */
-  if (!stillItalian(src) || /Vinili|Caffè|Radio |Rai |Ed Sheeran|Leonardo|Lucio |Sinéad|Hilal|Nassr|La Liga|La Land/i.test(src)) {
+  /* le frasi italiane vere non si salvano mai identiche (anche se citano Vinili): si riprovano al giro dopo */
+  if (!stillItalian(src)) {
     c[src] = src;
     stats.ok++;
     return true;

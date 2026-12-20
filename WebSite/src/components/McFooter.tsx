@@ -7,6 +7,8 @@ import { pressStart2p, silkscreen, vt323 } from "@/lib/fonts";
 import { markNavigation } from "@/lib/device-fx";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { NavIcon } from "@/lib/nav-icons";
+import { Info, LayoutGrid } from "lucide-react";
 import { SmartLink } from "./SmartLink";
 import { FooterStatusLink } from "./FooterStatusLink";
 import { footerUnderlineClass } from "./NavUnderline";
@@ -146,7 +148,10 @@ export function McFooter() {
 
           <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-7 sm:gap-x-8 lg:gap-6">
             <div className="flex flex-col items-center text-center">
-              <h3 className="mc-label text-[0.58rem] text-[var(--mc-gold)]">Sezione</h3>
+              <h3 className="mc-label inline-flex items-center justify-center gap-1.5 text-[0.58rem] text-[var(--mc-gold)]">
+                <LayoutGrid className="size-3.5 shrink-0 opacity-80" aria-hidden strokeWidth={2} />
+                Sezione
+              </h3>
               <ul className="mt-3 flex flex-col items-center space-y-2 sm:mt-4 sm:space-y-2.5">
                 {MC_NAV_LINKS.map((l) => (
                   <li key={l.id}>
@@ -154,10 +159,11 @@ export function McFooter() {
                       href={mcNavHref(l.href)}
                       className={cn(
                         footerUnderlineClass(linkActive(pathname, l.match)),
-                        "mc-ui text-lg",
+                        "mc-ui inline-flex items-center gap-1.5 text-lg",
                         linkActive(pathname, l.match) ? "text-[var(--mc-gold)]" : "text-[#c8e8ff]/80",
                       )}
                     >
+                      <NavIcon labelKey={`mc.${l.id}`} className="size-4 shrink-0 opacity-80" />
                       {l.label}
                     </SmartLink>
                   </li>
@@ -166,7 +172,10 @@ export function McFooter() {
             </div>
 
             <div className="flex flex-col items-center text-center">
-              <h3 className="mc-label text-[0.58rem] text-[var(--mc-gold)]">Info</h3>
+              <h3 className="mc-label inline-flex items-center justify-center gap-1.5 text-[0.58rem] text-[var(--mc-gold)]">
+                <Info className="size-3.5 shrink-0 opacity-80" aria-hidden strokeWidth={2} />
+                Info
+              </h3>
               <ul className="mt-3 flex flex-col items-center space-y-2 sm:mt-4 sm:space-y-2.5">
                 {LEGAL.map((l) => {
                   if (l.href.includes("/status")) {
@@ -174,6 +183,8 @@ export function McFooter() {
                       <li key={l.href}>
                         <FooterStatusLink
                           active={pathActive(pathname, l.href)}
+                          showIcon
+                          iconClassName="size-4 shrink-0 opacity-80"
                           className="mc-ui text-lg text-[#c8e8ff]/80"
                         />
                       </li>
@@ -183,8 +194,12 @@ export function McFooter() {
                     <li key={l.href}>
                       <SmartLink
                         href={l.href}
-                        className={cn(footerUnderlineClass(pathActive(pathname, l.href)), "mc-ui text-lg text-[#c8e8ff]/80")}
+                        className={cn(
+                          footerUnderlineClass(pathActive(pathname, l.href)),
+                          "mc-ui inline-flex items-center gap-1.5 text-lg text-[#c8e8ff]/80",
+                        )}
                       >
+                        <NavIcon labelKey={l.labelKey} className="size-4 shrink-0 opacity-80" />
                         {t(l.labelKey)}
                       </SmartLink>
                     </li>

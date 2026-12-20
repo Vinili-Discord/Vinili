@@ -117,14 +117,16 @@ function linesForDay(b: DayBucket | undefined): string[] {
   const out: string[] = [];
   for (const f of b.films) out.push(f.replace(/^Star Wars:\s*/i, ""));
   for (const n of b.notes) out.push(n);
-  for (const id of [...new Set(b.ons)]) {
-    if (id === "avvento") continue;
-    out.push(FEATURE_SHORT[id] || id);
+  /* La nota del calendario descrive già accensione e termine: la sigla breve è solo il ripiego. */
+  if (out.length === 0) {
+    for (const id of [...new Set(b.ons)]) {
+      if (id === "avvento") continue;
+      out.push(FEATURE_SHORT[id] || id);
+    }
+    for (const id of [...new Set(b.offs)]) {
+      out.push(`Fine ${FEATURE_SHORT[id] || id}`);
+    }
   }
-  for (const id of [...new Set(b.offs)]) {
-    out.push(`Fine ${FEATURE_SHORT[id] || id}`);
-  }
-  /* dedupe short */
   return [...new Set(out)].slice(0, 3);
 }
 

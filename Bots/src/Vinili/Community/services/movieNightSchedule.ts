@@ -243,7 +243,7 @@ const EXTRA_FIXED_MOVIE_NIGHTS = new Map<string, FixedMovieNightEntry>([
       title: "Poltrona per due",
       poster: serataPoster("poltrona-per-due-poster.jpg"),
       description:
-        "Un impiegato ambizioso presta l’appartamento ai superiori per gli appuntamenti clandestini, finché conosce una ragazza legata a uno di loro. Commedia bittersweet ambientata a Natale.",
+        "Un ricco agente di Borsa e un truffatore di strada si ritrovano con le vite scambiate per una scommessa tra due anziani milionari. Quando lo scoprono, si alleano per la vendetta, tra Natale e Capodanno.",
     },
   ],
 ]);

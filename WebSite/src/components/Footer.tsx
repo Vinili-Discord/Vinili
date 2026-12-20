@@ -4,7 +4,8 @@ import { useSitePathname } from "@/lib/locale-path";
 import { COPYRIGHT_HREF, LEGAL, SOCIAL_LINKS, navGroupsForSeason, navLinkLocked } from "@/lib/site";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { NavIcon } from "@/lib/nav-icons";
+import { EventoNavIcon, NavIcon } from "@/lib/nav-icons";
+import { CalendarDays, Sparkles } from "lucide-react";
 import {
   EVENTO_BRAND,
   eventoEventiNavForViewer,
@@ -137,8 +138,13 @@ export function Footer() {
             {eventoChrome
               ? eventoCols.map((g) => (
                   <div key={g.title} className="flex flex-col items-center text-center">
-                    <h3 className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-sand sm:text-xs sm:tracking-[0.25em]">
-                      {g.title}
+                    <h3 className="flex items-center justify-center gap-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-sand sm:text-xs sm:tracking-[0.25em]">
+                      {g.title === EVENTO_BRAND ? (
+                        <Sparkles className="size-3 shrink-0 opacity-80 sm:size-3.5" aria-hidden strokeWidth={2} />
+                      ) : (
+                        <CalendarDays className="size-3 shrink-0 opacity-80 sm:size-3.5" aria-hidden strokeWidth={2} />
+                      )}
+                      <span className="truncate">{g.title}</span>
                     </h3>
                     <ul className="mt-3 flex flex-col items-center space-y-2 sm:mt-4 sm:space-y-2.5">
                       {g.links.map((l) => (
@@ -156,8 +162,12 @@ export function Footer() {
                           ) : (
                             <SmartLink
                               href={l.href}
-                              className={cn(footerUnderlineClass(pathActive(pathname, l.href)), "text-[0.8rem] text-crema/80 sm:text-sm")}
+                              className={cn(
+                                footerUnderlineClass(pathActive(pathname, l.href)),
+                                "inline-flex items-center gap-1.5 text-[0.8rem] text-crema/80 sm:text-sm",
+                              )}
                             >
+                              <EventoNavIcon id={l.id} className="size-3.5 shrink-0 opacity-75" />
                               {l.label}
                             </SmartLink>
                           )}
@@ -216,7 +226,11 @@ export function Footer() {
                   if (l.href.includes("/status")) {
                     return (
                       <li key={l.href}>
-                        <FooterStatusLink active={pathActive(pathname, l.href)} />
+                        <FooterStatusLink
+                          active={pathActive(pathname, l.href)}
+                          showIcon
+                          className="text-[0.8rem] text-crema/80 sm:text-sm"
+                        />
                       </li>
                     );
                   }
@@ -224,8 +238,12 @@ export function Footer() {
                     <li key={l.href}>
                       <SmartLink
                         href={l.href}
-                        className={cn(footerUnderlineClass(pathActive(pathname, l.href)), "text-[0.8rem] text-crema/80 sm:text-sm")}
+                        className={cn(
+                          footerUnderlineClass(pathActive(pathname, l.href)),
+                          "inline-flex items-center gap-1.5 text-[0.8rem] text-crema/80 sm:text-sm",
+                        )}
                       >
+                        <NavIcon labelKey={l.labelKey} className="size-3.5 shrink-0 opacity-75" />
                         {t(l.labelKey)}
                       </SmartLink>
                     </li>

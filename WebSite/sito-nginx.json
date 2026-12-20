@@ -1036,6 +1036,18 @@
       "destination": "/appelli/:file"
     },
     {
+      "source": "/en/minecraft-vote/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/en/minecraft-vote",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/en/minecraft-vote/:file",
+      "destination": "/vota/:file"
+    },
+    {
       "source": "/en/your-data/",
       "destination": "/dati/index.html"
     },
@@ -1238,6 +1250,18 @@
     {
       "source": "/es/apelaciones/:file",
       "destination": "/appelli/:file"
+    },
+    {
+      "source": "/es/votar/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/es/votar",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/es/votar/:file",
+      "destination": "/vota/:file"
     },
     {
       "source": "/es/tus-datos/",
@@ -1444,6 +1468,18 @@
       "destination": "/appelli/:file"
     },
     {
+      "source": "/fr/voter/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/fr/voter",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/fr/voter/:file",
+      "destination": "/vota/:file"
+    },
+    {
       "source": "/fr/vos-donnees/",
       "destination": "/dati/index.html"
     },
@@ -1646,6 +1682,18 @@
     {
       "source": "/de/einspruche/:file",
       "destination": "/appelli/:file"
+    },
+    {
+      "source": "/de/abstimmen/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/de/abstimmen",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/de/abstimmen/:file",
+      "destination": "/vota/:file"
     },
     {
       "source": "/de/deine-daten/",
@@ -1852,6 +1900,18 @@
       "destination": "/appelli/:file"
     },
     {
+      "source": "/pt/votar/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/pt/votar",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/pt/votar/:file",
+      "destination": "/vota/:file"
+    },
+    {
       "source": "/pt/seus-dados/",
       "destination": "/dati/index.html"
     },
@@ -2054,6 +2114,18 @@
     {
       "source": "/ru/apellyatsii/:file",
       "destination": "/appelli/:file"
+    },
+    {
+      "source": "/ru/golosovat/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/ru/golosovat",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/ru/golosovat/:file",
+      "destination": "/vota/:file"
     },
     {
       "source": "/ru/vashi-dannye/",
@@ -2260,6 +2332,18 @@
       "destination": "/appelli/:file"
     },
     {
+      "source": "/zh/toupiao/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/zh/toupiao",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/zh/toupiao/:file",
+      "destination": "/vota/:file"
+    },
+    {
       "source": "/zh/ni-de-shuju/",
       "destination": "/dati/index.html"
     },
@@ -2462,6 +2546,18 @@
     {
       "source": "/ja/igi-moshitate/:file",
       "destination": "/appelli/:file"
+    },
+    {
+      "source": "/ja/tohyo/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/ja/tohyo",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/ja/tohyo/:file",
+      "destination": "/vota/:file"
     },
     {
       "source": "/ja/anata-no-deta/",
@@ -2668,6 +2764,18 @@
       "destination": "/appelli/:file"
     },
     {
+      "source": "/ko/tupyo/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/ko/tupyo",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/ko/tupyo/:file",
+      "destination": "/vota/:file"
+    },
+    {
       "source": "/ko/nae-deiteo/",
       "destination": "/dati/index.html"
     },
@@ -2870,6 +2978,18 @@
     {
       "source": "/ar/istinaf/:file",
       "destination": "/appelli/:file"
+    },
+    {
+      "source": "/ar/taswit/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/ar/taswit",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/ar/taswit/:file",
+      "destination": "/vota/:file"
     },
     {
       "source": "/ar/bayanatuk/",
@@ -3076,6 +3196,18 @@
       "destination": "/appelli/:file"
     },
     {
+      "source": "/nl/stemmen/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/nl/stemmen",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/nl/stemmen/:file",
+      "destination": "/vota/:file"
+    },
+    {
       "source": "/nl/jouw-gegevens/",
       "destination": "/dati/index.html"
     },
@@ -3278,6 +3410,18 @@
     {
       "source": "/pl/odwolania/:file",
       "destination": "/appelli/:file"
+    },
+    {
+      "source": "/pl/glosuj/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/pl/glosuj",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/pl/glosuj/:file",
+      "destination": "/vota/:file"
     },
     {
       "source": "/pl/twoje-dane/",
@@ -3484,6 +3628,18 @@
       "destination": "/appelli/:file"
     },
     {
+      "source": "/tr/oy-ver/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/tr/oy-ver",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/tr/oy-ver/:file",
+      "destination": "/vota/:file"
+    },
+    {
       "source": "/tr/verilerin/",
       "destination": "/dati/index.html"
     },
@@ -3686,6 +3842,18 @@
     {
       "source": "/hi/apeel/:file",
       "destination": "/appelli/:file"
+    },
+    {
+      "source": "/hi/vot/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/hi/vot",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/hi/vot/:file",
+      "destination": "/vota/:file"
     },
     {
       "source": "/hi/aapka-data/",
@@ -3892,6 +4060,18 @@
       "destination": "/appelli/:file"
     },
     {
+      "source": "/id/pilih/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/id/pilih",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/id/pilih/:file",
+      "destination": "/vota/:file"
+    },
+    {
       "source": "/id/data-anda/",
       "destination": "/dati/index.html"
     },
@@ -4094,6 +4274,18 @@
     {
       "source": "/uk/apeliatsii/:file",
       "destination": "/appelli/:file"
+    },
+    {
+      "source": "/uk/holosuvaty/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/uk/holosuvaty",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/uk/holosuvaty/:file",
+      "destination": "/vota/:file"
     },
     {
       "source": "/uk/vashi-dani/",
@@ -4300,6 +4492,18 @@
       "destination": "/appelli/:file"
     },
     {
+      "source": "/vi/binh-chon/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/vi/binh-chon",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/vi/binh-chon/:file",
+      "destination": "/vota/:file"
+    },
+    {
       "source": "/vi/du-lieu-cua-ban/",
       "destination": "/dati/index.html"
     },
@@ -4504,6 +4708,18 @@
       "destination": "/appelli/:file"
     },
     {
+      "source": "/ro/voteaza/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/ro/voteaza",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/ro/voteaza/:file",
+      "destination": "/vota/:file"
+    },
+    {
       "source": "/ro/datele-tale/",
       "destination": "/dati/index.html"
     },
@@ -4706,6 +4922,18 @@
     {
       "source": "/sv/overklaganden/:file",
       "destination": "/appelli/:file"
+    },
+    {
+      "source": "/sv/rosta/",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/sv/rosta",
+      "destination": "/vota/index.html"
+    },
+    {
+      "source": "/sv/rosta/:file",
+      "destination": "/vota/:file"
     },
     {
       "source": "/sv/dina-uppgifter/",
